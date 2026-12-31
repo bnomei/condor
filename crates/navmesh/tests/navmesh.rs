@@ -1,4 +1,4 @@
-//! Fixture-free smoke surface for the navmesh owner crate.
+//! Navmesh routing, walkability and waypoint cache behavior on hand-built meshes.
 
 use condor_navmesh::{
     ChannelSearch, Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2,
@@ -710,7 +710,8 @@ fn a_start_on_the_wall_between_two_cells_keeps_its_route() {
             vec![p(x, y), p(x + 1., y), p(x + 1., y + 1.), p(x, y + 1.)],
         )
     };
-    // The top left cell is closed. The other three form a U around its corner.
+    // The upper-left cell contains the start but has no portals. Only the
+    // upper-right cell connects to the goal through the two lower cells.
     let mut cells = vec![
         cell(0, 0., 1.),
         cell(1, 0., 0.),

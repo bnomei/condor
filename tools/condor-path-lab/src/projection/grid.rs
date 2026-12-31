@@ -1,8 +1,5 @@
-//! IntGrid → `condor_grid::Grid` projection.
-//!
-//! Materializes walkability and per-cell traversal costs from the active
-//! IntGrid layer and session terrain mapping. Reports `unit_cost_only` so
-//! unit-cost solvers can refuse non-uniform maps at compatibility time.
+//! Projects IntGrid terrain into blocked cells and traversal costs.
+//! Height bands affect terrain editing but are not part of the solver grid.
 
 use condor_grid::{Cell, Grid, GridBuilder, Point};
 
@@ -10,10 +7,7 @@ use crate::document::{ActiveSurface, TerrainKind};
 
 use super::ProjectionError;
 
-/// IntGrid-backed `condor_grid::Grid` plus dimensions and cost uniformity.
-///
-/// `unit_cost_only` is true when every walkable cell has cost 1, so solvers
-/// that assume uniform cost can skip weighted search paths.
+/// Grid and cost classification used by solver compatibility checks.
 #[derive(Debug, Clone)]
 pub struct GridProjection {
     /// Condor grid with walkability and per-cell costs.
@@ -22,15 +16,14 @@ pub struct GridProjection {
     pub width: usize,
     /// Row count of the IntGrid layer.
     pub height: usize,
-    /// True when every walkable cell has cost 1 (uniform-cost solvers may skip weights).
+    /// True when every walkable cell has cost 1. Blocked cells do not count.
     pub unit_cost_only: bool,
 }
 
 /// Builds a [`GridProjection`] from the active IntGrid layer and terrain mapping.
 ///
-/// Requires a complete IntGrid→terrain mapping for every present value. Blocked
-/// cells and non-unit costs are applied through `GridBuilder`; open cells stay
-/// at the builder default.
+/// Requires an authored layer, one row-major CSV value per cell, and a terrain
+/// mapping for each value. Open cells default to unit cost in `GridBuilder`.
 pub fn project_grid(surface: &ActiveSurface) -> Result<GridProjection, ProjectionError> {
     if !surface.has_authored_int_grid {
         return Err(ProjectionError::MissingData(
@@ -88,7 +81,6 @@ pub fn project_grid(surface: &ActiveSurface) -> Result<GridProjection, Projectio
         .build()
         .map_err(|err| ProjectionError::Invalid(err.to_string()))?;
 
-    // Ensure walkable cells are open (builder starts open).
     let _ = Cell::Open;
 
     Ok(GridProjection {

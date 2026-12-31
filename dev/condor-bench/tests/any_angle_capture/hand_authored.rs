@@ -149,7 +149,8 @@ fn any_angle_capture_report_matches_pack_results_for_lazy_theta_star() {
 fn any_angle_portfolio_validation_allows_algorithm_specific_benchmark_ids() {
     let criterion_root = fresh_temp_dir("any-angle-portfolio-root");
     let output_root = fresh_temp_dir("any-angle-portfolio-output");
-    // Portfolio path-cost identity requires exact any-angle solvers (not LazyTheta*).
+    // Benchmark IDs may differ by solver prefix, but reachability and path
+    // costs must agree on this pack (absolute cost tolerance 1e-9).
     let theta_output = output_root.join("theta-star-any-angle-hand-authored-benchmark.json");
     let anya_output = output_root.join("anya-any-angle-hand-authored-benchmark.json");
     let pack =

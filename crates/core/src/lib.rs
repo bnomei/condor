@@ -1,16 +1,7 @@
-//! Neutral cross-domain primitives shared by Condor owner crates.
+//! Coordinates, search outcomes and budgets shared by Condor's solvers.
 //!
-//! Holds only lane-agnostic types: continuous [`Point2`] and the search outcome
-//! surface in [`search`]. Domain algorithms, scene geometry, grids, and prepared
-//! builders stay in their owner crates. The facade re-exports selected items;
-//! consumers should prefer `condor` over depending on this crate directly unless
-//! they are implementing a domain crate.
-//!
-//! # Shared outcome vocabulary
-//!
-//! A valid search can compute either a route or no route; both carry
-//! algorithm-defined statistics. Input validation is deliberately separate and
-//! remains an outer owner-specific `Result::Err`.
+//! A completed search reports statistics even when it returns no route.
+//! Invalid requests and exhausted budgets are separate errors.
 //!
 //! ```
 //! use condor_core::SearchOutcome;
@@ -23,23 +14,21 @@
 
 #![forbid(unsafe_code)]
 
-/// Optional expansion and wall-clock budgets shared by online search lanes.
 pub mod budget;
-/// Shared found/no-path outcome vocabulary (stats-bearing, separate from validation `Err`).
 pub mod search;
 
 pub use budget::{BudgetExhausted, BudgetWatch, SearchBudget};
 pub use search::{SearchOutcome, SearchPathCost, SearchVisitStats};
 
-/// Continuous 2D point in world / scene coordinates (not grid cells).
+/// A point in the coordinate system of a scene, navmesh or any-angle grid.
 ///
-/// Shared by polygonal free-space, any-angle continuous, and navmesh surfaces.
-/// Equality is exact `f64` bit identity; geometry epsilon lives in domain crates.
+/// Equality compares each coordinate with `f64`'s `==` and applies no
+/// tolerance. Signed zeros compare equal and NaN compares unequal to itself.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point2 {
-    /// Horizontal world/scene coordinate (same units as domain geometry).
+    /// Horizontal coordinate.
     pub x: f64,
-    /// Vertical world/scene coordinate (same units as domain geometry).
+    /// Vertical coordinate.
     pub y: f64,
 }
 

@@ -1,3 +1,5 @@
+//! Expected solver, integration interface and readiness status for public recommendations.
+
 use condor::{SolverPortfolio, SolverRecommendationStatus, SolverSurface, SolverUseCase};
 
 #[test]

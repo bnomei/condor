@@ -20,10 +20,13 @@ pub(super) const UNSEEN_VERTEX: u32 = u32::MAX;
 
 /// Theta* checks parent shortcuts before assigning them to neighboring vertices.
 ///
+/// Local moves need an open incident cell. The search can miss routes that
+/// follow blocked seams and does not guarantee a shortest path. [`crate::Anya`]
+/// searches the full visibility graph instead.
+///
 /// For distinct endpoints, `visited_nodes` counts non-stale frontier pops,
 /// including the goal. An improved cost can reopen a vertex. Path cost is
-/// Euclidean length, not a sum of cell costs. Use [`crate::Anya`] or
-/// [`crate::PreparedAnyAngleGrid`] when a shortest any-angle path is required.
+/// Euclidean length, not a sum of cell costs.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ThetaStar;
 
@@ -72,8 +75,8 @@ impl AnyAnglePathfinder for ThetaStar {
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
         let clear = clear_region(grid, start_v, goal_v, request.budget);
-        // The prefix sum scans the whole grid without a deadline check, so it is
-        // built only without a deadline and after enough ray tests to justify it.
+        // The whole-grid prefix scan has no deadline checks. Defer it until
+        // repeated ray tests and skip it entirely for timed searches.
         let allow_prefix =
             request.budget.max_duration.is_none() && grid.cell_count() <= i32::MAX as usize;
         let mut prefix: Option<BlockedPrefixSum> = None;
@@ -105,9 +108,8 @@ impl AnyAnglePathfinder for ThetaStar {
             let current_idx = vertex_index(current_v, width);
             let current_state = states[current_idx];
 
-            // A pop is stale if its f cost exceeds the current one by more than
-            // 1e-9. Superseded entries within that margin still count as visits.
-            // The first two tests only avoid the square root in clear cases.
+            // If queued g exceeds stored g by at most 1e-7, compare f too.
+            // A superseded entry within the 1e-9 f tolerance still counts.
             if current_entry.g_cost > current_state.g
                 && (current_entry.g_cost > current_state.g + 1e-7
                     || current_entry.f_cost
@@ -133,8 +135,8 @@ impl AnyAnglePathfinder for ThetaStar {
             let parent_g = states[parent_idx].g;
             let parent_v = div_width.vertex_from_index(parent_idx);
             let parent_clear = clear(parent_v);
-            // One open rectangle around the parent and all neighbors proves every
-            // shortcut from this vertex.
+            // One clear rectangle can establish visibility from the parent
+            // to every neighbor of the current vertex.
             let all_neighbors_clear = if let Some(ref ps) = prefix {
                 let x0 = parent_v.x.min(current_v.x.saturating_sub(1)) as usize;
                 let x1 = parent_v.x.max((current_v.x + 1).min(grid_w)) as usize;
@@ -560,8 +562,7 @@ struct FrontierEntry {
 impl Eq for FrontierEntry {}
 
 impl Ord for FrontierEntry {
-    // The bits of non-negative costs sort like the costs. Equal costs compare as
-    // equal, so their pop order depends on the order of the pushes.
+    // Nonnegative f costs sort by bit pattern. There is no vertex tie-breaker.
     #[inline(always)]
     fn cmp(&self, other: &Self) -> Ordering {
         other.f_cost.to_bits().cmp(&self.f_cost.to_bits())

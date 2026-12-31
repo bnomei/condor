@@ -1,12 +1,4 @@
-//! Static [`NavmeshPathfinder`]: TA* with local portal refinement.
-//!
-//! # Surface
-//!
-//! One-shot over a validated static [`Navmesh`], same
-//! lifecycle as [`ChannelSearch`](super::channel_search::ChannelSearch)—no preprocess
-//! and no dynamic overlay. Prepared multi-query routing is TRA*, not TA*.
-//!
-//! # Cost and behavior
+//! One-shot TA* routing and the local portal refinement shared with [`super::tra_star`].
 //!
 //! TA* starts with the walkable midpoint route from channel search. Local
 //! refinement moves a seed point to a portal endpoint only when both legs
@@ -27,10 +19,11 @@ use super::channel_search::{
 
 const EPSILON: f64 = 1e-9;
 
-/// Stateless pathfinder: corridor BFS, funnel, then optional local portal-endpoint refinement.
+/// Tries portal endpoints to shorten a [`ChannelSearch`](super::channel_search::ChannelSearch) route.
 ///
-/// Refinement uses the portals chosen by BFS without searching for a different
-/// corridor. Shortcut checks use the whole mesh, not just the corridor cells.
+/// The search budget applies to corridor BFS, not refinement. Shortcut checks
+/// use the whole mesh, but refinement never compares alternative corridors
+/// and does not guarantee the shortest Euclidean path.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TAStar;
 
@@ -68,8 +61,7 @@ impl NavmeshPathfinder for TAStar {
                     1,
                 );
             }
-            // One BFS can settle connectivity and find the corridor. A time budget
-            // must not include the connectivity check, so it keeps both steps.
+            // A time limit requires a separate, untimed connectivity check.
             if let (&[s], &[g]) = (starts.as_slice(), goals.as_slice())
                 && query.budget.max_duration.is_none()
             {
@@ -201,8 +193,7 @@ pub(super) fn search_refined_corridor(
         return crate::navmesh::search_not_found(visited_nodes);
     };
 
-    // A direct `[start, goal]` segment already attains the Euclidean lower bound,
-    // so local refinement can never produce a strictly shorter polyline.
+    // A direct segment has no intermediate turn to shorten.
     if points.len() > 2
         && refine_query_locally(navmesh, corridor, &mut seed, accel, &mut parameters)
     {

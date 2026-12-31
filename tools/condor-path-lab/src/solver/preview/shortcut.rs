@@ -1,4 +1,6 @@
-//! Keep entered occurrences distinct, even when their coordinates repeat.
+//! Shortcuts through an ordered list of grid vertices, not a fresh any-angle
+//! search. Both endpoints require authored planar coordinates. Every original
+//! leg must be legal, including legs skipped by the returned path.
 
 use condor_grid::{ShortcutError, shortcut_waypoints};
 
@@ -18,6 +20,9 @@ One Agent (A or --agent), PlanarX/Y.
 Unit costs, ≤4096 stops, no budget.
 Every original leg must be legal.";
 
+/// Retained occurrences in the original list, including the Agent at index
+/// zero and the Goal last. Repeated coordinates keep distinct indices.
+/// A refusal supplies no playback route.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum ShortcutResult {

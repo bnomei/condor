@@ -1,9 +1,9 @@
-//! Seed synthetic Criterion estimates for the full any-angle pack (smoke + S2).
+//! Seed Anya and Theta* reports for the hand-authored any-angle pack.
+//! Path costs come from solver runs; Criterion timings are synthetic.
 //!
-//! Replaces lagging toy-only (2-scenario) artifacts with full-pack reports so
-//! public surfaces do not claim Covered timings for a subset of the fixture.
-//!
-//! Honesty: timing slopes are synthetic. Path costs come from live solvers.
+//! This clears `condor-seed-any-angle-lab-criterion` in the system temp directory
+//! and overwrites both JSON reports and the Markdown seed note. Set
+//! `CONDOR_EVIDENCE_OUTPUT_ROOT` to keep these files separate from measured runs.
 
 use std::{env, error::Error, fs, path::Path};
 

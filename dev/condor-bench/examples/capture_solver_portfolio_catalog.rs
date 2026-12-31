@@ -1,4 +1,5 @@
-//! Capture the endorsed solver-portfolio catalog as a versioned report artifact.
+//! Export `SolverPortfolio` recommendations to `solver-portfolio-catalog-v0.json`
+//! or the path supplied as the first argument.
 
 use std::{
     env,
@@ -30,6 +31,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Write one JSON row per use case, including recommendation status and rationale.
 pub fn capture_catalog(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let rows = SolverPortfolio::catalog()
         .iter()

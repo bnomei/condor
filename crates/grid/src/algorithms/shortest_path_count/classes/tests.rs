@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{Cell, algorithms::shortest_path_count::ShortestPathCount};
 
-/// The label width chosen for the map, and the wide one every map can use.
+/// Compare the default narrow labels with forced wide labels on the same grid.
 fn widths(grid: &Grid, goal: Point) -> [RouteClasses<'_>; 2] {
     let chosen = RouteClasses::build(grid, goal).unwrap();
     assert!(matches!(chosen.0, Storage::Narrow(_)));

@@ -1,35 +1,8 @@
-//! Private candidate: prepared geometry kernel for fixed-source polygonal maps.
+//! Private fixed-source map that returns a walkable direct leg before scanning terminals.
 //!
-//! # Hypothesis and contract
-//!
-//! A prepared scene-geometry kernel with a direct source-to-goal incumbent can
-//! improve repeated-query work while preserving the exact Euclidean path cost
-//! and witness contract of [`crate::shortest_path_map::ContinuousShortestPathMap`]
-//! for one source on one immutable, validated scene.
-//!
-//! The candidate is private and unexported. It must not expand the prepared
-//! contract to arbitrary changing start-goal pairs or expose a second public
-//! preprocessing surface.
-//!
-//! # Non-negotiable constraints
-//!
-//! - The prepared scene is an immutable validated snapshot; changing geometry
-//!   requires a new preprocess step.
-//! - Source and goal validation, no-path classification, path witness, and
-//!   Euclidean cost semantics must remain identical to the established map.
-//! - One-shot timing captures are not benchmark authority. A promotion claim
-//!   needs a reproducible multi-goal workload and a declared break-even.
-//!
-//! # Evidence and promotion
-//!
-//! Use the ordinary geometry owner route during implementation:
-//! `just test-fast continuous` and `just clippy-target continuous`. Before a
-//! public decision, require `just test-geometry-conformance` plus reproducible
-//! repeated-query evidence through `just bench-continuous-core` and, for stress
-//! workload claims, `just bench-continuous-stress`. This candidate must first be
-//! integrated into those existing benchmark lanes; it does not create its own.
-//! Promote only when exact cost/witness parity is established and the
-//! preprocess/query break-even is explicit for the measured workload.
+//! The wrapper keeps a second scene snapshot for goal validation and direct
+//! visibility. A blocked leg delegates to [`PreparedContinuousShortestPathMap`],
+//! which checks the goal and considers the source again.
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
 use crate::polygonal::{Point2, PolygonScene};
@@ -40,11 +13,7 @@ use crate::shortest_path_map::{
 
 const EPSILON: f64 = 1e-9;
 
-/// Builder: immutable geometry kernel with direct source–goal incumbent query.
-///
-/// Preprocess wraps [`ContinuousShortestPathMap`] and retains a scene snapshot
-/// for the direct-segment incumbent check. Query tries the walkable source→goal
-/// segment first; otherwise it falls through to the prepared source-rooted map.
+/// Builds the underlying [`ContinuousShortestPathMap`] before copying the scene.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ContinuousMapPreparedGeometryKernelBuilder;
 
@@ -73,7 +42,7 @@ impl PolygonShortestPathMapBuilder for ContinuousMapPreparedGeometryKernelBuilde
     }
 }
 
-/// Prepared map: direct-incumbent query over a source-rooted continuous kernel.
+/// Counts one visit for a direct result and uses the inner map's count for detours.
 #[derive(Debug, Clone)]
 pub struct PreparedGeometryKernelMap {
     scene: PolygonScene,
@@ -100,14 +69,13 @@ impl PolygonShortestPathMap for PreparedGeometryKernelMap {
             );
         }
 
-        // Goal validation matches the established map (InvalidGoal on sealed /
-        // non-traversable endpoints).
+        // Unlike the inner map's point check, validate_goal repeats static validation.
         if self.scene.validate_goal(goal).is_err() {
             return Err(crate::continuous::PolygonSearchError::InvalidGoal { point: goal });
         }
 
-        // Direct source–goal incumbent: when the straight segment is free, it is
-        // the unique Euclidean optimum (no detour can be shorter).
+        // The triangle inequality gives the direct leg a Euclidean lower bound
+        // on route length, even when another polyline ties it.
         if self.scene.segment_is_walkable(source, goal) {
             let cost = source.distance_to(goal);
             return crate::continuous::found(
@@ -117,7 +85,6 @@ impl PolygonShortestPathMap for PreparedGeometryKernelMap {
             );
         }
 
-        // Blocked direct segment: exact multi-terminal scan via prepared kernel.
         self.inner.query(goal)
     }
 }

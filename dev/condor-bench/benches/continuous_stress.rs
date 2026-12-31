@@ -1,4 +1,6 @@
-//! Criterion lane: continuous polygonal stress packs (opt-in heavy corpus).
+//! Visibility graph and topological fracture search on the polygon stress pack.
+//! Scenes load once. Each iteration times one search, including scene validation
+//! and any spatial index construction, then reads its cost and visit count.
 
 use std::hint::black_box;
 

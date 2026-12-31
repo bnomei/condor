@@ -1,13 +1,9 @@
-//! Discovery catalog for Condor's public-facing productization surfaces.
+//! Find examples, guides, and catalog exports by workflow in Condor Lab.
 //!
-//! Enumerates higher-level **consumer surfaces** (recommendation APIs, guides,
-//! specialists, catalogs, catalog exports) layered on top of solver entrypoints. Each row
-//! is a landed productization packet with doc path, optional Rust entrypoint,
-//! example command, and logical evidence identifier.
-//!
-//! Distinct from [`crate::public_surface_audit`] (raw inventory of every public
-//! type) and `condor::solver_portfolio` (which solver to pick). Condor Lab
-//! browses this index under the `consumer-surfaces` section.
+//! Each entry links a workflow to documentation and, where applicable, a Rust
+//! entrypoint, example command, or logical evidence ID. Specialist entries share
+//! their example commands with [`crate::public_surface_audit`]; they do not
+//! imply benchmark coverage.
 //!
 //! # Examples
 //!
@@ -87,7 +83,7 @@ pub struct ConsumerSurfaceEntry {
 }
 
 impl ConsumerSurfaceEntry {
-    /// Returns the packet that introduced this discovery surface.
+    /// Stable entry ID used by Condor Lab and the JSON export.
     #[must_use]
     pub const fn packet_id(self) -> &'static str {
         self.packet_id
@@ -117,7 +113,7 @@ impl ConsumerSurfaceEntry {
         self.rust_entrypoint
     }
 
-    /// Returns a runnable example command, if the surface ships one.
+    /// Example command for the workflow, displayed without executing it.
     #[must_use]
     pub const fn example_command(self) -> Option<&'static str> {
         self.example_command
@@ -129,7 +125,7 @@ impl ConsumerSurfaceEntry {
         self.evidence_id
     }
 
-    /// Returns the short public rationale for why this surface exists.
+    /// Describes the use case and any limits noted for this entry.
     #[must_use]
     pub const fn rationale(self) -> &'static str {
         self.rationale

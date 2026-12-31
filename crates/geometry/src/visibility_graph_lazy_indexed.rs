@@ -1,34 +1,9 @@
-//! Private candidate: indexed lazy reflex-visibility search for exact polygonal scenes.
+//! Private visibility search that orders neighbors by spatial bucket.
 //!
-//! # Hypothesis and contract
-//!
-//! A conservative visibility index plus lazy reflex-edge generation can reduce
-//! online graph construction while preserving [`crate::visibility_graph::VisibilityGraph`]
-//! exactness under Condor's floating geometry predicates and the
-//! [`crate::continuous::PolygonPathfinder`] endpoint contract.
-//!
-//! This is not a prepared public surface: it remains an online pair-search
-//! candidate, is neither constructed nor re-exported, and may be discarded.
-//!
-//! # Non-negotiable constraints
-//!
-//! - Index rejection must be conservative: it must never hide a walkable edge.
-//! - Invalid endpoints remain typed errors; valid but disconnected endpoints
-//!   remain no-path, never a panic or a fabricated witness.
-//! - Fewer visited nodes is not promotion evidence. Historical comparisons show
-//!   that node count does not reliably predict runtime across solver families.
-//!
-//! # Evidence and promotion
-//!
-//! Implement the candidate beside the ordinary geometry owner route:
-//! `just test-fast continuous` and `just clippy-target continuous`. Before a
-//! public decision, also require geometry-corpus conformance through
-//! `just test-geometry-conformance` and reproducible continuous benchmark
-//! evidence through `just bench-continuous-core` and, for stress workload claims,
-//! `just bench-continuous-stress`. This candidate must first be integrated into
-//! those existing benchmark lanes; it does not create its own. Promotion requires
-//! exact-cost/witness parity with the established solver contract and a
-//! reproducible runtime win; one-shot captures do not establish either claim.
+//! The index covers endpoints and obstacle vertices, not just reflex corners.
+//! It orders candidates without filtering by distance. Each expansion tests
+//! visibility toward unsettled nodes and retains its outgoing edges for the
+//! duration of the query.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -38,13 +13,7 @@ use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
 
 const EPSILON: f64 = 1e-9;
 
-/// Online exact pathfinder: lazy per-node visibility edges + Dijkstra.
-///
-/// Edges are generated only when a node is expanded. A uniform spatial bucket
-/// index orders neighbor candidates; it never rejects a pair that might still
-/// be walkable (rejection would require a proven blocked segment, which this
-/// index does not claim). Exact cost matches
-/// [`crate::visibility_graph::VisibilityGraph`] under the same predicates.
+/// Runs Dijkstra with a new node index and lazy adjacency for each request.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraphLazyIndexed;
 
@@ -103,10 +72,8 @@ impl PolygonPathfinder for VisibilityGraphLazyIndexed {
     }
 }
 
-/// Enumerate every undirected walkable edge the lazy solver would admit.
-///
-/// Used by unit tests to prove the index never hides a walkable edge relative
-/// to the full pairwise visibility predicate.
+// Both test enumerators check only lower-to-higher indices. Agreement in
+// that direction does not establish visibility in reverse.
 fn enumerate_walkable_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<(usize, usize)> {
     let index = SpatialIndex::build(nodes);
     let mut edges = Vec::new();
@@ -148,8 +115,7 @@ fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Poi
     nodes
 }
 
-/// Uniform grid over node positions. Used only to order/group candidates; every
-/// other node remains a candidate for a walkability check.
+/// Uniform grid over node positions, independent of the scene's obstacle bounds.
 struct SpatialIndex {
     /// For each node, bucket key `(bx, by)`.
     buckets: Vec<(i32, i32)>,
@@ -176,18 +142,14 @@ impl SpatialIndex {
         }
     }
 
-    /// Yield every node index other than `from` (conservative: full set).
-    ///
-    /// Neighbors in nearby buckets are yielded first so lazy expansion prefers
-    /// local geometry; remote nodes are still included so no walkable edge is
-    /// hidden by the index.
+    // Visit the 3×3 neighborhood first, then all remaining nodes in index
+    // order. Bucket coordinates must leave room for ±1 in `i32`.
     fn candidate_neighbors(&self, from: usize, node_count: usize) -> Vec<usize> {
         let (bx, by) = self.buckets[from];
         let mut ordered = Vec::with_capacity(node_count.saturating_sub(1));
         let mut seen = vec![false; node_count];
         seen[from] = true;
 
-        // Near buckets first (3×3 neighborhood around the source cell).
         for dy in -1..=1 {
             for dx in -1..=1 {
                 if let Some(members) = self.cells.get(&(bx + dx, by + dy)) {
@@ -201,7 +163,6 @@ impl SpatialIndex {
             }
         }
 
-        // Remaining nodes (remote buckets) — never omitted.
         for (index, already) in seen.iter().enumerate() {
             if !*already {
                 ordered.push(index);

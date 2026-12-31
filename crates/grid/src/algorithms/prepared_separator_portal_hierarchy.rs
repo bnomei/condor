@@ -1,27 +1,10 @@
-//! Private candidate: exact separator/portal prepared hierarchy.
+//! Private `grid_preprocessing` candidate for weighted four-way separator searches.
 //!
-//! **Hypothesis:** a static-grid separator hierarchy with exact portal
-//! distances can amortize repeated weighted queries without presenting an
-//! approximate hierarchical route as the canonical answer.
-//!
-//! **Deliverable-0 invariants (exact contract):**
-//! 1. **Separator:** one vertical cut at `x = width / 2` (left cells `x < mid`,
-//!    right cells `x >= mid`). Portals are walkable cells on the cut column.
-//! 2. **Portal distances:** preprocess stores an exact Dijkstra distance field
-//!    from every portal under the destination-cell cost model (same as
-//!    [`super::dijkstra::Dijkstra`]). Portal–portal and portal–cell labels are
-//!    never hop-count approximations.
-//! 3. **Stitch:** when start and goal lie on opposite sides of the cut, the
-//!    candidate answer is `min_p dist(p,start) + dist(p,goal)` over portals `p`
-//!    with a contiguous witness reconstructed through the chosen portal.
-//! 4. **Missing portal / same-side / incomplete cut:** fall back to exact
-//!    one-sided Dijkstra on the immutable snapshot — never return a locally
-//!    optimal fragment that is not a global shortest path.
-//! 5. **Weighted maps OK:** does **not** inherit SubgoalGraph/HPA
-//!    `NonUniformCost` rejection.
-//!
-//! **Evidence and promotion:** ordinary `grid_preprocessing` while developing;
-//! remains private until promotion evidence lands.
+//! Every route from `x < width / 2` to the other side crosses a walkable cell
+//! on the cut column. For endpoints on opposite sides, minimize the representable
+//! sum `dist(start, portal) + dist(portal, goal)`, breaking ties by portal index.
+//! For distinct endpoints, same-side queries, empty cuts and failed joins
+//! fall back to Dijkstra from the start.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -36,10 +19,8 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Builder for an exact separator/portal prepared hierarchy.
-///
-/// Implements [`PreprocessedGridBuilder`] for weighted 4-connected grids (no
-/// uniform-cost rejection). Private candidate beside the prepared-grid family.
+/// Stores one full-grid Dijkstra field per walkable cell on the cut column.
+/// Unlike HPA* and subgoal preprocessing, this accepts non-unit entry costs.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SeparatorPortalHierarchyBuilder;
 
@@ -74,7 +55,6 @@ impl PreprocessedGridBuilder for SeparatorPortalHierarchyBuilder {
             }
         }
 
-        // Exact distance field from each portal (destination-cell Dijkstra).
         let portal_fields: Vec<DistanceField> = portals
             .iter()
             .map(|&portal_index| dijkstra_field(&snapshot, portal_index))
@@ -94,10 +74,10 @@ impl PreprocessedGridBuilder for SeparatorPortalHierarchyBuilder {
     }
 }
 
-/// Prepared exact separator/portal hierarchy over an immutable grid snapshot.
+/// Immutable grid snapshot and directed distance fields from its portals.
 ///
-/// Opposite-side queries stitch via portal distance fields; same-side or incomplete
-/// cuts fall back to one-sided Dijkstra. Destination-cell cost model.
+/// The candidate does not enforce search budgets. A stitched path reports the
+/// start plus the portal count as visits, not the expansions of the start field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedSeparatorPortalHierarchy {
     grid: Grid,
@@ -150,10 +130,8 @@ impl PreparedGridSearch for PreparedSeparatorPortalHierarchy {
             && let Some(answer) = self.try_portal_stitch(start_index, goal_index)
         {
             return crate::search::found(answer.path, answer.visited_nodes);
-            // Missing portal route falls through to exact Dijkstra (never a fragment).
         }
 
-        // Same-side, empty portals, or stitch miss → exact one-sided Dijkstra.
         dijkstra_search(
             &self.grid,
             start_index,
@@ -171,9 +149,8 @@ struct StitchAnswer {
 
 impl PreparedSeparatorPortalHierarchy {
     fn try_portal_stitch(&self, start_index: usize, goal_index: usize) -> Option<StitchAnswer> {
-        // Destination-cell costs are directed: dist(start→portal) ≠ dist(portal→start).
-        // Stitch as dist(start→portal) + dist(portal→goal) using a start-side field
-        // plus each portal's precomputed field toward the goal.
+        // Reversing a portal distance would charge the start instead of the
+        // portal. Compute the first leg from the start on every stitch attempt.
         let start_field = dijkstra_field(&self.grid, start_index);
 
         let mut best: Option<(usize, usize, usize)> = None; // cost, portal_index, field_idx
@@ -198,7 +175,8 @@ impl PreparedSeparatorPortalHierarchy {
         let (total_cost, portal_index, field_idx) = best?;
         let portal_field = &self.portal_fields[field_idx];
 
-        // start_field parents point toward start: walk portal→…→start then reverse.
+        // Both parent chains run backwards. Orient each leg before joining them
+        // and include the shared portal only once.
         let mut steps = reconstruct_from_field(
             &self.grid,
             &start_field,
@@ -208,9 +186,8 @@ impl PreparedSeparatorPortalHierarchy {
         )
         .steps()
         .to_vec();
-        steps.reverse(); // now start → … → portal
+        steps.reverse();
 
-        // portal_field parents point toward portal: walk goal→…→portal then reverse.
         let mut tail = reconstruct_from_field(
             &self.grid,
             portal_field,
@@ -220,7 +197,7 @@ impl PreparedSeparatorPortalHierarchy {
         )
         .steps()
         .to_vec();
-        tail.reverse(); // now portal → … → goal
+        tail.reverse();
         if tail.first() == Some(&self.grid.point_from_index(portal_index)) {
             tail.remove(0);
         }
@@ -305,8 +282,8 @@ fn dijkstra_search(
     )
 }
 
-/// Reconstruct path from `from_index` to field `source_index` by walking parents
-/// toward the source, then reverse so the path reads from→…→source.
+/// Returns steps from `from_index` back to `source_index`. The supplied cost
+/// prices the forward trip, so callers need to reverse the steps for that trip.
 fn reconstruct_from_field(
     grid: &Grid,
     field: &DistanceField,
@@ -367,7 +344,7 @@ mod tests {
                     .expect("valid grid edit");
             }
         }
-        // Force a weighted detour on the only gap.
+        // Only the first leg should charge the portal's entry cost.
         grid.set_traversal_cost(Point::new(3, 2), 3)
             .expect("valid cost edit");
 
@@ -385,8 +362,7 @@ mod tests {
 
     #[test]
     fn missing_portal_falls_back_or_no_path_never_fragment() {
-        // Fully blocked mid column: no portals. Opposite-side query must not
-        // invent a fragment; fallback Dijkstra reports no-path.
+        // A fully blocked cut leaves no portal for the opposite-side query.
         let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
         let mid = grid.width() / 2;
         for y in 0..3 {

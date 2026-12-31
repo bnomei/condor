@@ -1,20 +1,10 @@
-//! Capture Criterion estimates into the shared benchmark-report JSON artifact format.
+//! Write a JSON report for one algorithm over an embedded scenario pack.
 //!
-//! Primary capture entry for evidence lanes: select a `PackKind` + `AlgorithmKind`, resolve
-//! Criterion `new/estimates.json` paths via [`crate::capture::resolve_estimate_coverage`], re-run
-//! each scenario for path-cost / visited-node truth, and write a pretty-printed report under
-//! [`crate::output::report_output_path`] (or an explicit CLI path).
-//!
-//! # Artifact / boundary contracts
-//!
-//! - Reads Criterion under `CONDOR_CRITERION_ROOT` or `target/criterion`.
-//! - Any-angle v2 baseline packs emit format version
-//!   [`crate::any_angle_report::ANY_ANGLE_V2_REPORT_FORMAT_VERSION`] plus scenario metadata;
-//!   oracle correctness-authority capture skips timing (`capture_any_angle_oracle_v2_report`).
-//! - Pack loaders are harness/bench thin adapters; this module owns report assembly only.
-//!
-//! Do not put static scorecards, story-family catalogs, or Criterion directory mangling here —
-//! those belong in catalog modules and [`crate::capture`] respectively.
+//! Capture reruns each search for reachability, path cost, and solver counters.
+//! It does not time that run. Performance reports join those results by benchmark
+//! ID to existing Criterion `new/estimates.json` files, which can also contain
+//! synthetic values from the seed examples. The v2 visibility-graph oracle
+//! reports correctness results and diagnostics without reading timing files.
 
 use std::{
     env,
@@ -89,9 +79,10 @@ const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any-angle/hand-authored-benchmar
 const ANY_ANGLE_V1_MANIFEST_PATH: &str = "fixtures/any-angle/generated-benchmark.toml";
 const ANY_ANGLE_BASELINE_V2_MANIFEST_PATH: &str = "fixtures/any-angle/promotion-corpus.toml";
 
-/// Which embedded / bench-owned scenario pack a capture run materializes.
+/// Selects an embedded scenario pack for capture.
 ///
-/// CLI tokens map 1:1 onto these variants (`uniform`, `any-angle-baseline-v2`, …).
+/// The CLI accepts short names such as `uniform` and `any-angle-v2`.
+/// Some packs also accept their full pack ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackKind {
     /// Uniform-cost grid smoke pack.
@@ -100,9 +91,9 @@ pub enum PackKind {
     Weighted,
     /// Condor-owned community-derived grid fixtures.
     CommunityDerived,
-    /// Multi-query grid story lab (S1).
+    /// Multi-query grid story pack.
     StoryGridLab,
-    /// Multi-query weighted story lab (S2).
+    /// Multi-query weighted grid story pack.
     StoryWeightedLab,
     /// Continuous polygon starter pack.
     Continuous,
@@ -192,6 +183,8 @@ struct ScenarioReport {
     timing_ns: Option<TimingNs>,
 }
 
+/// Per-iteration estimates in nanoseconds. When Criterion omits the slope,
+/// both the point estimate and confidence bounds in `slope_*` come from the median.
 #[derive(Debug, Serialize)]
 struct TimingNs {
     slope_point_estimate: f64,
@@ -220,12 +213,13 @@ struct CriterionConfidenceInterval {
 
 /// Runs the capture CLI used by the `capture_benchmark_report` example.
 ///
-/// Parses argv, writes one report, and prints the output path on success.
+/// Looks for estimates under `CONDOR_CRITERION_ROOT` or `target/criterion`.
+/// Writes to the explicit path or [`AlgorithmKind::default_output_path`] and
+/// prints that path on success.
 ///
 /// # Errors
 ///
-/// Returns when argument parsing fails, pack load fails, Criterion coverage is
-/// incomplete, or the report cannot be written.
+/// Propagates argument, pack loading, and [`capture_report`] errors.
 pub fn run_capture_cli() -> Result<(), Box<dyn Error>> {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let selection = capture_selection_from_args(&args)?;
@@ -244,12 +238,15 @@ pub fn run_capture_cli() -> Result<(), Box<dyn Error>> {
 
 /// Parses positional capture CLI args into a [`CaptureSelection`].
 ///
-/// Accepts `[]`, `[pack|algorithm|path]`, `[pack, algorithm|path]`, or
-/// `[pack, algorithm, path]`. Missing pack/algorithm default via pack id defaults.
+/// The pack, algorithm, and output path are optional, in that order. An
+/// algorithm alone selects its default pack; a pack alone selects its default
+/// algorithm. With neither, capture uses BFS on the uniform grid pack.
+/// An unrecognized token is treated as an output path when it stands alone
+/// or is the final argument immediately after a pack name.
 ///
 /// # Errors
 ///
-/// Returns a usage error when the token sequence is not one of the accepted shapes.
+/// Rejects invalid argument sequences and unsupported pack/algorithm pairs.
 pub fn capture_selection_from_args(args: &[String]) -> Result<CaptureSelection, Box<dyn Error>> {
     match args {
         [] => finalize_selection(None, None, None),
@@ -433,16 +430,23 @@ fn criterion_root() -> PathBuf {
         .unwrap_or_else(|| Path::new("target").join("criterion"))
 }
 
-/// Captures one pack×algorithm report by joining live search results with Criterion estimates.
+/// Writes one report to `output_path`, creating parent directories as needed
+/// and replacing any existing file.
 ///
-/// Dispatches to grid, continuous, navmesh, or any-angle writers. Requires full
-/// estimate coverage under `criterion_root` for every scenario benchmark id
-/// (except pure correctness-authority oracle paths).
+/// Pass a pair accepted by [`AlgorithmKind::supports_pack`]. Every scenario
+/// requires a distinct estimates file under `criterion_root`, except when
+/// capturing the untimed v2 oracle. Capture records `benchmark_command` and
+/// `manifest_path` as labels; it neither runs that command nor opens that path.
 ///
 /// # Errors
 ///
-/// Returns when the pack is unsupported for `algorithm`, load/materialization fails,
-/// Criterion coverage is missing/ambiguous, search fails, or write fails.
+/// Returns an error if the pack or estimates cannot be loaded, coverage is
+/// incomplete or ambiguous, search fails, or the report cannot be written.
+///
+/// # Panics
+///
+/// Can panic if the algorithm has no search implementation for the selected
+/// domain or if a prepared navmesh solver fails to preprocess a scenario.
 pub fn capture_report(
     pack_kind: PackKind,
     algorithm: AlgorithmKind,
@@ -680,6 +684,8 @@ fn capture_continuous_report_for_pack(
     write_report(output_path, &report)
 }
 
+// Prepared navmesh benchmarks time queries separately from preprocessing.
+// The replay builds a fresh map but imports only the query estimate.
 fn capture_navmesh_report_for_pack(
     algorithm: AlgorithmKind,
     pack: NavmeshBenchmarkPack,
@@ -796,10 +802,11 @@ fn any_angle_solver_diagnostics(algorithm: AlgorithmKind) -> Option<AnyAngleV2So
     }
 }
 
-/// Writes an any-angle v2 **correctness-authority** report from the visibility-graph oracle.
+/// Writes the visibility-graph oracle's v2 correctness-authority report.
 ///
-/// No Criterion timing: `timing_measured` is false and `evidence_role` is correctness authority.
-/// Requires the canonical v2 baseline pack id.
+/// Requires the v2 baseline pack ID. Each row records the oracle's reachability
+/// result as the expected outcome, sets `timing_measured` to false, and omits
+/// `timing_ns`. `manifest_path` is copied into the report, not read from disk.
 ///
 /// # Errors
 ///
@@ -902,12 +909,19 @@ pub fn capture_any_angle_oracle_v2_report(
 
 /// Captures an any-angle performance report for one algorithm over an already-loaded pack.
 ///
-/// Resolves Criterion estimates, runs production any-angle search per scenario, and for the
-/// v2 baseline pack attaches scenario metadata + solver diagnostics.
+/// The v2 baseline pack ID selects the v2 report format with scenario metadata
+/// and cold one-shot timing. `manifest_path` is a report label. Anya diagnostics
+/// identify oracle delegation regardless of report version.
 ///
 /// # Errors
 ///
-/// Returns on bad format version, incomplete Criterion coverage, search failure, or write failure.
+/// Returns an error if the pack version is unsupported, estimates are missing,
+/// ambiguous, or invalid, search fails, or the report cannot be written.
+///
+/// # Panics
+///
+/// Search dispatch panics for algorithms other than `ThetaStar`, `LazyThetaStar`,
+/// or `Anya`. Use [`capture_any_angle_oracle_v2_report`] for the untimed oracle.
 pub fn capture_any_angle_report_for_pack(
     algorithm: AlgorithmKind,
     pack: AnyAngleBenchmarkPack,
@@ -1041,10 +1055,11 @@ fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Err
     Ok(())
 }
 
-/// Capture-facing algorithm selector: CLI token, Criterion id prefix, and search dispatch.
+/// Selects the solver to replay for a capture.
 ///
-/// Stable kebab-case names from [`Self::name`] must match Criterion group ids and report
-/// `algorithm` fields. Not every variant supports every [`PackKind`] — see [`Self::supports_pack`].
+/// [`Self::name`] is the CLI token and report algorithm ID. For timed captures
+/// it also prefixes the Criterion benchmark ID. See [`Self::supports_pack`]
+/// for the combinations accepted by the CLI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlgorithmKind {
     Bfs,
@@ -1077,7 +1092,7 @@ pub enum AlgorithmKind {
 }
 
 impl AlgorithmKind {
-    /// Stable kebab-case algorithm id used in Criterion groups and report JSON.
+    /// Stable kebab-case algorithm ID used in report JSON and benchmark IDs.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {

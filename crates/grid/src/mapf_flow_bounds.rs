@@ -1,20 +1,6 @@
-//! Private candidate contract: max-flow feasibility bound for the MAPF family.
-//!
-//! **Hypothesis:** the unit-capacity max-flow from agents to reachable goals
-//! shows cheaply how many agents can receive distinct goals at the same time,
-//! before any per-agent planning or assignment runs. The value comes from
-//! counting starts and goals per connected component; no flow network is built.
-//!
-//! **Non-negotiable behavior:** the bound equals the maximum bipartite
-//! matching size under 4-connected reachability; it is an upper bound on
-//! solvable agent count, never a plan; endpoint validation matches the family
-//! (walkable starts and goals required).
-//!
-//! **Evidence and promotion:** ordinary `mapf` route (`just test-fast mapf`,
-//! `just clippy-target mapf`); promotion requires evidence that the bound
-//! prunes real infeasible instances ahead of
-//! [`crate::mapf::MapfStarterPlanner`]. This remains private: no feature,
-//! fixture, target, or separate harness route.
+//! Upper bound on the number of agents that can reach distinct goal entries.
+//! Counting endpoints in each four-connected component gives the maximum
+//! bipartite matching size without building a flow network or planning routes.
 
 use std::collections::VecDeque;
 
@@ -27,20 +13,20 @@ pub enum FlowBoundError {
     InvalidEndpoint { point: Point },
 }
 
-/// Candidate max-flow feasibility bound for distinct-goal MAPF instances.
+/// Reachability bound for interchangeable goals, ignoring collisions and deadlines.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MapfFlowBounds;
 
 impl MapfFlowBounds {
-    /// Stable algorithm identifier for logs and future portfolio wiring.
+    /// Stable log identifier; the bound uses component counts, not Edmonds–Karp.
     pub const NAME: &str = "mapf-edmonds-karp-bound";
 
     /// Maximum number of agents that can receive distinct reachable goals.
     ///
-    /// Repeated points count once per entry, so a goal listed twice can serve
-    /// two agents. Collisions and horizons are ignored: a full count does not
-    /// prove that a plan exists. Time and memory are linear in the grid cells
-    /// plus the endpoints.
+    /// Repeated points count once per entry, even though two agents cannot
+    /// hold the same cell. A count below `starts.len()` rules out a complete
+    /// assignment; a full count does not establish a conflict-free schedule.
+    /// Component labels assume at most `u32::MAX` components containing starts.
     ///
     /// # Errors
     ///
@@ -139,7 +125,6 @@ mod tests {
             grid.set_cell(Point::new(2, y), Cell::Blocked)
                 .expect("valid grid edit");
         }
-        // Both agents on the left, both goals on the right: nothing is assignable.
         let starts = [Point::new(0, 0), Point::new(0, 2)];
         let goals = [Point::new(4, 0), Point::new(4, 2)];
 

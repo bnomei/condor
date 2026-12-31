@@ -1,9 +1,5 @@
-//! Flexible level and agent selectors for headless `--run`.
-//!
-//! Parses CLI `--level` / `--agent` specs (indices, ranges, identifiers, globs,
-//! iid prefixes) into concrete level indices and Agent iids against a loaded
-//! [`WorldSession`](crate::document::WorldSession). Failures are typed
-//! [`SelectError`]s for the run driver.
+//! Resolves `--level` against world order and `--agent` against each level's
+//! Agent iids. Only level selectors accept indices, ranges, names, and globs.
 
 use std::collections::BTreeSet;
 
@@ -30,7 +26,7 @@ pub enum LevelToken {
     Index(usize),
     /// Inclusive index range `[start, end]`.
     IndexRange { start: usize, end: usize },
-    /// Exact LDtk level `identifier`.
+    /// Exact LDtk `identifier`, or a unique prefix if no exact name matches.
     Identifier(String),
     /// Glob against level `identifier` (`*` = any substring of chars).
     IdentifierGlob(String),
@@ -38,15 +34,12 @@ pub enum LevelToken {
     IidOrPrefix(String),
 }
 
-/// Parse a level selector string into tokens.
+/// Parses comma-separated level selectors, rejecting empty tokens and reversed ranges.
 ///
-/// Accepts comma-separated tokens. Supported forms:
-/// - `all` / `*`
-/// - index `0`, `3`
-/// - ranges `0-3`, `0..3`, `0..=3` (all inclusive)
-/// - identifier exact match
-/// - identifier glob containing `*`
-/// - level iid or unique iid prefix
+/// `all` and `*` select the whole world. Decimal indices and inclusive ranges
+/// (`0-3`, `0..3`, `0..=3`) take precedence over iid matching. Of the remaining
+/// tokens, four or more hex digits ignoring dashes select by iid; other tokens
+/// select by identifier or `*` glob.
 pub fn parse_level_selector(raw: &str) -> Result<Vec<LevelToken>, SelectError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -99,8 +92,7 @@ fn parse_index_range(part: &str) -> Option<(usize, usize)> {
         if let Some((a, b)) = part.split_once(sep) {
             let a = a.trim();
             let b = b.trim();
-            // Reject identifier-looking tokens that only happen to contain `-`
-            // (e.g. `open-64-g0`) unless both sides are pure decimal indices.
+            // Hyphenated identifiers such as `open-64-g0` are not ranges.
             if a.chars().all(|c| c.is_ascii_digit())
                 && !a.is_empty()
                 && b.chars().all(|c| c.is_ascii_digit())
@@ -110,8 +102,6 @@ fn parse_index_range(part: &str) -> Option<(usize, usize)> {
                 let end = b.parse().ok()?;
                 return Some((start, end));
             }
-            // For `N-M` only, stop trying other seps after a failed split that
-            // looked like a range attempt with non-numeric sides when sep is `..`.
             if sep != "-" {
                 return None;
             }
@@ -168,7 +158,6 @@ pub fn resolve_level_indices(
                     .map(|(i, _)| i)
                     .collect();
                 if matches.is_empty() {
-                    // Unique identifier prefix fallback.
                     let prefix_matches: Vec<usize> = levels
                         .iter()
                         .enumerate()
@@ -227,10 +216,10 @@ pub fn resolve_level_indices(
     Ok(chosen.into_iter().collect())
 }
 
-/// Resolve agent iid specs (full or unique prefixes) against candidate iids.
+/// Resolves an Agent filter to original LDtk iids, or `None` for no filter.
 ///
-/// Specs may be comma-separated in each entry; each resolves to exactly one agent.
-/// Empty `specs` means all candidates.
+/// Each comma-separated token must match one candidate on this level. Matching
+/// ignores case and dashes and prefers an exact iid over a unique prefix.
 pub fn resolve_agent_iids(
     candidates: &[String],
     specs: &[String],
@@ -264,7 +253,7 @@ pub fn resolve_agent_iids(
 
 /// Resolve `spec` to a unique index among `candidates` via full iid or prefix.
 ///
-/// Matching ignores case and dashes (git-style short hashes).
+/// Matching ignores case and dashes.
 pub fn resolve_unique_iid_prefix<'a, I>(
     candidates: I,
     spec: &str,
@@ -327,14 +316,12 @@ pub fn glob_match(pattern: &str, text: &str) -> bool {
     if pats.is_empty() {
         return text.is_empty();
     }
-    // Pattern without `*` — exact.
     if !pattern.contains('*') {
         return pattern == text;
     }
     let starts_with_star = pattern.starts_with('*');
     let ends_with_star = pattern.ends_with('*');
 
-    // Collapse empty segments from leading/trailing stars.
     if pats.first() == Some(&"") {
         pats.remove(0);
     }
@@ -343,7 +330,6 @@ pub fn glob_match(pattern: &str, text: &str) -> bool {
     }
 
     if pats.is_empty() {
-        // pattern was only stars
         return true;
     }
 
@@ -360,12 +346,10 @@ pub fn glob_match(pattern: &str, text: &str) -> bool {
             if !rest.ends_with(seg) {
                 return false;
             }
-            // Ensure the last segment can still be found after previous consumption.
             let head_len = rest.len().saturating_sub(seg.len());
             if !rest[..head_len].contains(*seg) && rest != *seg && !rest.ends_with(seg) {
-                // ends_with already checked
+                // The suffix check above already excludes this case.
             }
-            // Find last occurrence that allows exact end.
             if let Some(pos) = rest.rfind(seg) {
                 if pos + seg.len() != rest.len() {
                     return false;

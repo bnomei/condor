@@ -1,4 +1,4 @@
-//! Solver registry and public planar adapter surface.
+//! Registry order, solver eligibility, budget reporting, and session cache identity.
 
 use std::path::PathBuf;
 
@@ -50,7 +50,6 @@ fn registry_contains_exactly_twenty_seven_public_descriptors() {
             "navmesh-polyanya",
         ]
     );
-    // Explicit exclusions must not appear.
     assert!(!ids.iter().any(|id| id.contains("jps_cardinal")));
     assert!(!ids.iter().any(|id| id.contains("oracle")));
     assert!(!ids.iter().any(|id| id.contains("candidate")));
@@ -223,7 +222,6 @@ fn unsupported_adapter_with_no_agents_still_discloses_unbudgeted_run() {
 fn grid_astar_finds_path_on_fixture() {
     let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
     let surface = session.active_surface().expect("surface");
-    // Fixture uses Blocked/Walkable auto identifiers — mapping complete for 0 and 1.
     let desc = all_descriptors()
         .iter()
         .find(|d| d.id.0 == "grid-astar")
@@ -282,7 +280,7 @@ fn terrain_skeleton_shares_astar_compatibility_for_snapped_and_batch_baselines()
 
 #[test]
 fn unit_cost_solvers_disable_on_weighted_cells() {
-    // When only 0 and Blocked present, unit-cost is fine.
+    // Only costs of walkable cells affect unit-cost eligibility.
     let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
     let surface = session.active_surface().expect("surface");
     let bfs = all_descriptors()
@@ -295,9 +293,8 @@ fn unit_cost_solvers_disable_on_weighted_cells() {
 
 #[test]
 fn weighted_corpus_ridge_projects_and_enables_dijkstra() {
-    // Transported harness levels use raw cost integers as IntGrid values
-    // without Walkable_H*_C* defs for every band. Value-as-cost resolve is
-    // the in-between glue so LDtk and algorithms stay untouched.
+    // The ridge stores traversal costs as positive IntGrid values. Bands with
+    // no terrain identifier rely on value-as-cost mapping.
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk");
     let mut session = WorldSession::open(path).expect("open weighted corpus");
     let idx = session
@@ -348,7 +345,6 @@ fn mapf_preserves_shared_goals() {
         &Default::default(),
         session.document_revision,
     );
-    // MAPF should produce a plan or partial with makespan metadata when agents resolve.
     if report.agents.values().any(|a| a.route().is_some()) {
         assert!(report.mapf_makespan.is_some());
     }

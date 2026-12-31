@@ -1,4 +1,6 @@
-//! Summarize curated benchmark portfolio coverage from capture artifacts.
+//! Rank algorithms by scenario timing and summarize wins by family.
+//! Pass the Markdown output path first, then at least two timed JSON reports
+//! for distinct algorithms with matching scenarios and path results.
 
 use std::{
     collections::BTreeMap,
@@ -65,6 +67,7 @@ fn render_portfolio_summary(reports: &[BenchmarkReport]) -> String {
                 )
             })
             .collect::<Vec<_>>();
+        // Each scenario contributes one win; the lowest algorithm ID breaks a timing tie.
         ranking.sort_by(|left, right| left.1.total_cmp(&right.1).then_with(|| left.0.cmp(right.0)));
 
         let winner = ranking[0].0.to_string();

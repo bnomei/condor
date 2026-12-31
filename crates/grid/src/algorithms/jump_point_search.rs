@@ -1,10 +1,8 @@
-//! Static-grid [`Pathfinder`]: online cardinal Jump Point Search.
+//! Online four-way Jump Point Search with a Manhattan heuristic.
 //!
-//! Each search scans its jump rays at query time and returns the standard
-//! invalid/found/no-path outcome. Jump-edge cost sums per-cell
-//! [`traversal_cost`](crate::Grid::traversal_cost) and uses a Manhattan heuristic.
-//! Prefer [`super::astar::AStar`] as the general weighted default, or
-//! [`super::jps_plus::JpsPlusBuilder`] when a static map justifies preprocessing.
+//! A ray stops at the goal, a side exit or a dead end. Straight corridors
+//! become single edges, while open rooms allow a turn at almost every cell.
+//! [`super::jps_plus::JpsPlusBuilder`] precomputes these rays for a static grid.
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
@@ -20,17 +18,17 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online cardinal [`Pathfinder`]: Jump Point Search (4-way).
+/// Scans cardinal rays at query time without a precomputed jump table.
 ///
-/// Scans jump rays at query time; weighted jump edges sum `traversal_cost` along the
-/// ray. Prefer on corridor-heavy maps; open rooms limit pruning. Prefer JPS+ when many
-/// queries share a static grid (precomputed jump table).
+/// Each jump sums [`Grid::traversal_cost`] for the cells entered. The path
+/// includes every step, but `visited_nodes` counts non-stale frontier pops,
+/// not the cells crossed by a jump.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct JumpPointSearch;
 
 /// Frontier and jump-scan counters from an instrumented [`JumpPointSearch::inspect`] run.
 ///
-/// Bakeoff/inspect only; not part of public [`crate::SearchStats`].
+/// These counters are separate from [`crate::SearchStats`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JumpPointSearchDiagnostics {
     /// Open-set inserts (including re-pushes after decrease).
@@ -177,9 +175,9 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         .checked_shr(2 * cell_bits)
         .unwrap_or(0)
         .min((usize::MAX - 1) as u64) as usize;
-    // A path enters each cell at most once, so `max_g` bounds every cost. If it
-    // fits `u32` and the estimate fits its key, `search_fast` needs no overflow
-    // checks. Inspection and all other grids use the full-width tables.
+    // Positive entry costs rule out cycles in a cheapest path. Use packed
+    // states only if the simple-path bound `max_g` and the estimate fit.
+    // Inspection always uses full-width tables.
     if !TRACK_DIAGNOSTICS
         && count <= u32::MAX as usize
         && let Some(max_g) = (count as u64).checked_mul(grid.max_assigned_cost() as u64)
@@ -446,7 +444,7 @@ impl OpenKeys {
                     continue;
                 }
             }
-            // Keys arrive mostly in ascending order. The sort is faster on the reverse.
+            // Pop the smallest (heuristic, cell index) first at this estimate.
             self.level.reverse();
             self.level.sort_unstable_by(|a, b| b.cmp(a));
             return self.level.pop();
@@ -479,7 +477,6 @@ impl OpenKeys {
 
 /// Scans up to the goal, a side exit or a dead end. Returns the full length
 /// and the price after `first`, whose cost the caller has already added.
-// Out of line because most rays end at their first cell.
 #[inline(never)]
 fn corridor<const UNIT_COST: bool>(
     grid: &Grid,
@@ -592,7 +589,7 @@ fn search_fast<const UNIT_COST: bool, S: State>(
             return Err(crate::search::budget_error(reason));
         }
 
-        // Skip the ray back to the parent, as `search_impl` explains.
+        // Opposite directions differ only in the low bit. The start has no parent.
         let reverse = if idx == start_index {
             u64::MAX
         } else {
@@ -621,8 +618,8 @@ fn search_fast<const UNIT_COST: bool, S: State>(
                 let mut stop = idx.wrapping_add(ahead);
                 let mut next_g = g + cost(stop);
                 let mut steps = 1;
-                // A stop ends every ray that enters it, so a cell with a cost needs
-                // no scan. Most first cells already have one that is no worse.
+                // A recorded stop ends every ray entering it. The start can be
+                // inside a corridor, but its zero cost rules out any improvement.
                 let mut seen: u64 = states[stop].into();
                 if seen == 0 {
                     if !open(stop) {
@@ -731,7 +728,6 @@ struct ScanStop {
     edge_weight: usize,
 }
 
-// Most rays stop after one step. Keep the scan result local to the relaxation loop.
 #[inline(always)]
 fn jump_in_direction(
     grid: &Grid,

@@ -1,5 +1,5 @@
-//! Print two courier cards, then choose which gate jams: `north` (default) or `south`.
-//! Choose `ferry` to compare four inclusive ceilings on each card instead.
+//! Plan two routes that share no listed gate, then close `north` (default) or `south`.
+//! Pass `ferry` to compare inclusive fare limits applied to each route separately.
 
 use condor::{BackupRoutes, Cell, Point};
 
@@ -9,8 +9,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ferry = condor::grid!["1866", "8112", "3591"]?;
         let doors = [4, 5, 6, 7, 8, 10].map(|i| ferry.point_from_index(i));
         let (start, goal) = (Point::new(0, 0), Point::new(3, 2));
-        // Six doors need at most 2^6 search nodes. Propagate errors: only
-        // Ok(None) means there is no pair at this price.
+        // Six doors need at most 2^6 search nodes. Only Ok(None) rules out
+        // an affordable pair; a node-limit error leaves the question open.
         for ceiling in [22, 23, 24, 26] {
             let pair = BackupRoutes::find_capped(&ferry, start, goal, &doors, ceiling, 64)?;
             let Some(pair) = pair else {

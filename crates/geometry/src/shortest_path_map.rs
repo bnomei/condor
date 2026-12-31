@@ -1,21 +1,9 @@
-//! Source-rooted shortest-path maps for repeated polygonal goal queries.
+//! Shortest-path maps for many goals in one polygon scene from one source.
 //!
-//! # Lifecycle
-//!
-//! This is the prepared surface for continuous free space with a **fixed
-//! source** (not the online pair-search [`crate::continuous::PolygonPathfinder`]
-//! trait):
-//!
-//! 1. [`PolygonShortestPathMapBuilder::preprocess`] applies the checks of
-//!    [`PolygonScene::validate_source`](crate::polygonal::PolygonScene::validate_source)
-//!    and builds a prepared map (visibility-graph distances from that source).
-//! 2. [`PolygonShortestPathMap::query`] answers many goals without rebuilding
-//!    the source-rooted structure, stitching the best terminal vertex to the
-//!    goal with a final walkable segment.
-//!
-//! Cost and exactness match the online visibility-graph solver under the same
-//! free-space predicates. Arbitrary changing start–goal pairs still use online
-//! pathfinders; this API is many goals / one source only.
+//! [`PolygonShortestPathMapBuilder::preprocess`] validates the scene and
+//! source. [`PolygonShortestPathMap::query`] reuses source distances but
+//! checks visibility to each new goal. Rebuild after changing the source or
+//! geometry, or use [`crate::continuous::PolygonPathfinder`] for independent pairs.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -30,28 +18,27 @@ const EPSILON: f64 = 1e-9;
 
 /// Prepared map that answers shortest-path queries from a fixed source.
 ///
-/// Built once via [`PolygonShortestPathMapBuilder`]; subsequent `query` calls
-/// must use goals in the same scene geometry the map was prepared from.
+/// Goals use the coordinates of the scene supplied to [`PolygonShortestPathMapBuilder`].
 pub trait PolygonShortestPathMap {
-    /// Stable algorithm / builder identity for reports and portfolios.
+    /// Stable algorithm identifier for reports and portfolios.
     fn name(&self) -> &'static str;
 
     /// Scene-space source the map was rooted at during preprocess.
     fn source(&self) -> Point2;
 
-    /// Shortest free-space path from [`Self::source`] to `goal`.
+    /// Searches from [`Self::source`] to `goal`, returning `NoPath` if unreachable.
     ///
-    /// A goal within geometry epsilon of the source yields the source alone.
-    /// Otherwise a non-traversable goal, including one on a sealed edge, returns
+    /// A goal within `1e-9` of the source on both axes yields the source alone
+    /// at zero cost, before goal validation.
+    ///
+    /// # Errors
+    ///
+    /// Any other non-traversable goal, including one on a sealed edge, returns
     /// [`PolygonSearchError::InvalidGoal`](crate::continuous::PolygonSearchError::InvalidGoal).
-    /// A valid but unreachable goal returns `NoPath`.
     fn query(&self, goal: Point2) -> PolygonSearchResult;
 }
 
-/// Preprocesses a polygon scene into a source-rooted shortest-path map.
-///
-/// Implementations own the expensive visibility / distance work so that
-/// [`PolygonShortestPathMap::query`] stays cheap relative to online pair search.
+/// Builds reusable source distances for a static polygon scene.
 pub trait PolygonShortestPathMapBuilder {
     /// Prepared map type produced by this builder.
     type Map: PolygonShortestPathMap;
@@ -72,7 +59,7 @@ pub trait PolygonShortestPathMapBuilder {
     ) -> Result<Self::Map, PolygonShortestPathMapBuildError>;
 }
 
-/// Preprocess failed before a prepared map could be produced.
+/// Validation failure while building a fixed-source map.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolygonShortestPathMapBuildError {
@@ -86,10 +73,9 @@ pub enum PolygonShortestPathMapBuildError {
 
 /// Visibility-graph builder for source-rooted continuous shortest-path maps.
 ///
-/// Preprocess: nodes = `{source}` ∪ obstacle vertices; Dijkstra from the source to
-/// every node over walkable Euclidean edges. An edge is tested only when it could
-/// improve a distance.
-/// Query: minimize `dist[node] + dist(node, goal)` over nodes visible to the goal.
+/// Dijkstra computes source distances to reachable obstacle vertices. Queries
+/// consider the source and those vertices as terminals, scoring each by its
+/// stored distance plus the length of a walkable leg **toward** the goal.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ContinuousShortestPathMap;
 
@@ -100,6 +86,10 @@ pub struct ContinuousShortestPathMap;
 /// visibility to new goals. It stores no graph edges. Concurrent queries use
 /// separate scratch space. A terminal scan counts every node in `visited_nodes`,
 /// even when its cost or corner angle rules out a visibility test.
+///
+/// If the selected obstacle vertex is within `1e-9` of the goal on both axes,
+/// the polyline ends at that vertex. The cost still includes its distance to
+/// the goal, unlike the zero-cost shortcut for a goal near the source.
 #[derive(Debug, Clone)]
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,
@@ -107,8 +97,7 @@ pub struct PreparedContinuousShortestPathMap {
     source: Point2,
     nodes: Vec<Point2>,
     wedges: Vec<LocalWedge>,
-    // Cone after each node's final predecessor leg. It rejects terminals whose last
-    // bend a shorter route avoids.
+    // The incoming direction at each terminal is fixed by its predecessor.
     taut_cones: Vec<TautCone>,
     distances: Vec<f64>,
     predecessors: Vec<Option<usize>>,
@@ -194,8 +183,7 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         let mut best_cost = f64::INFINITY;
         let mut parameters = Vec::new();
 
-        // Test the source first. If it sees the goal, the triangle inequality leaves no
-        // cheaper terminal beyond rounding.
+        // A visible source sets the initial cost bound and wins ties as node 0.
         let source_cost = self.distances[0] + self.nodes[0].distance_to(goal);
         if source_cost + EPSILON < best_cost
             && !self.wedges[0].blocks_ray(self.nodes[0], goal)
@@ -237,9 +225,8 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
             }
         }
 
-        // The answer must equal a scan in index order that replaces its best only for a
-        // gain above `EPSILON`. Testing by cost finds the cheapest visible terminal with
-        // few visibility tests; the near-tie check below restores index order.
+        // Test visibility in cost order. Near ties need a separate index-order
+        // scan because `cost + EPSILON < best_cost` depends on encounter order.
         if !candidates.is_empty() {
             let cmp_cand = |a: &(f64, usize), b: &(f64, usize)| {
                 a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1))
@@ -306,10 +293,9 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                 }
             }
             if let Some((pos, c_star, idx_star)) = winner {
-                // Candidates before `pos` failed the visibility test. Only a later one within
-                // `EPSILON` and with a smaller index could win the index-order scan. Replay
-                // the scan then, up to `idx_star`: no higher index gains more than `EPSILON`
-                // on the cheapest cost.
+                // Earlier entries in cost order failed visibility. If a smaller
+                // index could tie, replay through the winner in node order,
+                // checking wedges and visibility without the taut-cone filter.
                 let slice_end = if sorted_full { candidates.len() } else { TOP_K };
                 let has_earlier_near_tie = candidates[pos + 1..slice_end]
                     .iter()

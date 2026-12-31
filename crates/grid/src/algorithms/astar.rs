@@ -1,10 +1,8 @@
-//! Static-grid [`Pathfinder`]: weighted 4-connected A*.
+//! Four-connected A* search and frontier diagnostics for weighted grids.
 //!
-//! Each search is independent and uses the standard invalid/found/no-path contract.
-//! Cost sums per-cell [`traversal_cost`](crate::Grid::traversal_cost) with a Manhattan
-//! heuristic. Prefer this curated default for one static weighted query; use
-//! [`crate::PreparedGridSearch`] for repeated static queries or [`super::dijkstra::Dijkstra`]
-//! as the no-heuristic weighted baseline.
+//! [`AStar`] uses Manhattan distance as a lower bound on the remaining
+//! [entry cost](crate::Grid::traversal_cost). [`super::dijkstra::Dijkstra`]
+//! uses the same costs without a heuristic.
 //!
 //! # Examples
 //!
@@ -32,22 +30,27 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Weighted static-grid [`Pathfinder`]: A* with Manhattan heuristic.
+/// Finds a minimum-cost cardinal path, charging each cell entered after the start.
 ///
-/// Cost model: sums per-cell `traversal_cost` on 4-connected edges. Prefer as the
-/// default online weighted baseline; use BFS family for pure hop count, JPS/JPS+ for
-/// open-room cardinal pruning, Dijkstra when no heuristic is wanted.
+/// Equal estimates favor smaller Manhattan distance, then higher cost so far
+/// (relevant when estimates saturate), then lower row-major index. Equal-cost
+/// arrivals keep the first parent. Steps that would exceed `usize::MAX` are skipped.
+/// Visits exclude stale entries and include the goal before the budget check.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AStar;
 
 /// Open-set and relaxation counters from an instrumented [`AStar::inspect`] run.
 ///
-/// Bakeoff/inspect only; raw event tallies, not normalized rates. Not part of
-/// public [`crate::SearchStats`]. The overall, before-discovery, after-discovery
-/// and first-touch slack sums each saturate independently at [`usize::MAX`].
+/// Goal discovery is the first push of the goal, not its eventual visit.
+/// The frontier snapshot includes that push and any stale entries still queued.
+/// Cost bands compare `f` (cost so far plus Manhattan distance) with the goal
+/// cost at discovery. Slack is the exact remaining cost minus Manhattan
+/// distance, recorded only where the reverse search found a representable cost.
+/// Overall, phase and first-touch slack sums saturate independently at [`usize::MAX`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct AStarDiagnostics {
     pub frontier_pushes: usize,
+    /// All removals, including stale entries that do not count as visits.
     pub frontier_pops: usize,
     pub stale_pops_skipped: usize,
     pub stale_pops_before_goal_discovery: usize,
@@ -56,6 +59,7 @@ pub struct AStarDiagnostics {
     pub stale_pops_after_goal_discovery_at_goal_cost: usize,
     pub stale_pops_after_goal_discovery_above_goal_cost: usize,
     pub peak_frontier_len: usize,
+    /// Walkable edges examined, including overflows and non-improving steps.
     pub relaxation_attempts: usize,
     pub relaxation_attempts_after_goal_discovery: usize,
     pub relaxations_accepted: usize,
@@ -70,6 +74,7 @@ pub struct AStarDiagnostics {
     pub relaxations_accepted_after_goal_discovery_first_touch_max_slack: usize,
     pub distinct_estimated_total_costs_popped: usize,
     pub max_equal_f_pop_run: usize,
+    /// Visits with `f` equal to the final path cost, including those before discovery.
     pub goal_cost_plateau_pops: usize,
     pub goal_first_discovery_visited_nodes: Option<usize>,
     pub goal_first_discovery_path_cost: Option<usize>,
@@ -95,18 +100,20 @@ pub struct AStarDiagnostics {
 /// A* search result paired with [`AStarDiagnostics`] from one instrumented run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AStarInspection {
-    /// Standard found/no-path or invalid/budget result.
+    /// The search outcome, including validation and budget errors.
     pub result: SearchResult,
-    /// Open-set and relaxation tallies for this inspect run.
+    /// Counters accumulated up to completion or budget exhaustion.
     pub diagnostics: AStarDiagnostics,
 }
 
 impl AStar {
     /// Measures frontier activity and the gap between the heuristic and actual remaining cost.
     ///
-    /// Inspection builds a reverse cost map and counts even the edges normal search
-    /// can rule out early. Use [`Pathfinder::search`] for timing. Invalid endpoints
-    /// produce the same error in [`AStarInspection::result`] with empty counters.
+    /// Inspection builds a reverse cost map before starting the budget watch.
+    /// It examines an adjacent goal first for the discovery snapshot, without
+    /// changing queue tie breaks. Use [`Pathfinder::search`] for timing.
+    /// Counters stay empty for invalid endpoints, stationary trips and trips
+    /// ruled out by the grid's reachability index.
     #[must_use]
     pub fn inspect(&self, grid: &Grid, request: SearchRequest) -> AStarInspection {
         if let Err(error) = crate::search::validate_request(grid, request) {
@@ -190,10 +197,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         .checked_shr(2 * cell_bits)
         .unwrap_or(0)
         .min((usize::MAX - 1) as u64) as usize;
-    // A path enters each cell at most once, so `max_g` bounds every cost. If it
-    // fits the 29 cost bits of a packed state, and the estimate fits its heap
-    // key, `search_fast` needs no overflow checks. Inspection and all other
-    // grids use the full-width tables below.
+    // Positive costs rule out improving cycles. A simple path plus one probe
+    // therefore costs at most `cell_count * max_assigned_cost`.
+    // Leave room for the cost offset in the 29-bit state field and for the
+    // sentinel above every packed estimate. Inspection uses the general queue.
     if !TRACK_DIAGNOSTICS
         && cell_count <= u32::MAX as usize
         && let Some(max_g) = (cell_count as u64).checked_mul(grid.max_assigned_cost() as u64)
@@ -475,13 +482,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 }
 
-/// Priority queue for A*, cardinal JPS and JPS+ searches that need full-width
-/// costs or diagnostics. Their compact searches order plain `u64` keys instead.
+/// Priority queue shared by A*, cardinal JPS and JPS+ for full-width costs
+/// or diagnostics.
 ///
-/// `compact` takes estimates up to `max_compact_estimate`, `packed` larger ones
-/// on grids whose indices fit `u32`, and `full` the rest, including saturated
-/// estimates. All three follow `FrontierEntry` order. The preferred slot holds
-/// the next pop when a successor outranks the queue, and counts toward its size.
+/// `compact` takes estimates up to `max_compact_estimate`, `packed` larger
+/// unsaturated ones when indices fit `u32`, and `full` the rest. All three
+/// follow `FrontierEntry` order. The preferred slot counts toward frontier
+/// size and holds the start or the best successor that outranks its parent.
 pub(super) struct AStarFrontier {
     compact: BinaryHeap<Reverse<u64>>,
     packed: BinaryHeap<Reverse<u128>>,
@@ -522,10 +529,9 @@ impl AStarFrontier {
             + usize::from(self.preferred.is_some())
     }
 
-    // Let each search consume the preferred entry without a call per expansion.
     #[inline]
     pub(super) fn pop(&mut self) -> Option<FrontierEntry> {
-        // The heaps cover disjoint estimate ranges, so we never compare heads.
+        // The heaps cover disjoint estimate ranges in increasing order.
         self.preferred
             .take()
             .or_else(|| {
@@ -562,8 +568,8 @@ impl AStarFrontier {
             };
             candidate = displaced;
         }
-        // Below saturation, equal estimates and heuristics imply equal costs
-        // so far. The three remaining ordering fields fit in a single key.
+        // Below saturation, the estimate and heuristic recover cost so far.
+        // Only pack when the remaining three fields fit the key.
         if candidate.estimated_total_cost <= self.max_compact_estimate {
             self.compact.push(Reverse(
                 ((candidate.estimated_total_cost as u64) << (2 * self.cell_bits))
@@ -643,15 +649,12 @@ const TAG_RIGHT: u32 = 3;
 const TAG_UP: u32 = 4;
 const TAG_DOWN: u32 = 5;
 
-// The first key that has to wait takes room for this many. That skips the two
-// smallest reallocations, and later growth still doubles.
 const FIRST_KEYS: usize = 16;
 
-/// A* with one `u32` state per cell. Open keys hold the estimate, heuristic and
-/// cell index from high to low bits, the last two in `cell_bits` each. This
-/// ranks cells like `FrontierEntry`, so both searches expand the same sequence.
+/// A* with one `u32` state per cell. Keys rank by estimate, heuristic and
+/// index, as in `FrontierEntry` below saturation.
 ///
-/// The caller must prove that every cost and estimate fits.
+/// The caller must bound costs and estimates before packing them.
 fn search_fast<const UNIT_COST: bool>(
     grid: &Grid,
     request: SearchRequest,
@@ -673,21 +676,17 @@ fn search_fast<const UNIT_COST: bool>(
     // of any `u32` index. It wraps to zero for a width of one.
     let recip = (u64::MAX / width as u64).wrapping_add(1);
 
-    // A step at unit cost keeps the estimate or adds two. If all costs are one,
-    // `level` therefore holds the open keys at the current estimate in descending
-    // order, and `later` collects the next estimate unsorted. Any other costs use
-    // the heap. None of them allocates before a key has to wait.
+    // At unit cost a step keeps the estimate or adds two. `level` holds the
+    // current estimate in descending key order; `later` collects the next one
+    // unsorted. Weighted grids use the heap instead.
     let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
     let mut level: Vec<u64> = Vec::new();
     let mut later: Vec<u64> = Vec::new();
     let cost_of = |key: u64| (key >> shift2) - ((key >> shift1) & mask);
 
-    // Each expansion holds back one new key as `preferred`. With unit costs that is
-    // the best step toward the goal, and it comes next: it keeps the estimate, and
-    // its heuristic is lower than that of every tied open key. Any other costs hold
-    // back the smallest key and trade it for the top of the heap if that ranks
-    // first, so one sift replaces a push and a pop. The bound on estimates keeps
-    // every key below `NONE`.
+    // A unit step toward the goal keeps the estimate and beats older ties
+    // on heuristic. On weighted grids the best new key must also compete
+    // with the heap minimum. `NONE` ranks after every admissible key.
     const NONE: u64 = u64::MAX;
     let mut key = ((initial_heuristic as u64) << shift2)
         | ((initial_heuristic as u64) << shift1)
@@ -712,9 +711,8 @@ fn search_fast<const UNIT_COST: bool>(
         let idx = (key & mask) as usize;
         visited_nodes += 1;
         if idx == goal_index {
-            // With unit costs the path has exactly `g` steps.
+            // Unit cost gives the exact hop count; otherwise reserve the lower bound.
             let min_steps = if UNIT_COST { g } else { initial_heuristic };
-            // Free the queue first, so that it never adds to the route's memory.
             drop((heap, level, later));
             let mut steps = Vec::with_capacity(min_steps + 1);
             steps.push(request.goal);
@@ -741,14 +739,11 @@ fn search_fast<const UNIT_COST: bool>(
         let min_next = g + 1;
         let min_next_key = (((min_next + 1) as u32) << 3) | 7;
 
-        // Expand the step in place for each direction. As a loop over an array,
-        // its speed depends on whether the compiler unrolls it.
         macro_rules! enter {
             ($inside:expr, $neighbor:expr, $tag:expr, $closer:expr) => {
                 if $inside {
                     let (nidx, closer) = ($neighbor, $closer);
-                    // Entering a cell costs at least one, so this neighbor cannot
-                    // improve whatever its actual cost.
+                    // Reject a step if even cost one cannot improve the neighbor.
                     let limit = states[nidx].wrapping_sub(1);
                     if min_next_key < limit && cells[nidx] == Cell::Open {
                         let cost = if UNIT_COST { 1 } else { costs[nidx] };
@@ -780,7 +775,6 @@ fn search_fast<const UNIT_COST: bool>(
                 }
             };
         }
-        // Same order as `ordered_neighbors4::<false>`.
         enter!(x + 1 < width, idx + 1, TAG_LEFT, x < goal_x);
         enter!(x > 0, idx - 1, TAG_RIGHT, x > goal_x);
         enter!(y + 1 < height, idx + width, TAG_UP, y < goal_y);
@@ -808,8 +802,8 @@ fn search_fast<const UNIT_COST: bool>(
         }
         let next = if UNIT_COST {
             if level.is_empty() {
-                // Estimates never fall, so no cell at the new estimate can still
-                // improve. Drop stale keys once here, without a branch for each.
+                // Once the lower estimate is exhausted, no remaining step can
+                // improve a key at the new estimate. Filter stale keys here.
                 let mut kept = 0;
                 for i in 0..later.len() {
                     let key = later[i];
@@ -990,8 +984,8 @@ fn ordered_neighbors4<const TRACK_DIAGNOSTICS: bool>(
         current.y > goal.y,
     );
     let mut neighbors = [right, left, down, up];
-    // FrontierEntry breaks ties by index. Only inspection needs the goal
-    // first, so it snapshots the frontier before the other neighbors enter.
+    // Snapshot the first goal push before relaxing its siblings. The queue
+    // orders ties by rank, not insertion order.
     if TRACK_DIAGNOSTICS && let Some(i) = neighbors.iter().position(|&(p, _, _)| p == goal) {
         neighbors.swap(0, i);
     }
@@ -1246,8 +1240,7 @@ mod tests {
 
     #[test]
     fn search_visits_and_breaks_ties_like_inspection() {
-        // Inspection always uses the shared full-width frontier. Both agree on
-        // paths and visits only if their queues rank every tie alike.
+        // Compare paths and visit counts against inspection's general frontier.
         let mut state = 1u32;
         let mut below = |bound: usize| {
             state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);

@@ -1,4 +1,4 @@
-//! Rotate patrols between two cheap streets and a shorter, pricier crossing.
+//! Rank loopless patrol routes by fare, including ties and costlier alternatives.
 
 use condor::{Dijkstra, Path, Pathfinder, Point, SearchBudget, SearchRequest, YenKShortest};
 
@@ -21,7 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    // The old routes still describe yesterday's prices. Rank again after an edit.
+    // The returned paths retain their original fares after a toll change.
     town.set_traversal_cost(crossing, 1)?;
     let today = patrol.k_shortest(&town, request)?;
     let first = &today.path().unwrap()[0];

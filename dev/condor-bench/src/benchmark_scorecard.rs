@@ -1,12 +1,8 @@
-//! Public benchmark and capture **coverage scorecard** for Condor's curated surfaces.
+//! Benchmark and capture coverage for selected Condor APIs and catalogs.
 //!
-//! Reporting surface only: each row states whether a public entrypoint has a
-//! generated logical evidence, only a **capture** target/trace pack,
-//! or an explicit public **gap**. Complements [`crate::benchmark_progress_tracker`]
-//! (stable row ids + evidence pointers) and [`crate::stability_matrix`] (readiness
-//! class, not coverage).
-//!
-//! Static catalog — no filesystem reads at query time.
+//! Use `coverage_status`, not the presence of an evidence ID: a capture-only
+//! row can also name a report. These static rows do not check local files or
+//! classify readiness for default use (see [`crate::stability_matrix`]).
 //!
 //! # Examples
 //!
@@ -24,16 +20,17 @@ use serde::Serialize;
 /// Coverage classification used by [`BenchmarkScorecardRow`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum CoverageStatus {
-    /// A logical benchmark or catalog evidence identifier exists.
+    /// The scorecard cites a benchmark report or catalog as primary evidence.
     Covered,
     /// Coverage exists through a capture target or trace pack only.
     CaptureOnly,
-    /// No public benchmark evidence currently exists.
+    /// The scorecard records a gap in public benchmark coverage.
     Gap,
 }
 
 impl CoverageStatus {
-    /// Returns the stable export label for this coverage class.
+    /// Kebab-case label used by Condor Lab and the progress tracker.
+    /// Direct Serde serialization of the scorecard uses the Rust variant name.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -55,7 +52,7 @@ pub struct BenchmarkScorecardRow {
     pub evidence_id: Option<&'static str>,
     /// CLI capture target, when coverage is capture-only.
     pub capture_target: Option<&'static str>,
-    /// Explicit note for a known public coverage gap.
+    /// Limits of the available coverage or pointers to related captures.
     pub gap_note: Option<&'static str>,
     /// Short rationale explaining the row.
     pub rationale: &'static str,
@@ -260,7 +257,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     },
 ];
 
-/// Static transparency surface over Condor's benchmark and capture coverage.
+/// Coverage rows shared by Condor Lab and the `capture_benchmark_scorecard` export.
 ///
 /// # Examples
 ///

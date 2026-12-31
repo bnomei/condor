@@ -1,4 +1,7 @@
-//! Ordered waypoint deletion on a single grid snapshot.
+//! Shortest visible subsequence of an ordered waypoint route on one grid snapshot.
+//!
+//! Each input index stores the best suffix starting there. Integer bounds
+//! compare Euclidean lengths before the final path cost is rounded to `f64`.
 
 use super::geometry::{
     canonicalize_grid_vertex, sampling_vertex_segment_is_legal, vertex_segment_is_legal,
@@ -38,7 +41,7 @@ pub enum ShortcutError {
     VerificationFailed,
 }
 
-/// The retained occurrences and their playable path on the queried grid.
+/// The retained waypoint occurrences and their validated path on the queried grid.
 #[derive(Debug, PartialEq)]
 pub struct WaypointShortcut {
     kept: Vec<usize>,
@@ -138,8 +141,8 @@ impl Bounds {
     }
 }
 
-// Recheck the unsplit output by the owner's other traversal and reprice from
-// the retained vertices. No claimed input cost or floating label is trusted.
+// Verify the chosen legs with the DDA traversal rather than the row scan
+// used for selection. Their length bounds must match the winning suffix.
 fn emit(
     grid: &Grid,
     points: &[Point2],
@@ -252,8 +255,8 @@ fn compare(
         if low > 0 {
             return Ok(Ordering::Greater);
         }
-        // Equality of complete radical coefficients suffices. A different
-        // signature is NOT an ordering proof. Zero-length legs add nothing.
+        // Matching coefficients of each square-free radical prove equality.
+        // A mismatch alone cannot order the lengths when the bounds overlap.
         reserve_delta(delta, a.legs + b.legs)?;
         for (mut q, mut count) in difference(points, labels, i, a.next, b.next) {
             if q == 0 {
@@ -290,18 +293,16 @@ fn compare(
 /// Keeps the first and last occurrences even if coincident (a singleton stays
 /// a singleton). Minimizes Euclidean length, then leg count, then the sequence
 /// of original indices in lexicographic order. The rounded [`AnyAnglePath::cost`]
-/// is for display only. A valid route with no improvement succeeds unchanged
-/// apart from snapping. Rerun after edits. This can check quadratically many
-/// pairs and uses linear storage; long rays and close comparisons cost extra.
+/// does not decide ties. The search can check quadratically many pairs and
+/// uses linear storage. Revalidate the route after editing the grid.
 ///
 /// # Errors
 ///
 /// [`ShortcutError`] distinguishes empty input, unsupported grid, invalid
 /// waypoint, illegal leg and excessive waypoint count, in that priority order.
-/// Fix malformed routes before playback. `WaypointLimit`, `Indeterminate` and
-/// `VerificationFailed` leave the validated original available on this snapshot.
-/// `AllocationFailed` can interrupt validation: retry after freeing memory or
-/// independently validate the original. Neither input is modified.
+/// `WaypointLimit`, `Indeterminate` and `VerificationFailed` occur only after
+/// the original route has passed validation on this grid. `AllocationFailed`
+/// can interrupt validation. No error returns a substitute route.
 pub fn shortcut_waypoints(
     grid: &Grid,
     input: &[Point2],

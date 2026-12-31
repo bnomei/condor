@@ -1,9 +1,8 @@
 //! `static-weighted-grid/astar-door-atlas`: one trip with independently priced doors.
 //!
-//! Rebuild after changing the endpoints, any other cell or the door list. Each
-//! preview supplies all door tolls in list order. It returns unlimited Manhattan
-//! A*'s owned path and price or absence, never search statistics or a budget
-//! decision.
+//! Preparation records legs between terminals (start, doors and goal).
+//! Queries price those legs with the supplied tolls and resolve equal-cost
+//! arrivals using Manhattan A*'s tie order for the original goal.
 
 use std::{
     cmp::Reverse, collections::BinaryHeap, hint::select_unpredictable, num::NonZeroUsize,
@@ -17,8 +16,7 @@ use crate::{Cell, Grid, GridSearchError, Path, Point, SearchRequest, search::val
 ///
 /// The atlas owns its snapshot. Rebuild it to change the endpoints, the door
 /// list or any other cell. Queries take no budget and return no visit counts.
-/// Reuse it across many distinct door configurations. If only a few states
-/// recur, caching their [`crate::AStar`] results can cost less than preparation.
+/// For expansion ranks and caps with one to eight doors, see [`crate::DoorVisits`].
 pub struct DoorAtlas {
     start: Point,
     goal: Point,
@@ -76,7 +74,7 @@ struct Arc {
 
 // The step leads nearer to the trip goal.
 const NEARER: u8 = 4;
-// It also keeps f constant.
+// The step preserves f at unit toll. At a terminal, check its actual toll at query time.
 const CARRIES: u8 = 8;
 
 impl Tree {
@@ -114,8 +112,8 @@ impl Tree {
 struct Stop {
     terminal: usize,
     toll: usize,
-    // Its own toll included. One less until the trip is settled up to here, so that
-    // usize::MAX is always out of reach.
+    // Waiting stops store the price including entry minus one, reserving
+    // usize::MAX for absence. Settled prices can equal usize::MAX.
     price: usize,
     // The settled stop before it, and whether another is as good.
     source: usize,
@@ -132,7 +130,8 @@ struct Arrival {
 }
 
 impl DoorAtlas {
-    /// Snapshots a trip. Doors may initially be open or blocked.
+    /// Snapshots a trip. The door list may be empty, and doors may initially
+    /// be open or blocked.
     ///
     /// # Errors
     /// Checks that the start, then goal, are in bounds and open, then rejects
@@ -155,8 +154,9 @@ impl DoorAtlas {
         })
     }
 
-    /// Supplies every door in construction order. `None` closes it; `Some(toll)`
-    /// opens or reprices it. Neither the original door state nor earlier calls apply.
+    /// Previews a complete set of door states in construction order. `None`
+    /// closes a door; `Some(toll)` opens or reprices it. Neither the original
+    /// door state nor earlier calls apply.
     ///
     /// Returns the exact owned steps (including ties) and `usize` price of
     /// unlimited [`crate::AStar`] on that grid. The start is free. `Ok(None)`
@@ -199,7 +199,6 @@ impl DoorAtlas {
                 terminal, price, ..
             } = settled[last];
             let tree = &self.trees[terminal];
-            // Prices follow no pattern that a branch could learn.
             let (mut least, mut next) = (usize::MAX, 0);
             for (i, stop) in waiting.iter_mut().enumerate() {
                 let entry = price.saturating_add(tree.interior(stop.terminal));
@@ -221,8 +220,8 @@ impl DoorAtlas {
         }
         let cost = stops[last].price;
 
-        // Walk back. Most tolls leave one way to arrive. Only a tie needs the runs
-        // that decide it.
+        // A unique predecessor identifies the leg directly. Only a tied
+        // arrival requires comparing runs of constant f across legs.
         let mut arrivals = Vec::new();
         let mut branches = Vec::with_capacity(16);
         let mut length = 1;
@@ -267,8 +266,7 @@ impl DoorAtlas {
         Ok(Some(Path::from_steps_with_cost(steps, cost).unwrap()))
     }
 
-    // How A* arrives at the last of these settled stops and every other on a cheapest
-    // way there, by terminal.
+    // Resolve A* arrivals only for terminals on cheapest routes to the last stop.
     #[inline(never)]
     fn arrivals(&self, stops: &[Stop]) -> Vec<Option<Arrival>> {
         // Which run of constant f A* exhausts first.
@@ -343,7 +341,7 @@ impl DoorAtlas {
                         way & 3 > rival & 3
                     }
                 }) {
-                    // Even a costly merge must pick its parent BEFORE reset.
+                    // A rise in f resets the run only after the merge picks its parent.
                     let carries = way & CARRIES != 0;
                     offer.seed = if carries && (arc.next < tree.arcs.len() || stop.toll == 1) {
                         seed
@@ -359,7 +357,8 @@ impl DoorAtlas {
     }
 }
 
-// Prices are packed when no path can outgrow 32 bits, tolls when none outgrows 16.
+// The survey sizes nominal leg prices and interior tolls separately. Query
+// prices always use usize, regardless of the survey's storage width.
 trait Word: Copy + Default + Ord {
     // Two words in one integer, so that a single comparison orders them.
     type Pair: Copy + Ord;
@@ -467,8 +466,7 @@ impl Layout {
     }
 }
 
-// The latest step of a walk. A branch that expects another like it lets the walk go
-// on while the mark that decides is still loading.
+// Cached offset for consecutive steps in the same direction.
 #[derive(Default)]
 struct Course {
     way: u8,
@@ -486,14 +484,14 @@ impl Course {
     }
 }
 
-// The physical steps from a flood's root to a terminal still to flood, as ways.
+// Steps saved until the destination terminal's flood can merge this leg.
 struct Leg {
     from: usize,
     to: usize,
     ways: Range<usize>,
 }
 
-// Where a flood still has to go, and the least a trip pays outside that leg.
+// A candidate leg's destination and a lower bound on the rest of the trip.
 struct Target<W> {
     terminal: usize,
     cell: usize,
@@ -511,7 +509,7 @@ struct Survey<'a, W: Word, T: Word> {
     rooms: Vec<[usize; 4]>,
     // At least this much from the start and to the goal, by terminal.
     ends: Vec<[usize; 2]>,
-    // Nominal price of the trip without doors. It is always open.
+    // A door-free route, if present, bounds the nominal price in every configuration.
     bound: Option<usize>,
     goal: Point,
     layout: Layout,
@@ -539,7 +537,7 @@ struct Survey<'a, W: Word, T: Word> {
     later: BinaryHeap<Reverse<W::Pair>>,
 }
 
-// The tables of a settled flood, all of one length so that one check covers a cell.
+// The settled flood's prices, tolls and marks use the same padded cell indices.
 struct Field<'a, W: Word, T: Word> {
     prices: &'a mut [W],
     tolls: &'a [T],
@@ -587,8 +585,8 @@ fn survey(
     };
     let mut top = grid.max_assigned_cost();
     if top > u16::MAX.into() || !fits(top) {
-        // Terminals never charge a toll inside a leg.
-        // Their joint bits bound all other tolls within a factor of two.
+        // Only open nonterminals charge a toll inside a leg. Their bitwise
+        // union bounds each toll without including mutable door prices.
         top = 1;
         for ((marks, cells), tolls) in marks
             .chunks_exact(stride)
@@ -610,7 +608,7 @@ fn survey(
     })
 }
 
-// How far each terminal is from all of these together.
+// Sum of Manhattan distances from each terminal to the remaining doors.
 fn reaches(terminals: &[Point], open: &[usize]) -> Vec<u128> {
     // At most usize::MAX distances of at most usize::MAX each fit in u128.
     // Saturating at the word limit would invent ties between distant doors.
@@ -633,7 +631,6 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
     fn trees(grid: &Grid, terminals: &'a [Point], mut marks: Vec<u8>) -> Vec<Tree> {
         let stride = grid.width() + 1;
         let size = marks.len();
-        // One table at a time, which the compiler can copy in blocks.
         let mut tolls = vec![T::ZERO; size];
         let costs = grid.traversal_costs().chunks_exact(grid.width());
         for (tolls, costs) in tolls.chunks_exact_mut(stride).zip(costs) {
@@ -681,10 +678,9 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         survey.find_rooms();
         let mut trees = Vec::new();
         trees.resize_with(count, Tree::default);
-        // One flood settles both directions between its root and every target.
-        // The goal's also prices the trip without doors, which bounds every other
-        // useful leg. After the start, the terminal farthest from the rest goes
-        // first and leaves short floods.
+        // One flood prices both directions of a leg. Flood the goal first
+        // to bound useful legs by any door-free route, then the start. Order
+        // the remaining doors by greatest total distance to the others.
         let mut open: Vec<_> = (0..count).collect();
         let mut distances = Vec::new();
         while open.len() > 1 {
@@ -984,10 +980,10 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         self.rooms = rooms;
     }
 
-    // Queue the price INCLUDING the cell about to offer it. Thus every
-    // neighbor's first offer is cheapest, and the last target's ends the flood.
-    // No cell of a cheapest leg is still missing then. Returns the last price that
-    // made offers, which is one at the root.
+    // Queue prices include the offering cell's toll. Each neighbor therefore
+    // receives its cheapest offer first. Stop once all targets are priced or
+    // no remaining price can meet the bound. Return the last price processed,
+    // counting the root at its nominal unit toll.
     #[inline(never)]
     fn flood(&mut self, root: usize, pivot: Option<usize>, targets: &[Target<W>]) -> usize {
         let size = self.prices.len();
@@ -1018,9 +1014,8 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         loop {
             let mut found = false;
             while link != W::ZERO {
-                // Mark all neighbors, whatever they are, but give each its own slot. A
-                // probe can wait for every older store whose address is unknown, so
-                // none here may depend on another probe.
+                // Mark neighbors before queuing the batch. If several parents
+                // offer the same cell, only its first probe sets a bit.
                 let mut new = 0u64;
                 for (i, slots) in probes.iter_mut().enumerate() {
                     let v = link.get() - 1;
@@ -1038,8 +1033,6 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
                         break;
                     }
                 }
-                // One bit per slot with a new cell, about one in four in no pattern a branch
-                // could learn.
                 while new != 0 {
                     let own = probes.as_flattened()[new.trailing_zeros() as usize & 63];
                     new &= new - 1;
@@ -1106,8 +1099,8 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
 }
 
 impl<W: Word, T: Word> Field<'_, W, T> {
-    // The ways a cheapest leg can go on to the root from v, which it enters at this
-    // price, one bit each. Then those of them that lead to unsettled cells.
+    // Direction masks for cheapest predecessors of v toward the flood root:
+    // all remaining candidates, then the subset not yet marked as taken.
     #[inline(always)]
     fn ways_on(&self, v: usize, entry: W) -> (u8, u8) {
         let size = self.prices.len();
@@ -1128,14 +1121,14 @@ impl<W: Word, T: Word> Field<'_, W, T> {
             let p = self.layout.point(v);
             let (hops, root) = (manhattan_distance(p, self.goal), self.nodes[0].hops.get());
             if entry.get() == root.abs_diff(hops) {
-                // No step costs less than one, so all of the rest cost that and gain on the
-                // trip goal, or all lose. Then f and hops never tell the ways on apart. By
-                // index alone, travel either way keeps to the upper edge of all of them,
-                // and the lowest index stays on it.
+                // Equality with the change in Manhattan distance forces unit
+                // steps, all toward the trip goal or all away. At equal depth
+                // both f and h tie, so the lowest index follows the upper edge
+                // of the tied routes in either direction.
                 ways &= ways.wrapping_neg();
             } else if !self.inward {
-                // Trips from the root alone prefer a nearer neighbor to any other. Leave
-                // out the cells that only the others lead to.
+                // For outward travel only, a predecessor nearer the trip
+                // goal has lower f than any equally priced one farther away.
                 let near = ways & self.homeward(p);
                 if near != 0 {
                     ways = near;
@@ -1162,7 +1155,6 @@ impl<W: Word, T: Word> Field<'_, W, T> {
         'on: loop {
             while ways & (ways - 1) == 0 {
                 let way = ways.trailing_zeros() as u8;
-                // Branch on a straight run. Then no load decides the next.
                 loop {
                     self.marks[v] = TAKEN | way | way << 4;
                     v = self.layout.step(v, way);
@@ -1188,7 +1180,8 @@ impl<W: Word, T: Word> Field<'_, W, T> {
                     let w = self.layout.step(v, fresh.trailing_zeros() as u8);
                     fresh &= fresh - 1;
                     self.marks[w] = TAKEN;
-                    // All ways on cost the same, seldom more than another cell's.
+                    // All eligible predecessors have price `entry`. Preserve
+                    // descending price order in the waiting part of the region.
                     let mut i = self.region.len();
                     self.region.push(W::pack(w));
                     if least < entry {
@@ -1254,7 +1247,6 @@ impl<W: Word, T: Word> Field<'_, W, T> {
     #[inline(always)]
     fn node(&mut self, v: usize) -> usize {
         if self.marks[v] & LINKED == 0 {
-            // Lend a copy, so that `self` stays in registers.
             Field {
                 prices: self.prices,
                 marks: self.marks,
@@ -1285,7 +1277,6 @@ impl<W: Word, T: Word> Field<'_, W, T> {
         }
     }
 
-    // Grow the largest scratch table by little more than it needs.
     #[inline(always)]
     fn make_room(&mut self, more: usize) {
         if self.nodes.capacity() - self.nodes.len() < more {
@@ -1342,10 +1333,9 @@ impl<W: Word, T: Word> Field<'_, W, T> {
             | u8::from(p.y < goal.y) << 3
     }
 
-    // Whether A* reaches the root through one node rather than another at the same
-    // price. It orders cells by f, then hops, then index. Between two common cells
-    // the branch with the worst cell loses. As f never falls, each branch is worst
-    // at the start of its last run before they meet.
+    // Compare equal-price branches by their largest (f, hops, index) key
+    // before they merge. Since f never decreases and hops fall at constant
+    // f, that key belongs to the first cell of each branch's final run.
     #[inline(always)]
     fn sooner(&self, mut a: usize, mut b: usize) -> bool {
         let nodes = &self.nodes;

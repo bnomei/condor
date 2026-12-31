@@ -1,17 +1,17 @@
-//! Integer coordinates for discrete grid cells.
+//! Zero-based cell coordinates for discrete grid search.
 //!
-//! [`Point`] is a zero-based `x`/`y` address whose bounds are defined by a concrete
-//! [`crate::Grid`]; loaders choose the visual origin, not solvers. Prefer
-//! [`condor_core::Point2`] for any-angle or continuous coordinates.
+//! A cell lies in `0..width` × `0..height`. Any-angle endpoints instead use
+//! [`crate::Point2`] vertices, which can lie on the outer grid boundary.
 
-/// A single grid cell address (`x` column, `y` row), zero-based.
+/// A grid cell address ordered by column, then row.
 ///
-/// Bounds are relative to a concrete [`crate::Grid`]; construction does not validate.
+/// This differs from the row-major order used by [`crate::Grid`]. Check
+/// [`crate::Grid::contains`] for bounds or [`crate::Grid::is_walkable`] for an open cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Point {
-    /// Column index (increasing to the right in standard maps).
+    /// Zero-based column.
     pub x: usize,
-    /// Row index (increasing downward or upward depending only on map loaders).
+    /// Zero-based row.
     pub y: usize,
 }
 

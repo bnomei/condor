@@ -1,3 +1,6 @@
+//! Fixture checks sample points along witness segments and compare polyline
+//! lengths. Solver paths use the scene's segment walkability predicate.
+
 use condor::{
     NoPathProof, Point2, PolygonPath, PolygonScene, PolygonSearchRequest, PolygonSearchStats,
     SearchOutcome, SeparationAxis,

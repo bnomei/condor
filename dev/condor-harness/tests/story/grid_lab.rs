@@ -1,8 +1,5 @@
-//! Grid story-lab gates (S1 corpus evidence).
-//!
-//! This retains solver and corpus discrimination checks only. Generated report
-//! freshness belongs to the bench capture lane, so this harness target never
-//! opens tracked artifact files.
+//! S1 compares path costs and node visits for A*, BFS and rectangular symmetry
+//! reduction across the grid story families.
 
 use condor_grid::{AStar, Bfs, Pathfinder, RectangularSymmetryReduction};
 use condor_harness::{
@@ -51,7 +48,7 @@ fn story_grid_lab_pack_loads_six_families() {
     );
 }
 
-/// Stress-nightly open-field gate. Use `just test-story-stress` explicitly.
+/// `just test-story-stress` enables the 128×128 open-field queries.
 #[test]
 #[ignore = "set CONDOR_STORY_STRESS=1 for stress-nightly story scenarios"]
 fn story_stress_open_field_128_astar_vs_bfs() {

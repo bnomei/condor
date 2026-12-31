@@ -1,8 +1,7 @@
-//! Exact any-angle search between grid vertices.
+//! One-shot visibility-graph search and comparison with a row-interval candidate.
 //!
-//! [`Anya::search`] uses the same Euclidean visibility graph over all grid
-//! vertices as [`crate::PreparedAnyAngleGrid`], without retaining it between
-//! queries. Only [`Anya::inspect`] also runs the experimental interval search.
+//! [`Anya::search`] delegates directly to the visibility-graph oracle. Only
+//! [`Anya::inspect`] expands interval states, and their result is diagnostic.
 
 mod diagnostics;
 mod geometry;
@@ -38,19 +37,22 @@ use runs::RowRunIndex;
 use state::{HeapEntry, IntervalState, StateArena, StateId};
 use successors::{GoalConnection, SuccessorContext, expand_state, initial_state, push_interval};
 
-/// Finds a shortest polyline under the grid's line-of-sight rules.
+/// Searches for a shortest Euclidean path on the all-vertex visibility graph.
 ///
-/// [`Self::inspect`] counters describe the interval candidate, not the work
-/// performed by [`AnyAnglePathfinder::search`].
+/// As in [`crate::PreparedAnyAngleGrid`], edge lengths use `f64` and the
+/// search allows a relative tolerance of `1e-12` for predecessor ties.
+/// [`AnyAnglePathfinder::search`] counts settled vertices, including the goal,
+/// and retains no graph between queries.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Anya;
 
 impl Anya {
-    /// Search with solver-local diagnostics (not included in public stats).
+    /// Compares the row-interval candidate with the visibility-graph oracle.
     ///
-    /// This explicitly evaluates the experimental interval candidate before
-    /// certifying it with the exact oracle. Use it for bounded diagnostic work,
-    /// not ordinary application searches.
+    /// Equal or mutually visible endpoints return directly. After interval
+    /// expansion, the result and visit count come from the oracle even when
+    /// the candidate agrees. Unlike [`AnyAnglePathfinder::search`], this
+    /// diagnostic call does not enforce `request.budget`.
     #[must_use]
     pub fn inspect(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyaInspection {
         let (result, diagnostics) = search_impl(grid, request, true);
@@ -67,10 +69,6 @@ impl AnyAnglePathfinder for Anya {
     }
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        // The row-interval candidate is retained for `inspect`, but its
-        // successor kernel is not yet complete. Public calls have always
-        // returned this exact supervisor result; avoiding the candidate work
-        // here preserves that contract without its unbounded state growth.
         AnyAngleVisibilityGraphOracle.search(grid, request)
     }
 }
@@ -142,10 +140,8 @@ fn search_impl(
 
         visited_nodes += 1;
 
-        // Interval keys are an expansion order only.  A state may contain a
-        // legal goal connection through a point not represented by its endpoint
-        // lower bound, so do not use the key as a proof that the incumbent is
-        // globally final.
+        // The heap key samples only a few points on an interval. Even after
+        // reaching the goal, another point may give a cheaper connection.
 
         let enqueued = expand_and_enqueue(
             grid,
@@ -185,10 +181,8 @@ fn search_impl(
         diagnostics.state_bytes = arena.bytes();
     }
 
-    // The interval engine is intentionally retained as an independently
-    // instrumented candidate, but its successor completeness proof is still
-    // open.  Certify every non-trivial public result with the exact v0 oracle
-    // rather than returning a potentially longer interval witness.
+    // Compare outcomes and costs, not waypoint sequences: different turns
+    // can give the same cost.
     diagnostics.exact_supervisor_queries = 1;
     let (exact_result, _) = AnyAngleVisibilityGraphOracle
         .search_with_diagnostics(grid, AnyAngleSearchRequest::new(start, goal));

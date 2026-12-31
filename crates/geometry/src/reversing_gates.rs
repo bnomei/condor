@@ -1,8 +1,11 @@
-//! Private `continuous/gate-contacts`. Point courier, unit speed, free turns
-//! and edges, slower separated translating rectangles. A knot is a candidate
-//! date, not a place to sample a path. Keep refusals distinct from misses.
-//! Requires independent kinetic and arithmetic review plus player traces
-//! before promotion. This is not the public sampled visibility policy.
+//! Private `continuous/gate-contacts` search for a unit-speed point courier
+//! among slower, disjoint translating rectangles. Turns have no cost and
+//! touching a gate boundary is legal.
+//!
+//! Corner intercepts and side contacts at velocity changes are candidate
+//! events. Collision tests cover each linear motion interval, not just the
+//! key times. Unresolved contacts, timing uncertainty and search limits
+//! return errors rather than deadline misses.
 
 use std::{array::from_fn, cell::OnceCell, cmp::Reverse, collections::BinaryHeap};
 
@@ -23,11 +26,10 @@ fn exact(x: i64) -> Band {
     Band(x, x)
 }
 
-// A sum of products twice over: rounded, and exact modulo 2^64. Frame and
-// horizon keep every date below 2^43 and every length, even one extrapolated
-// to another date, below 2^49. Sums therefore stay below 2^104 and their
-// rounded half is off by less than 2^54. Whenever that half is below WHOLE
-// the wrapped half is the true value.
+// The float estimates each sum of products; the integer stores it modulo 2^64.
+// The frame and horizon bound times by 2^43 and extrapolated lengths by 2^49.
+// For sums below 2^104 the assumed rounding margin is 2^54, so an estimate
+// with magnitude below WHOLE leaves room for the true value in signed i64.
 #[derive(Clone, Copy)]
 struct Sum(f64, i64);
 
@@ -46,8 +48,8 @@ impl Sum {
         }
     }
 
-    // Rounded down, with what is left over. No radicand here exceeds 2^103:
-    // the float is off by at most one and the remainder fits the wrapped half.
+    // Floor root and remainder. For the bounded radicands here (below 2^103),
+    // the correction assumes the estimated root is at most one integer off.
     fn root(self) -> (i64, i64) {
         let r = self.0.sqrt() as i64;
         let rest = self.1.wrapping_sub(r.wrapping_mul(r));
@@ -61,8 +63,8 @@ impl Sum {
         }
     }
 
-    // Rounded down for d > 0. The wrapped remainder repairs the estimate. A
-    // quotient outside WHOLE stays there, far beyond any length.
+    // Floor division for d > 0. The wrapped remainder corrects the estimate
+    // unless it saturates at ±WHOLE, outside the supported length range.
     fn quotient(self, d: i64) -> i64 {
         let near = self.0 / d as f64;
         if near.abs() >= WHOLE {
@@ -98,7 +100,7 @@ fn lead(r: i64, [x, y]: Pair) -> f64 {
     }
 }
 
-// Determinants of homogeneous certificates need all 128 bits.
+// Widen before multiplying the scaled coordinates of rational contacts.
 fn mul(a: i64, b: i64) -> i128 {
     i128::from(a) * i128::from(b)
 }
@@ -351,8 +353,8 @@ impl From<Band> for Ball {
     }
 }
 
-// The verdict of open_chord on any enclosures inside these balls, or None.
-// Every test there survives shrinking its inputs, so a certain answer agrees.
+// The floating-point filter returns None for an unresolved contact. Only
+// then does the caller need the tighter integer intervals in open_chord.
 #[inline(always)]
 fn clear_chord(a: [Ball; 2], b: [Ball; 2], size: [f64; 2]) -> Option<bool> {
     let mut strict = true;
@@ -409,10 +411,10 @@ impl Body {
         stamp: impl FnOnce() -> Result<contacts::Stamp, Error>,
     ) -> Result<Option<Event>, Error> {
         let z = corner(self.size, c);
-        // Positive if a runner leaving at s is past the corner by this key.
+        // For a key after departure, positive means the corner is in reach.
         let past =
             |k: &Piece, s: i64| lead(10 * (k.t - s), from_fn(|i| k.origin[i] + z[i] - a.p[i].0));
-        // The piece that runner catches the corner in.
+        // Equality assigns an intercept to the piece ending at that key.
         let reach = |mut i: usize, s: i64| {
             while let Some(k) = self.pieces.get(i + 1)
                 && (k.t <= s || past(k, s) < 0.0)
@@ -433,8 +435,7 @@ impl Body {
         };
         let err = (a.p[0].1 - a.p[0].0 + a.p[1].1 - a.p[1].0 + 9) / 10;
         let s = a.t.0 - err;
-        // A root rounds down past the limit exactly when it is no earlier
-        // than the tick after.
+        // `stop` is one tick past the limit. Equality there is already too late.
         if past(stop, s) <= 0.0 {
             return Ok(None);
         }
@@ -500,7 +501,7 @@ impl Body {
         if (0..2).any(|i| hull[i].1 <= self.swept[i].0 || hull[i].0 >= self.swept[i].1) {
             return Ok(false);
         }
-        // Exact enclosures at a key inside the flight.
+        // Outward-rounded enclosures at a key inside the flight.
         let cut = |k: &Piece| -> Point {
             from_fn(|i| {
                 if REFINE && let Some(x) = self.aligned(id, a, b, i, k.t) {
@@ -584,7 +585,7 @@ impl Body {
                 let along = 1 - i;
                 let lo = k.origin[along];
                 let hi = lo + self.size[along];
-                // Too late to touch the side, or in ample time for all of it.
+                // Skip a side wholly outside or wholly inside the reachable disk.
                 let ends = (hi - a.p[along].0).max(a.p[along].1 - lo);
                 if far.1 < near.0 || far.0 >= near.1 + ends {
                     continue;
@@ -694,7 +695,7 @@ impl Flight {
     }
 }
 
-// Inlined so that a caller after the lower end alone pays for one root.
+// Bound arrival time from the nearest and farthest positions in the event box.
 #[inline(always)]
 fn finish(a: Event, goal: Pair) -> Band {
     let x = a.p[0].shift(-goal[0]).abs();
@@ -754,8 +755,9 @@ impl Course {
         }
     }
 
-    // A route is a sequence of exact events with display enclosures. Never
-    // interpolate between rounded points. Only a complete search returns None.
+    // The deadline is in centiseconds. Returned bands enclose contact times
+    // and positions; their rounded endpoints are not waypoints to interpolate.
+    // Ok(None) means the search finished without a route by the deadline.
     fn route(&self, cs: u16, work: &mut Work) -> Answer {
         let deadline = i64::from(cs) * (CLOCK / 100);
         if deadline > self.end {

@@ -1,42 +1,38 @@
-//! Inspect-mode expansion counters for the row-interval Anya candidate.
-//!
-//! These tallies exist only for [`super::Anya::inspect`]. They are not part of
-//! public [`crate::AnyAngleSearchStats`] and must not be compared to Theta*
-//! vertex-pop counts.
+//! Interval work and oracle comparisons recorded by [`super::Anya::inspect`].
 
-/// Solver-local diagnostics for row-interval Anya (inspect path only).
+/// Counters for the interval candidate, separate from [`crate::AnyAngleSearchStats`].
 ///
-/// Public search does not fill these counters; interval generation, dominance,
-/// and exact-supervisor replacement fields apply only to instrumented runs.
+/// An interval can be proposed but never queued. The initial state counts as
+/// a proposal, not as a successor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AnyaDiagnostics {
-    /// Interval states allocated in the arena.
+    /// Interval proposals before validity, dominance and priority checks.
     pub generated: usize,
-    /// States inserted into the open heap.
+    /// Accepted proposals allocated in the arena and queued for expansion.
     pub pushed: usize,
     /// Heap pops (including stale).
     pub popped: usize,
-    /// Stale pops rejected by generation tracking.
+    /// Generation mismatches on pop. The append-only arena never advances a generation.
     pub stale: usize,
     /// States fully expanded for successors.
     pub expanded: usize,
     /// Candidates discarded by dominance.
     pub dominated: usize,
-    /// Flat-span interval states generated.
+    /// Queued flat spans, including the initial state if accepted.
     pub flat_states: usize,
-    /// Root-cone interval states generated.
+    /// Queued cone projections.
     pub cone_states: usize,
-    /// Successors produced from flat parents.
+    /// Flat successors proposed at turns, regardless of parent kind.
     pub flat_successors: usize,
-    /// Successors produced from cone parents.
+    /// Cone successors proposed on adjacent rows, regardless of parent kind.
     pub cone_successors: usize,
-    /// Row-interval split operations.
+    /// Reserved split count; the interval candidate does not record splits.
     pub interval_splits: usize,
-    /// Row-interval merge operations.
+    /// Reserved merge count; the interval candidate does not record merges.
     pub interval_merges: usize,
-    /// Open-run projection attempts onto adjacent rows.
+    /// Cone projections onto adjacent rows before clipping to runs.
     pub run_projections: usize,
-    /// Goal-connection candidates evaluated.
+    /// Legal goal connections considered, including repeated probes.
     pub goal_candidates: usize,
     /// Goal connections that improved the incumbent.
     pub goal_improvements: usize,
@@ -46,21 +42,23 @@ pub struct AnyaDiagnostics {
     pub state_bytes: usize,
     /// Approximate storage bytes for the row-run index.
     pub run_index_bytes: usize,
-    /// Vertices in the resulting path (0 when no path).
+    /// Candidate vertices before validation, not the oracle's path length.
+    /// A direct segment records two; equal endpoints leave this at zero.
     pub path_points: usize,
-    /// Path segments checked under sampling LOS.
+    /// Segments submitted for candidate validation, even if it stops early.
     pub validation_segments: usize,
-    /// Exact visibility-graph supervisor queries issued for this search.
+    /// One when the visibility-graph oracle ran after interval expansion.
     pub exact_supervisor_queries: usize,
-    /// Interval candidates replaced by the exact supervisor.
+    /// One if the candidate and oracle disagree on outcome or cost beyond
+    /// tolerance. Different waypoints at equal cost do not count.
     pub exact_supervisor_replacements: usize,
 }
 
-/// Instrumented Anya outcome: pathfinder result plus expansion diagnostics.
+/// Outcome and diagnostic counters from [`super::Anya::inspect`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyaInspection {
-    /// Standard any-angle found/no-path or invalid/budget result.
+    /// The oracle's result when queried, otherwise the early return from inspection.
     pub result: crate::any_angle::AnyAngleSearchResult,
-    /// Interval-candidate and supervisor tallies for this inspect run.
+    /// Work performed by the candidate and its comparison with the oracle.
     pub diagnostics: AnyaDiagnostics,
 }

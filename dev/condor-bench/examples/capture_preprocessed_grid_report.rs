@@ -1,4 +1,5 @@
-//! Capture single-query preprocessed-grid evidence (HPA*, subgoal, JPS+).
+//! Write single-query timings for the static pass-through grid, HPA* and
+//! subgoal graph on the first four scenarios of the uniform benchmark pack.
 
 use std::{
     error::Error,
@@ -86,6 +87,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Record build and query times separately in JSON, with untimed A* search
+/// results for comparison.
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let pack = ScenarioPackKind::Uniform.load()?;
     let scenarios = starter_scenarios(&pack.scenarios);

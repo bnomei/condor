@@ -1,4 +1,5 @@
-//! Continuous story-depth gates on the polygonal stress pack (VG vs TFS costs).
+//! S3 compares visibility graph and topological fracture search costs on
+//! reachable scenes in the polygonal stress pack.
 
 use condor_geometry::{
     continuous::PolygonPathfinder, topological_fracture_search::TopologicalFractureSearch,
@@ -44,9 +45,7 @@ fn continuous_pillar_forest_is_anti_thesis_family() {
         "S3 expects denser pillar-forest coverage, got {}",
         pillars.len()
     );
-    // On denser forests VG graph nodes grow; TFS fracture visits stay low on these maps.
-    // Candid: anti-thesis is about vertex density / construction cost story, not always
-    // higher TFS visited_nodes (inspect may still be small).
+    // The dense case constrains obstacle count, not how many nodes either solver visits.
     let dense = pillars
         .iter()
         .find(|s| s.scene_id.contains("dense-v3"))

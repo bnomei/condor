@@ -1,5 +1,7 @@
-// Private modules keep the public product contract in one bounded target.
 #![allow(clippy::duplicate_mod)]
+
+//! Consumer contracts for `condor` search outcomes and public import paths.
+//! Type checks ensure re-exports use the owning crates' types, not wrappers.
 
 #[path = "product_surface/invalid_input_boundaries.rs"]
 mod invalid_input_boundaries;

@@ -1,3 +1,5 @@
+//! Distinguish invalid inputs and budget errors from valid searches with no route.
+
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use condor::{
@@ -171,7 +173,7 @@ fn grid_set_traversal_cost_reports_invalid_user_updates_without_panicking() {
 #[test]
 fn public_grid_pathfinders_honor_expansion_budget() {
     let grid = Grid::new(8, 1).expect("grid dimensions are valid");
-    // Limit of 1 expansion: after settling start, further work must hard-stop.
+    // The goal is reachable. Exhausting the budget must not look like a missing path.
     let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0))
         .with_budget(SearchBudget::max_expansions(1));
     let pathfinders: &[&dyn Pathfinder] = &[&AStar, &Bfs, &Dijkstra, &JumpPointSearch];

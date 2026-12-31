@@ -1,9 +1,7 @@
-//! Static-grid [`Pathfinder`]: unweighted 4-connected BFS.
+//! Four-connected breadth-first search and shared BFS layer traversal.
 //!
-//! Each search is independent and returns the standard invalid/found/no-path outcome.
-//! Cost is one hop per cardinal edge; [`Grid::traversal_cost`](crate::Grid::traversal_cost)
-//! is ignored, so BFS is optimal only when hop count is the intended metric. Prefer
-//! [`super::astar::AStar`] or [`super::dijkstra::Dijkstra`] when cell costs vary.
+//! [`Bfs`] charges one hop per step. Use [`super::astar::AStar`] or
+//! [`super::dijkstra::Dijkstra`] to minimize total entry cost instead.
 
 use super::jps_cardinal::manhattan_distance;
 use crate::{
@@ -15,8 +13,9 @@ use crate::{
 
 /// Finds a path with the fewest cardinal steps, ignoring cell costs.
 ///
-/// Visits count cells in queue order through the goal, even when its parent
-/// is already known. Reaching the goal on the last allowed visit succeeds.
+/// The first discovery fixes each parent, with neighbors considered left,
+/// right, up, then down. Visits count cells in queue order through the goal,
+/// even when its parent is already known. A goal visit at the limit succeeds.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Bfs;
 
@@ -52,8 +51,8 @@ impl Pathfinder for Bfs {
         if grid.width() == 1 || grid.height() == 1 {
             let watch = BudgetWatch::start(request.budget);
             if request.budget.max_duration.is_none() {
-                // Without a deadline we can count the two rays separately.
-                // The start always consumes the first visit, even with a zero cap.
+                // Without a deadline the two rays can be counted separately.
+                // The start consumes the first visit, even with a zero cap.
                 let limit = request.budget.max_expansions.unwrap_or(usize::MAX).max(1);
                 let (mut lower, mut upper) = line_rays(grid, start_index);
                 let distance = start_index.abs_diff(goal_index);
@@ -65,8 +64,8 @@ impl Pathfinder for Bfs {
                     upper.by_ref().take(steps).count()
                 };
                 let found = toward == distance;
-                // The lower cell wins ties. Count only non-goal visits against
-                // the cap, since the goal succeeds on the last allowed visit.
+                // The lower index wins ties. The goal counts as a visit but
+                // only preceding cells can exhaust the budget.
                 let before_goal = 1 + toward - usize::from(found);
                 let mut remaining = limit - before_goal;
                 if found {
@@ -143,8 +142,8 @@ impl Pathfinder for Bfs {
         while !frontier.is_empty() {
             path_len += 1;
             if parents[goal] != Parent::Unseen {
-                // The goal's parent is final. Count earlier nodes in queue order
-                // without generating a more distant layer we will never visit.
+                // Earlier peers still consume budget, but expanding them
+                // cannot change the goal's parent.
                 for _ in frontier.iter().take_while(|&&index| index != goal) {
                     visited_nodes += 1;
                     if watch.has_limits() {
@@ -313,8 +312,8 @@ pub(super) enum Parent {
     Down,
 }
 
-// A blocked gap between rows stops horizontal steps from wrapping. This
-// lets the frontier carry only indices, still ordered by row for meeting ties.
+// A blocked gap prevents horizontal steps from wrapping. Padded indices
+// preserve row-major comparisons for bidirectional meeting ties.
 pub(super) fn bfs_stride(grid: &Grid) -> usize {
     let stride = grid.width() + 1;
     // A diagonal wave probes bytes a stride ± 1 apart. Keep wide rows an
@@ -364,8 +363,8 @@ impl Parent {
     }
 }
 
-// Once the search must spend an expansion, a binding cap needs neither
-// frontiers nor grid-sized parents.
+// Call only after ruling out answers that precede the first budget check.
+// Expansion limits of zero or one both fail on the first non-goal visit.
 pub(super) fn check_first_expansion(budget: SearchBudget) -> Result<(), GridSearchError> {
     if budget.max_expansions.is_some_and(|limit| limit <= 1) {
         BudgetWatch::start(budget)
@@ -377,7 +376,7 @@ pub(super) fn check_first_expansion(budget: SearchBudget) -> Result<(), GridSear
 
 #[inline]
 pub(super) fn initial_frontier(origin: usize) -> Vec<usize> {
-    // The first expansion reuses this buffer for up to four neighbors.
+    // `discover_layer` reuses a singleton buffer for up to four neighbors.
     let mut frontier = Vec::with_capacity(4);
     frontier.push(origin);
     frontier
@@ -389,7 +388,7 @@ pub(super) fn discover_layer(
     parents: &mut [Parent],
     next: &mut Vec<usize>,
 ) {
-    // In a corridor the only current cell can give its slot to its successor.
+    // A singleton layer can reuse its buffer for all successors.
     if let &[current] = frontier.as_slice() {
         frontier.clear();
         discover_neighbors(stride, current, parents, frontier);
@@ -402,8 +401,6 @@ pub(super) fn discover_layer(
     std::mem::swap(frontier, next);
 }
 
-// Isolate the checked loop so the compiler can inline all four neighbor probes
-// even when the surrounding search has several fast paths.
 #[inline(never)]
 fn discover_checked_layer(
     stride: usize,
@@ -424,7 +421,7 @@ fn discover_checked_layer(
     Ok(())
 }
 
-// Keep the four parent probes in the layer loop, not behind a call per cell.
+// First discovery fixes the parent, so probe in `Grid::neighbors4` order.
 #[inline(always)]
 fn discover_neighbors(
     stride: usize,

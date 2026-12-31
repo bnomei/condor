@@ -1,8 +1,7 @@
-//! Headless `--run` mode: load LDtk, solve selected levels, emit compact JSON.
+//! Headless solver and preview profiles for selected LDtk levels.
 //!
-//! Diagnostics go to stderr; the profile document is written only to stdout so
-//! callers can pipe or redirect cleanly. Selection lives in `select`; the
-//! stable profile schema lives in `report`.
+//! [`execute_run`] returns the profile and reports progress on stderr.
+//! [`run_and_print`] also writes the profile to stdout, including on strict failure.
 
 mod report;
 mod select;
@@ -26,7 +25,7 @@ use crate::solver::{
 
 use report::{LevelProfile, RunDocument as Doc};
 
-/// Parsed headless run request from CLI flags.
+/// Headless request for one registry solver or one preview, not both.
 #[derive(Debug, Clone)]
 pub struct RunArgs {
     /// Path to the LDtk project root (`.ldtk`).
@@ -37,7 +36,7 @@ pub struct RunArgs {
     pub preview: Option<String>,
     /// Raw `--level` values (each may be comma-separated). Empty means all.
     pub levels: Vec<String>,
-    /// Raw `--agent` values (each may be comma-separated). Empty means all agents.
+    /// Raw `--agent` iid selectors. Empty leaves the level's Agents unfiltered.
     pub agents: Vec<String>,
     /// Entity identifier treated as Agent (default `Agent`).
     pub agent_identifier: String,
@@ -45,11 +44,11 @@ pub struct RunArgs {
     pub goal_identifier: String,
     /// Agent field holding a Goal EntityRef (default `Goal`).
     pub goal_field_identifier: String,
-    /// Optional expansion budget forwarded into solver requests.
+    /// Expansion limit for adapters or preview requests that support a budget.
     pub budget_expansions: Option<usize>,
     /// Optional assignment seed for multi-goal fallback.
     pub seed: Option<u64>,
-    /// Exit non-zero when any selected level is not fully solved.
+    /// Require every level row to be `all_found` or `skipped`.
     pub strict: bool,
 }
 
@@ -71,15 +70,20 @@ impl Default for RunArgs {
     }
 }
 
-/// Outcome of a headless run suitable for process exit codes.
+/// Completed profile and its strict-mode exit decision.
 #[derive(Debug)]
 pub struct RunResult {
     pub document: Doc,
-    /// True when `--strict` was set and not every selected level fully solved.
+    /// True only when `--strict` was requested and [`RunSummary::all_selected_solved`] failed.
     pub strict_failed: bool,
 }
 
-/// Execute headless solve and return the profile document (does not print).
+/// Profiles selected levels in world order without saving the project.
+///
+/// Unknown solvers, preview parse errors, and invalid level selectors abort
+/// the run. Missing or ambiguous Agent iids skip only the affected level.
+/// Solver compatibility errors and per-level preview errors become `incompatible`
+/// rows; a preview refusal returned in a report keeps its own outcome.
 pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Error>> {
     let mut world = WorldSession::open(&args.project)?;
     world.assignment.config = AssignmentConfig {
@@ -192,9 +196,6 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
                 world.assignment.participant_filter = Some(filter);
             }
             Err(err) => {
-                // Per-level miss (agent only exists on some levels) → skip that level.
-                // Ambiguous prefixes are still surfaced as skip reasons so the JSON
-                // remains complete for the rest of the selection.
                 let row = skipped_level(&handle.identifier, &handle.iid, index, err.to_string());
                 summary.absorb_level(&row);
                 levels_out.push(row);
@@ -268,7 +269,7 @@ pub fn write_run_document(doc: &Doc, out: &mut dyn Write) -> io::Result<()> {
     Ok(())
 }
 
-/// Run and print to stdout; returns process-oriented success flag for strict mode.
+/// Writes the JSON profile to stdout and returns `false` only for a strict failure.
 pub fn run_and_print(args: &RunArgs) -> Result<bool, Box<dyn std::error::Error>> {
     let result = execute_run(args)?;
     write_run_document(&result.document, &mut io::stdout().lock())?;
@@ -303,7 +304,6 @@ mod tests {
         assert_eq!(result.document.solver, "grid-astar");
         assert_eq!(result.document.levels.len(), 1);
         assert_eq!(result.document.summary.levels, 1);
-        // Fixture should produce some agent outcomes (found or not).
         assert!(
             !result.document.levels[0].agents.is_empty()
                 || result.document.levels[0].outcome == "skipped"

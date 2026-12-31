@@ -11,8 +11,8 @@ fn fresh(grid: &Grid, start: Point, goal: Point) -> Option<Path> {
 
 #[test]
 fn quay_dispatch_example() {
-    // Two boats unload on opposite sides of the upper quay. The middle ramp
-    // triggers a crane; the outer ramps go directly to the depot below it.
+    // At a tie A* prefers the middle ramp. The east route switches at 2,
+    // but the west route keeps the ramp at 6.
     let grid = Grid::try_from_rows(["141", "612"]).unwrap();
     let [west, ramp, east, depot] = [0, 1, 2, 4].map(|i| grid.point_from_index(i));
     let map = TollWindows::new(&grid, depot).unwrap();
@@ -124,8 +124,8 @@ fn tied_bridge_changes_steps_at_unchanged_prices() {
     }
 }
 
-// Two cheap lanes with a dear rung at every other step. So many limits share most of their way
-// that some have to go on in jumps.
+// Expensive crossings between long lanes create overlapping bound ranges.
+// Check both inclusive endpoints and the first rejected toll on either side.
 #[test]
 fn long_lanes_keep_exact_limits() {
     let arrows = |grid: &Grid, goal| -> Vec<u8> {

@@ -1,12 +1,9 @@
-//! Export-first catalog of pathfinding **story families** (corpus wave S0).
+//! Workloads and hypotheses for pathfinding story families.
 //!
-//! Each row is a contract: candid thesis, primary/counter algorithms, size
-//! class, query policy, CI placement, and fail-if gate. The catalog does **not**
-//! run benchmarks; harness fixtures and capture/CI tooling own execution. The
-//! row fields below are the durable story-family contract.
-//!
-//! Related: scenario materialization in [`condor_harness::benchmark_scenario_pack`],
-//! coverage in [`crate::benchmark_scorecard`].
+//! Each row identifies the algorithms, query policy, metrics, and conditions
+//! that would contradict the hypothesis. These are criteria for interpreting
+//! fixtures, not measurements or test results. The catalog does not load packs
+//! or evaluate the conditions.
 
 use serde::Serialize;
 
@@ -15,11 +12,11 @@ use serde::Serialize;
 pub enum StorySizeClass {
     /// Small smoke / legacy seed sizes.
     Toy,
-    /// Default CI lab multi-query sizes.
+    /// Lab-sized fixtures, including single-query seeds.
     Lab,
     /// Opt-in stress sizes (`CONDOR_STORY_STRESS`).
     Stress,
-    /// Larger scale probes (often capture-only).
+    /// Larger workloads for studying growth with input size.
     Scale,
 }
 
@@ -88,9 +85,10 @@ impl StoryProvenance {
 /// CI placement for the family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum StoryCiPolicy {
-    /// Included in default `cargo test` / CI.
+    /// Assigned to the regular lab checks.
     Lab,
-    /// Tests ignored unless `CONDOR_STORY_STRESS=1`.
+    /// Opt-in checks run by `just test-story-stress`, which selects the
+    /// ignored test and sets `CONDOR_STORY_STRESS=1`.
     StressNightly,
 }
 
@@ -108,9 +106,9 @@ impl StoryCiPolicy {
 /// Lifecycle of a story row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum StoryFamilyStatus {
-    /// Existing pack referenced until multi-query upgrade.
+    /// Reference family retained from an existing pack.
     Seed,
-    /// Active multi-query story family.
+    /// A family mapped to a loaded fixture pack by the catalog tests.
     Active,
     /// Gate failed or blocked.
     Blocked,
@@ -131,21 +129,18 @@ impl StoryFamilyStatus {
     }
 }
 
-/// One story family contract row.
-///
-/// Fields are public for serde export and docs generation; treat them as
-/// immutable catalog data rather than a mutable API.
+/// Comparison criteria for a family of scenarios, keyed by `story_id`.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct StoryFamilyRow {
     /// Stable story identifier.
     pub story_id: &'static str,
-    /// Candid success thesis for the family.
+    /// Hypothesis the workload is intended to test.
     pub thesis: &'static str,
     /// Algorithms expected to demonstrate the thesis.
     pub primary_algos: &'static str,
     /// Algorithms or baselines used as counter-evidence.
     pub counter_algos: &'static str,
-    /// Gate condition that falsifies the thesis.
+    /// Failure criterion or limit on what the workload can demonstrate.
     pub fail_if: &'static str,
     /// Size class for CI and capture expectations.
     pub size_class: StorySizeClass,
@@ -155,13 +150,13 @@ pub struct StoryFamilyRow {
     pub provenance: StoryProvenance,
     /// Metric(s) used for success (e.g. `visited_nodes`, `path_cost`).
     pub success_metric: &'static str,
-    /// Fixture pack path that stages scenarios for this family.
+    /// Pack path recorded for provenance, not a runtime lookup key.
     pub pack_path: &'static str,
     /// Default vs stress-nightly CI placement.
     pub ci_policy: StoryCiPolicy,
     /// Lifecycle status of the row.
     pub status: StoryFamilyStatus,
-    /// Optional deep-dive doc path.
+    /// Related documentation, when available.
     pub doc_path: Option<&'static str>,
 }
 
@@ -558,7 +553,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
     },
 ];
 
-/// Static story family catalog facade.
+/// Story family definitions for metadata checks and JSON export.
 ///
 /// Rows are compile-time constants. [`Self::export`] flattens enum fields to
 /// string labels for JSON capture without reading the filesystem.
@@ -604,12 +599,12 @@ pub struct StoryFamilyExport {
     pub rows: Vec<StoryFamilyExportRow>,
 }
 
-/// One export row with stable string labels (enums already labeled).
+/// A [`StoryFamilyRow`] with stable string labels in place of enum values.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StoryFamilyExportRow {
     /// Stable story identifier.
     pub story_id: &'static str,
-    /// Candid success thesis.
+    /// Hypothesis the workload is intended to test.
     pub thesis: &'static str,
     /// Primary algorithm focus.
     pub primary_algos: &'static str,
@@ -631,7 +626,7 @@ pub struct StoryFamilyExportRow {
     pub ci_policy: &'static str,
     /// Labeled lifecycle status.
     pub status: &'static str,
-    /// Optional deep-dive doc path.
+    /// Related documentation, when available.
     pub doc_path: Option<&'static str>,
 }
 

@@ -1,4 +1,6 @@
-//! Keep player choices at stationary posts among the cheapest four-way routes.
+//! Constrains cheapest four-way walks by signed crossings above stationary posts.
+//! A pin records a crossing count, not a waypoint. Corner potentials encode
+//! which combinations of pins are feasible at the unpinned minimum cost.
 
 use std::{
     borrow::Cow,
@@ -37,8 +39,8 @@ pub struct RoutePin {
 }
 
 impl RoutePin {
-    /// Pick from a displayed path. Different pins can come from different
-    /// walks, even ones that are no longer cheapest.
+    /// Records the crossing count from one path. Pins may come from different
+    /// walks, none of which need to be cheapest.
     ///
     /// Returns `None` unless the post is blocked and the walk visits distinct
     /// open cells in cardinal steps, priced exactly on entry after the start.
@@ -105,8 +107,8 @@ enum Refusal {
         min: i64,
         max: i64,
     },
-    /// Each pin works alone. Along the corner chain, the sum of local upper
-    /// bounds on crossing changes is `limit`, below the requested to - from.
+    /// Each pin is feasible alone. The chain's local bounds sum to `limit`,
+    /// below the requested crossing difference (`to` minus `from`).
     Conflict {
         price: usize,
         from: usize,
@@ -136,7 +138,7 @@ pub enum RoutePinError {
     /// This pin alone rules out every cheapest walk.
     #[error("pin {pin} cannot be kept at price {price}")]
     NotAtBest { price: usize, pin: usize },
-    /// Each pin works alone, but the indicated pair cannot coexist at this price.
+    /// Each pin is feasible alone, but no cheapest walk satisfies this pair.
     #[error("pins {from} and {to} conflict at price {price}")]
     Conflict {
         price: usize,
@@ -145,11 +147,12 @@ pub enum RoutePinError {
     },
 }
 
-/// Reusable choices for one directed four-way trip on a borrowed grid.
+/// Finds cheapest walks satisfying pins for one directed four-way trip.
 ///
-/// Rebuild and query again after any map edit, even when the edit preserves
-/// every [`crate::AStar`] path. Another tied walk may no longer be cheapest.
-/// Picks and paths can outlive the grid. No budgets, visit counts or tie order.
+/// Rebuild after grid edits: even if the path returned by [`crate::AStar`]
+/// stays cheapest, other tied walks may not. Pins and returned paths can
+/// outlive the grid. Queries have no search budget or visit count and do
+/// not guarantee a particular ordering among ties.
 pub struct RoutePins<'a> {
     grid: &'a Grid,
     start: Point,
@@ -172,10 +175,10 @@ impl<'a> RoutePins<'a> {
         })
     }
 
-    /// Return an owned cheapest path that keeps every pin. The start is free;
-    /// no choice can authorize a more expensive detour. Pass `&[]` to retry
-    /// without pins. Resolve each key against the same current map, returning
-    /// `None` for missing or ambiguous keys.
+    /// Returns an owned path satisfying every pin at the unpinned minimum
+    /// cost. The start is free. Pass `&[]` for an unconstrained cheapest walk.
+    /// Resolve each key against the same map, returning `None` for missing or
+    /// ambiguous keys. The key, generation and blocked cell must all match.
     ///
     /// # Errors
     /// Checks trip then post for each pin in order, before reporting disconnection
@@ -185,7 +188,6 @@ impl<'a> RoutePins<'a> {
         pins: &[RoutePin],
         live: impl Fn(u64) -> Option<RoutePost>,
     ) -> Result<Path, RoutePinError> {
-        // Keep the signed bounds and corner proof private to the solver.
         self.route(pins, live).map_err(|reason| match reason {
             Refusal::DifferentTrip(i) => RoutePinError::DifferentTrip(i),
             Refusal::Lost(i) => RoutePinError::Lost(i),
@@ -245,11 +247,10 @@ impl<'a> RoutePins<'a> {
     }
 }
 
-/// Search marks in a window that grows with the search, so a board pays for
-/// what the start can reach within the price, not for its padding. A mark is
-/// zero until its cell is offered a price. The stage identifies offers from
-/// the current settled price. Bits 0 to 3 name the neighbors to the S, W, N
-/// and E that tied for the cheapest offer.
+/// Rectangular search window that expands to include neighbors of settled
+/// cells. Zero marks an undiscovered cell. The stage identifies offers from
+/// the same settled price; bits 0 to 3 mark tied predecessors to the south,
+/// west, north and east.
 struct Window {
     low: Point,
     /// Exclusive.
@@ -262,8 +263,8 @@ const ON_ROUTE: u32 = 16;
 const STAGE: u32 = 32;
 
 impl Window {
-    /// Only offers from the same price can tie. Between prices we can retire
-    /// all old tags to STAGE (also used by the start) before reusing any tag.
+    /// Only offers from the same price can tie. On rollover `STAGE` marks
+    /// all earlier offers without disturbing their predecessor bits.
     fn next_stage(&mut self, stage: u32) -> u32 {
         stage.checked_add(STAGE).unwrap_or_else(|| {
             for mark in &mut self.marks {
@@ -414,11 +415,11 @@ impl Dual {
 
 struct Network {
     price: usize,
-    /// Cells on the reference path. Other cheapest paths are often as long.
+    /// Initial path capacity, not a bound: tied walks can differ in length.
     length: usize,
     dual: Dual,
-    // A net crossing of k takes k nested turns around the corner, so more than
-    // k * k cells. No board in memory gets near i32::MAX.
+    // Signed crossings above each corner on the reference walk. Other walks
+    // add their corner potentials to these counts.
     reference: Vec<i32>,
     upper: Vec<i32>,
     to_zero: Vec<i32>,
@@ -491,8 +492,8 @@ impl Window {
                 }
                 // Missing offers before or after a row's span are exterior:
                 // no cheapest route separates those corners from the rim.
-                // Don't skip offers inside, even off the goal DAG, since
-                // they can change which conflict proof is found first.
+                // Interior gaps require the general search: even offers off
+                // the goal DAG can change which conflict proof is found first.
                 if gap {
                     break 'rows;
                 }
@@ -507,8 +508,8 @@ impl Window {
                 }
                 self.marks[i] = mark;
             }
-            // A sparse frontier is cheaper to follow by its four neighbors
-            // than by inspecting the entire next span.
+            // Switch to neighbor expansion when the row span is at least
+            // four times the number of reached cells.
             if 4 * reached <= last - first || y == goal.y {
                 break;
             }
@@ -575,7 +576,7 @@ impl Window {
         let s = grid.index_of(start).unwrap();
         let t = grid.index_of(goal).unwrap();
         // Positive destination tolls: the first settled neighbor gives the
-        // final price. Keep *every* tied arc, even if it is off the goal DAG.
+        // final price. Tied arcs off the goal DAG also affect conflict proofs.
         // Offers through toll one arrive in price order and need no heap.
         let mut line = VecDeque::from([(0usize, s)]);
         let mut heap = BinaryHeap::<Reverse<(usize, usize)>>::new();
@@ -610,7 +611,6 @@ impl Window {
             let a = grid.point_from_index(u);
             window.surround(grid, a);
             let (slot, width) = (window.slot(a), window.width());
-            // Inline so each neighbor has a fixed slot offset and tie bit.
             grid.for_each_neighbor4(
                 a,
                 #[inline(always)]
@@ -707,9 +707,9 @@ impl Network {
             put(stride - 1, marks[stride - 2], 0);
         }
         let (mut reference, mut length) = (vec![0; n], 1);
-        // Follow one tight path R back. On each forward arc e the selected
-        // flow is R(e) + f(right) - f(left). Its upper bound is 1 - R(e),
-        // its reverse bound R(e). Both bounds are zero off the support.
+        // For a reference path R and tight arc e, the selected flow is
+        // R(e) + f(right) - f(left). Constraining it to 0 or 1 bounds the
+        // potential difference by -R(e) and 1 - R(e). Absent arcs force equality.
         let mut v = first;
         let mut nw = dual.corner(goal);
         while v != from {
@@ -743,10 +743,9 @@ impl Network {
                 .position(|&rim| rim)
         };
         let (upper, to_zero) = if let (Some(from_rim), Some(_)) = (enter(start), enter(goal)) {
-            // Every path then cuts the lattice in two. Another can only leave
-            // it to the left and rejoin after raising all corners between, so
-            // the path that keeps left has every upper bound at once, and the
-            // one that keeps right every lower bound.
+            // With both endpoints on the rim, a leftward deviation raises
+            // the potentials between the divergence and rejoin points. The
+            // leftmost and rightmost walks give the upper and lower bounds.
             let keep = |turns: [usize; 3]| {
                 let mut crossings = vec![0; n];
                 let (mut v, mut nw, mut heading) = (from, dual.corner(start), from_rim);
@@ -830,8 +829,8 @@ impl Network {
             let actual = crossing(corner(p));
             if actual < p.crossing {
                 let chain = self.chain(&values, seeds, corner(p));
-                // Singleton checks exclude the exterior as a cause. The
-                // source may even be the same corner with a different lock.
+                // Individual checks exclude the exterior as the cause. Two
+                // pins can require different crossings at the same corner.
                 let from = pins
                     .iter()
                     .position(|q| corner(q) == chain[0] && q.crossing == crossing(chain[0]))
@@ -854,7 +853,7 @@ impl Network {
 
     /// Corners from the pin that caps `to`. Each is reached from the first
     /// corner that attains its value, in order of value and then position.
-    /// Corners still at their upper bound owe nothing to a pin.
+    /// Only corners lowered by pins participate in the chain.
     fn chain(&self, values: &[i32], mut seeds: Vec<(i32, usize)>, to: usize) -> Vec<usize> {
         let mut parent = vec![UNREACHED; values.len()];
         seeds.retain(|&(value, i)| value == values[i]);
@@ -1070,7 +1069,7 @@ mod tests {
         let live = |k| posts.iter().copied().find(|p| p.key == k);
         let above = RoutePin::pick(&grid, posts[0], &display(s, "URRRRDDD", 8)).unwrap();
         let below = RoutePin::pick(&grid, posts[1], &display(s, "DDDRRRRU", 8)).unwrap();
-        // Going west around (2, 2) and (2, 1) is as tight but was never named.
+        // A western chain around (2, 2) and (2, 1) has the same bound.
         let chain = [(3, 3), (3, 2), (3, 1), (4, 1)].map(|(x, y)| Point::new(x, y));
         assert_eq!(
             RoutePins::new(&grid, s, t)

@@ -9,27 +9,20 @@ use std::collections::BTreeMap;
 use super::{RoutePoint, RouteQuality};
 use crate::solver::{AgentOutcome, RunReport};
 
-/// One Agent's returned path samples and playback quality for the canvas.
-///
-/// `hold_at_goal` is true only for full `Found` routes so scrubbing past the
-/// last sample keeps the Agent parked on its Goal; partial/fallback routes do
-/// not invent a hold.
+/// One Agent's returned samples and behavior after the last sample.
 #[derive(Debug, Clone)]
 pub struct AgentRoute {
     /// Agent entity iid this route belongs to.
     pub agent_iid: String,
     /// Ordered samples for seekable playback.
     pub points: Vec<RoutePoint>,
-    /// Found / partial / fallback / no-path quality for canvas styling.
+    /// Solver or preview outcome for canvas styling.
     pub quality: RouteQuality,
-    /// When true, scrubbing past the last sample parks the agent on the goal.
+    /// Keep the final position visible after the last sampled turn.
     pub hold_at_goal: bool,
 }
 
-/// Normalized multi-agent plan ready for seekable turn playback.
-///
-/// Built from a solver [`RunReport`]; `final_turn` is the max route turn or
-/// MAPF makespan. MAPF failure flags surface without synthesizing routes.
+/// Agent routes on a shared turn clock, including any partial MAPF plan.
 #[derive(Debug, Clone, Default)]
 pub struct RouteTimeline {
     /// Per-agent routes for the canvas.
@@ -43,10 +36,11 @@ pub struct RouteTimeline {
 }
 
 impl RouteTimeline {
-    /// Maps each `AgentOutcome` into an [`AgentRoute`] and computes `final_turn`.
+    /// Builds a timeline from the routes and stationary error starts in a report.
     ///
-    /// Error outcomes may keep a single stationary start sample from the report
-    /// so the Agent remains visible. Makespan extends `final_turn` when present.
+    /// Found routes and nonempty preview routes hold their last position.
+    /// Playback ends at the later of the last sample and the MAPF makespan,
+    /// except that departure previews with a held route use their horizon.
     pub fn from_report(report: &RunReport) -> Self {
         let mut agents = Vec::new();
         let mut final_turn = 0usize;
@@ -87,8 +81,7 @@ impl RouteTimeline {
         if let Some(makespan) = report.mapf_makespan {
             final_turn = final_turn.max(makespan);
         }
-        // The shift continues after every first arrival. Do not pad the walks
-        // or count parking ticks as steps in the runner.
+        // Parking through the horizon extends playback, not the reported walks.
         if let Some(crate::solver::preview::Decision::Departures(d)) =
             report.preview().map(|p| &p.decision)
             && agents.iter().any(|a| a.hold_at_goal)
@@ -103,7 +96,8 @@ impl RouteTimeline {
         }
     }
 
-    /// Position of an agent at `turn`, holding only complete routes at their goal.
+    /// Looks up an exact turn without interpolation. Before spawn or in a gap
+    /// there is no position. A held final sample retains its original turn.
     pub fn position_at(&self, agent_iid: &str, turn: usize) -> Option<RoutePoint> {
         let agent = self.agents.iter().find(|a| a.agent_iid == agent_iid)?;
         if agent.points.is_empty() {
@@ -118,8 +112,8 @@ impl RouteTimeline {
 
     /// Snapshot of every Agent position at `turn`, keyed by Agent iid.
     ///
-    /// Agents with empty routes are omitted. Complete routes hold at the goal;
-    /// partial and fallback routes disappear after their final returned sample.
+    /// Omits Agents with no position at that turn, including partial and fallback
+    /// routes after their last sample.
     pub fn positions_at(&self, turn: usize) -> BTreeMap<String, RoutePoint> {
         let mut out = BTreeMap::new();
         for agent in &self.agents {
@@ -253,7 +247,8 @@ impl PlaybackState {
         self.accum_ms = 0.0;
     }
 
-    /// Advances playback using elapsed wall milliseconds.
+    /// Accumulates elapsed milliseconds while playing. The clock pauses when
+    /// the next whole step would pass the final turn.
     pub fn tick(&mut self, dt_ms: f64) {
         if self.clock != TurnClock::Playing {
             return;
@@ -261,7 +256,6 @@ impl PlaybackState {
         if self.timeline.is_none() {
             return;
         }
-        // Base: 4 turns per second at 1.0×.
         let ms_per_turn = 250.0 / f64::from(self.speed);
         self.accum_ms += dt_ms;
         while self.accum_ms >= ms_per_turn {

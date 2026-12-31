@@ -1,27 +1,10 @@
-//! Build-once / query-many contracts for navmesh adjacency snapshots.
+//! Indexed point location, portal adjacency and connectivity for repeated queries.
 //!
-//! # Role
-//!
-//! This module is the **prepared substrate**, not a solver. A
-//! [`PreparedNavmeshBuilder`] clones a validated static [`Navmesh`] and indexes
-//! it for repeated lookup. Algorithm lanes (notably TRA* in
-//! [`crate::algorithms::tra_star`]) wrap these tables and add routing or
-//! waypoint-cache policy; they still rebuild through the same preprocess contract.
-//!
-//! # Immutability and dynamic updates
-//!
-//! Prepared maps are **immutable snapshots**. Dynamic availability never patches
-//! them in place. When [`crate::DynamicNavmeshState::prepared_stale`] is set,
-//! discard the map and rebuild from a fresh
-//! [`crate::DynamicNavmeshState::materialize`] snapshot (see
-//! [`crate::DynamicPreparedNavmeshQuery`]).
-//!
-//! # Query contract
-//!
-//! The trait's default locate methods scan the owned mesh. [`StaticPreparedNavmesh`]
-//! searches a cell bounds tree instead, and compares component labels when each
-//! endpoint lies in one cell. Its results match the unprepared mesh, including
-//! cell order.
+//! [`StaticPreparedNavmesh`] locates points with a cell bounds tree. When each
+//! endpoint belongs to one cell, component labels determine connectivity.
+//! Otherwise the query follows portals in mesh order to preserve the endpoint
+//! choices of [`Navmesh::query`]. Routing algorithms such as [TRA*](crate::algorithms::tra_star)
+//! use these indexes to construct paths.
 
 use std::collections::VecDeque;
 
@@ -34,14 +17,12 @@ use crate::navmesh::{
 };
 use crate::{Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 
-/// Preprocesses a validated static navmesh into an immutable prepared map.
+/// Validates and indexes one static mesh for repeated queries.
 ///
-/// Builders may add indexing, acceleration, or algorithm-specific caches (TRA*
-/// waypoint databases). The starter [`StaticPreparedNavmeshBuilder`] indexes
-/// adjacency, cell bounds and connectivity. Callers must re-run preprocess after any mesh
-/// or availability change—maps are not updated in place.
+/// A prepared map keeps its original geometry and topology. To include changes
+/// in availability, preprocess a new [snapshot](crate::DynamicNavmeshState::materialize).
 pub trait PreparedNavmeshBuilder {
-    /// Immutable prepared map type produced by this builder.
+    /// Snapshot with any algorithm-specific indexes or caches.
     type Map: PreparedNavmesh;
 
     /// Stable builder name for reports and dynamic-query metadata.
@@ -55,11 +36,11 @@ pub trait PreparedNavmeshBuilder {
     fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError>;
 }
 
-/// Immutable prepared navmesh snapshot with fast adjacency and portal lookup.
+/// Point location, connectivity and portal lookup on a fixed mesh snapshot.
 ///
-/// Owns (or borrows through) a static [`Navmesh`]. Default locate/query methods
-/// forward to that mesh so connectivity semantics match the unprepared substrate.
-/// An override must return the same cells in the same mesh order.
+/// Indexed lookups must preserve the raw mesh's cell and portal order, including
+/// repeated neighbors for parallel openings. A solver may update its own caches
+/// without changing the snapshot.
 pub trait PreparedNavmesh {
     /// Stable prepared-map name (usually the builder name).
     fn name(&self) -> &'static str;
@@ -98,10 +79,9 @@ pub trait PreparedNavmesh {
     /// (matches corridor materialization).
     fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<NavmeshPortal>;
 
-    /// BFS over prepared neighbors: whether `start_cell` can reach `goal_cell`.
+    /// Whether a chain of portals connects the two cells.
     ///
-    /// Out-of-range indices return `false`. Prefer this over scanning raw portals
-    /// when the prepared index is already available.
+    /// Out-of-range indices return `false`. The default uses BFS over prepared neighbors.
     fn cells_connected(&self, start_cell: usize, goal_cell: usize) -> bool {
         let cell_count = self.navmesh().cells().len();
         if start_cell >= cell_count || goal_cell >= cell_count {
@@ -136,6 +116,7 @@ pub trait PreparedNavmesh {
     /// Builds a [`NavmeshCorridor`] for a known cell sequence using the owned mesh portals.
     ///
     /// Returns `None` when `cells` is empty or any consecutive pair lacks a portal.
+    /// The caller checks that the endpoints lie in the first and last cells.
     fn materialize_corridor(
         &self,
         start: Point2,
@@ -148,9 +129,7 @@ pub trait PreparedNavmesh {
     }
 }
 
-/// Prepared navmesh preprocess failed because the source mesh failed validation.
-///
-/// Fail-closed: builders do not emit a partial prepared map when validation fails.
+/// Source mesh validation failure during preprocessing.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PreparedNavmeshBuildError {
@@ -163,7 +142,7 @@ pub enum PreparedNavmeshBuildError {
     },
 }
 
-/// Starter builder that indexes adjacency, cell bounds and connected components.
+/// Indexes adjacency, cell bounds and connected components.
 ///
 /// Validates and clones the mesh. Neighbor and portal rows share the same
 /// order so a neighbor's position also identifies the corresponding portal.
@@ -285,8 +264,7 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
 
 /// Prepared snapshot of one navmesh with indexed adjacency, point location and connectivity.
 ///
-/// Safe to share across queries until the underlying availability overlay changes;
-/// then rebuild rather than mutating this type.
+/// Cell indices refer to the owned copy, even after availability changes elsewhere.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaticPreparedNavmesh {
     navmesh: Navmesh,
@@ -298,8 +276,7 @@ pub struct StaticPreparedNavmesh {
     sorted_bfs_offsets: Vec<usize>,
     sorted_bfs_neighbors: Vec<usize>,
     cells: BoundsTree,
-    /// No two cells overlap. Only then can leaving a cell through a wall prove
-    /// that a segment is blocked.
+    /// A wall exit can rule out a segment only if the cell interiors are disjoint.
     disjoint_cell_interiors: bool,
     /// Lowest cell index in the connected component of each cell.
     component: Vec<usize>,

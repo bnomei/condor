@@ -1,40 +1,35 @@
-//! Grid-domain owner crate for discrete pathfinding substrate.
+//! Four-way and any-angle pathfinding, replanning and multi-agent routing on a [`Grid`].
 //!
-//! This domain crate owns the map model ([`Grid`]), discrete and any-angle search
-//! contracts ([`Pathfinder`], [`AnyAnglePathfinder`]), prepared / preprocessed
-//! multi-query maps, flow fields, hierarchical abstracts, MAPF starter surface,
-//! and incremental replanning traits. Algorithm implementations live under
-//! [`algorithms`]; root re-exports form the curated consumer surface that the
-//! public facade (`condor-for-games` / lib `condor`) mirrors for compatibility.
+//! [`Pathfinder`] routes between open [`Point`] cells. [`AStar`] and [`Dijkstra`]
+//! charge the entry cost of each cell after the start, while [`Bfs`] counts
+//! hops. [`AnyAnglePathfinder`] instead connects [`Point2`] grid vertices
+//! with straight segments and measures Euclidean length.
 //!
-//! **Not** polygonal / navmesh routing — those live in sibling domain crates.
-//! This owner crate depends on neutral core contracts, never on the public
-//! facade; corpus conformance and capture evidence live in private developer
-//! packages.
-//!
-//! # Choose a grid surface
+//! # Choose a grid query
 //!
 //! | Need | Start with |
 //! | --- | --- |
-//! | One static 4-connected query | [`AStar`] via [`Pathfinder`] |
+//! | Lowest total entry cost for one trip | [`AStar`] or [`Dijkstra`] via [`Pathfinder`] |
+//! | Fewest hops regardless of entry costs | [`Bfs`] or [`BidirectionalBfs`] |
 //! | Count cheapest walks or list a prefix | [`ShortestPathCount::count`] or [`AllOptimalPaths::enumerate`] |
 //! | Count simple routes at each fare from the cheapest through eight more | [`FareMenu::count`] |
 //! | Several loopless routes in price order | [`YenKShortest::k_shortest`] |
-//! | Which door closures eliminate every cheapest route? | [`DoorCuts::find`] |
+//! | Find single doors or pairs that cut every cheapest route | [`DoorCuts::find`] |
 //! | Prepare two routes before one listed door fails | [`BackupRoutes::find`] or [`BackupRoutes::find_capped`] for a ceiling per route |
 //! | Minimize direction changes at different fares | [`TurnBudget::build`] |
-//! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
-//! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
-//! | Match A* across repeated rows or columns with varying endpoints | [`TerrainSkeleton`] |
+//! | Any-angle paths between grid vertices | [`AnyAnglePathfinder`] or [`PreparedAnyAngleGrid`] |
+//! | Many queries over one static grid | [`PreprocessedGridBuilder`] |
+//! | Fewest hops to a shared goal on a unit-cost grid | [`FlowFieldBuilder`] |
+//! | Match uncapped A* across repeated rows or columns with varying endpoints | [`TerrainSkeleton`] |
 //! | Independent previews of one trip | [`DoorAtlas`] for a fixed door list or [`EditBand`] for arbitrary edits |
 //! | Keep player choices on a cheapest trip | [`RoutePins`] with [`RoutePin`] picks at game-owned [`RoutePost`]s |
-//! | Reprice one cell without changing routes to a goal | [`TollWindows`] for all open starts |
+//! | Find entry costs that preserve uncapped A* routes to one goal | [`TollWindows`] for all open starts |
 //! | Match uncapped A* walks to a fixed goal | [`CanonicalAStarField`] on a weighted or unit-cost grid |
 //! | Keep those walks current across batches of edits | [`RepairableAStarField`] |
 //! | Inspect A* expansion ranks and caps as doors change | [`DoorVisits`] |
 //! | Browse cheapest routes modulo equal-toll corner swaps | [`RouteClasses`] |
 //! | Pause bookings while editing one walk into another | [`RouteEdit::prepare`] |
-//! | Take exactly two extra steps without revisiting a tile | [`TwoStepDetours`] on a unit grid |
+//! | Take exactly two extra steps without revisiting a cell | [`TwoStepDetours`] on a unit-cost grid |
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents with fixed goals | [`MapfStarterPlanner`] |
@@ -60,29 +55,19 @@
 #![forbid(unsafe_code)]
 
 pub mod algorithms;
-/// Any-angle pathfinder trait and continuous-on-grid request/result contracts.
 pub mod any_angle;
 pub mod flow_field;
 pub mod grid;
-/// Hierarchical abstract-grid layers for multi-level search.
 pub mod hierarchical;
-/// Multi-agent planning, validation and interchangeable targets.
 pub mod mapf;
 mod mapf_target_assignment;
-/// Discrete path reconstruction and path cost types.
 pub mod path;
-/// Integer cell coordinates for the discrete grid lane.
 pub mod point;
-/// Prepared any-angle visibility graphs over static grids.
 pub mod prepared_any_angle;
-/// Preprocessed static multi-query grid search substrates.
 pub mod preprocessed_grid;
-/// Incremental grid replanning and interpolated continuous-on-grid routes.
 pub mod replanning;
-/// Online [`Pathfinder`] trait, search request, budget, and outcome contracts.
 pub mod search;
 
-// Private, not-ready MAPF-family candidates beside their mature family.
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

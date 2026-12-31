@@ -1,18 +1,8 @@
-//! Catalog of the shipped interpolated replanning capture/report surfaces.
+//! Map interpolated replanning trace packs to `capture_replan_report` targets.
 //!
-//! Static transparency inventory over the **found / partial / fallback** capture
-//! families for the interpolated replanning lane (`crate::replanning`). Each
-//! row points at a CLI capture target, pack id, and tracked evidence identifier so
-//! docs and the condor-lab TUI can browse coverage without parsing JSON.
-//!
-//! # Families × stages
-//!
-//! Each of fixed-goal, moving-goal, partial-path, and fallback has:
-//!
-//! - a **foundation** capture (lane-level pack)
-//! - a **FieldDStar** capture (direct solver surface on the same pack)
-//!
-//! This module does not run captures or load fixtures; it only enumerates them.
+//! Each fixed-goal, moving-goal, partial-path, and fallback family has one
+//! foundation row and one `FieldDStar` row for the same pack. Exporting this
+//! catalog does not replay traces or check for generated reports.
 //!
 //! # Examples
 //!
@@ -57,7 +47,7 @@ impl InterpolatedReplanningCaptureFamily {
 /// Stage within an interpolated replanning capture family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpolatedReplanningCaptureStage {
-    /// Shared family foundation capture.
+    /// Reference capture using the trace and grid queries without `FieldDStar`.
     Foundation,
     /// Direct `FieldDStar` capture on the same family.
     FieldDStar,
@@ -98,7 +88,7 @@ impl InterpolatedReplanningCaptureSurface {
         self.stage
     }
 
-    /// Returns the CLI capture target used to produce the artifact.
+    /// Argument to `capture_replan_report`, which can differ from the report filename stem.
     #[must_use]
     pub const fn capture_target(self) -> &'static str {
         self.capture_target
@@ -110,7 +100,7 @@ impl InterpolatedReplanningCaptureSurface {
         self.pack_id
     }
 
-    /// Returns the tracked evidence identifier for this capture surface.
+    /// Logical report ID for [`crate::output::report_output_path`].
     #[must_use]
     pub const fn evidence_id(self) -> &'static str {
         self.evidence_id

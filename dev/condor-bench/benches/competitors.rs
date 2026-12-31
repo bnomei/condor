@@ -1,11 +1,11 @@
-//! Criterion lane: Condor's basic grid solvers beside the `pathfinding` crate.
+//! Four-way grid searches in Condor and `pathfinding` on Moving AI `dao/arena2`.
 //!
-//! Each sample answers all 910 Moving AI routes on `dao/arena2` with 4-way moves
-//! and returns full paths. Both crates must agree on every route cost before
-//! timing starts. Map setup is not timed.
-//!
-//! `pathfinding` accepts any hashable node. It gets padded cell indices and
-//! successors without heap allocation, the fastest of the node types we tried.
+//! One iteration solves all 910 routes, builds and drops each full path, and
+//! sums the costs. Both BFS variants and A* use unit costs; Dijkstra charges
+//! 1–4 per entered cell. Condor validates requests during search. The timed
+//! `pathfinding` adapter converts endpoints to padded indices and iterates
+//! over four neighbors without allocating a successor list. Map construction,
+//! route parsing and pairwise cost checks are untimed. Tied paths may differ.
 
 use std::{hint::black_box, time::Duration};
 
@@ -16,7 +16,7 @@ use pathfinding::prelude::{astar, bfs, bfs_bidirectional, dijkstra};
 const MAP: &str = include_str!("../fixtures/grid/moving-ai/arena2.map");
 const ROUTES: &str = include_str!("../fixtures/grid/moving-ai/arena2.map.scen");
 
-/// One map in the form each crate searches fastest.
+/// Condor's grid and the corresponding padded entry costs for `pathfinding`.
 struct Map {
     grid: Grid,
     /// Entry cost per cell, 0 when blocked, with a blocked border around the map.
@@ -98,7 +98,6 @@ fn routes() -> Vec<SearchRequest> {
         .collect()
 }
 
-/// Checks that both crates find equal route costs, then times each over all routes.
 fn compare(
     c: &mut Criterion,
     algorithm: &str,

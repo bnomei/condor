@@ -1,8 +1,6 @@
-//! Bench-owned prepared-grid multi-query scale corpus.
-//!
-//! Capture-only scenario pack for prepared-grid growth / multi-query scale evidence.
-//! Bytes live under `fixtures/grid/prepared-scale-benchmark.toml`; parsing uses the harness
-//! scenario-pack materializer. Not a default CI story family — opt-in capture/scale lane.
+//! Multi-query scale scenarios for prepared-grid captures and inspection.
+//! The harness builds the scenarios from `prepared-scale-benchmark.toml`
+//! embedded at compile time, without reading a fixture at capture time.
 
 use condor_harness::CorpusError;
 use condor_harness::benchmark_scenario_pack::{BenchmarkScenarioPack, load_scenario_pack_from_str};
@@ -10,7 +8,7 @@ use condor_harness::benchmark_scenario_pack::{BenchmarkScenarioPack, load_scenar
 const PREP_GRID_SCALE_MANIFEST: &str =
     include_str!("../fixtures/grid/prepared-scale-benchmark.toml");
 
-/// Loads the capture-only prepared-grid multi-query scale corpus.
+/// Materializes the prepared-grid scale pack independently of the lab story packs.
 ///
 /// # Errors
 ///

@@ -1,23 +1,10 @@
-//! Exact polygonal pathfinder using a visibility graph over scene vertices.
+//! Dijkstra search over an implicit, directed polygonal visibility graph.
 //!
-//! # Surface
-//!
-//! Online [`crate::continuous::PolygonPathfinder`] baseline for continuous free
-//! space. Nothing is prepared or kept between queries. Each search:
-//!
-//! 1. checks endpoint walkability, then validates the scene and request;
-//! 2. builds nodes = `{start, goal}` ∪ obstacle vertices;
-//! 3. runs Dijkstra from start to goal. Each expanded node tests visibility, under
-//!    the rule of [`PolygonScene::segment_is_walkable`], only to nodes whose route
-//!    it could improve. No edge is stored.
-//!
-//! # Cost and behavior
-//!
-//! Optimal under Condor's `f64` / epsilon walkability predicates (same cost
-//! contract as TFS). The number of visibility tests can still grow with the square
-//! of the vertex count. For many goals from
-//! one fixed source, use [`crate::shortest_path_map`] instead of re-running this
-//! online.
+//! Each query builds nodes for the endpoints and obstacle vertices. Cost and
+//! corner tests filter outgoing legs before checking visibility in travel order
+//! under [`PolygonScene::segment_is_walkable`]. No adjacency lists persist,
+//! but the number of visibility checks can be quadratic in the node count.
+//! For a fixed source, [`crate::shortest_path_map`] reuses source distances.
 //!
 //! # Examples
 //!
@@ -48,16 +35,16 @@ use crate::spatial::BoundsTree;
 
 const EPSILON: f64 = 1e-9;
 
-/// Online exact continuous pathfinder: visibility graph + Dijkstra.
+/// Searches for a shortest Euclidean polyline between two scene points.
 ///
-/// **Cost model**: Euclidean polyline length of free-space segments.
-/// **Exactness**: optimal under Condor's `f64` / epsilon walkability predicates
-/// (same contract as topological fracture search).
+/// Distances use `f64`. A new route replaces a node's current route only
+/// when `new_cost + 1e-9 < current_cost`. Equal heap costs favor the goal
+/// over obstacle vertices, then earlier vertices in scene order.
 ///
 /// Endpoints that fail [`PolygonScene::is_walkable`] produce typed errors.
 /// A subsequent failure of [`PolygonScene::validate`], including a sealed
-/// endpoint, yields `NoPath`. Valid endpoints within geometry epsilon of
-/// each other yield a one-point, zero-cost path.
+/// endpoint, yields `NoPath`. Valid endpoints within `1e-9` of each other
+/// on both axes yield just the start point at zero cost.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraph;
 
@@ -66,9 +53,6 @@ impl PolygonPathfinder for VisibilityGraph {
         "visibility-graph"
     }
 
-    /// Exact free-space path via per-query visibility graph + Dijkstra.
-    ///
-    /// See the type-level contract for cost, exactness, and endpoint errors.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
         if !scene.is_walkable(request.start) {
             return Err(crate::continuous::PolygonSearchError::InvalidStart {
@@ -113,9 +97,8 @@ fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Poi
     collect_scene_visibility_nodes(scene, &[request.start, request.goal]).0
 }
 
-/// Full adjacency under the merged interval walk, as the reference for the lazy
-/// search. Neighbors are listed in index order. Sealed vertices keep their indices
-/// but have no edges.
+/// Reference adjacency checks both directions independently in node order.
+/// Sealed vertices keep their indices but have no edges.
 #[cfg(test)]
 fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
@@ -233,9 +216,8 @@ pub(super) fn shortest_path_lazy(
                 continue;
             }
 
-            // A node that costs more than the goal estimate never pops before the goal,
-            // so its edge needs no test. The `2 * EPSILON` slack keeps estimates that
-            // would win a near tie against a later route to the same node.
+            // This label cannot pop before the cheaper goal. Keep 2 * EPSILON
+            // of slack for near ties with later routes to the same node.
             if neighbor_index != goal_index
                 && goal_dist.is_finite()
                 && next_cost > goal_dist + 2.0 * EPSILON

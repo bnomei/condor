@@ -1,4 +1,4 @@
-//! Choose a current public solver surface without importing maintainer catalogs.
+//! Look up a solver and its calling interface by problem model without running a search.
 
 use condor::{SolverPortfolio, SolverUseCase};
 

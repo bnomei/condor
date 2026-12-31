@@ -1,6 +1,8 @@
-//! A strict drop separating the entire past from the future lets us forget
-//! every earlier cell. Between such drops, explicit history needs at most
-//! twelve steps. This trades local enumeration for small persistent state.
+//! Counts simple four-way routes at the minimum fare and the next eight fares.
+//!
+//! A route splits where every earlier cell has a higher minimum remaining
+//! fare than every later cell. No cell can repeat across such a split, so
+//! only the current block needs explicit history, bounded by twelve steps.
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
@@ -19,8 +21,7 @@ pub enum FareCount {
 }
 
 impl FareCount {
-    // All continuations only add counts. Even after clipping a prefix we
-    // know whether each bin is exactly at the cap or strictly above it.
+    // Counts only increase, so a strict excess stays above the cap on addition.
     fn add(&mut self, other: Self, cap: u128) {
         *self = match (*self, other) {
             (Self::Exact(a), Self::Exact(b)) => a
@@ -32,8 +33,8 @@ impl FareCount {
     }
 }
 
-/// Nine exact fares for one trip on a snapshot of a four-way grid.
-/// Discard the menu after any edit and call [`Self::count`] again.
+/// Route counts at nine consecutive fares for one trip. Recompute with
+/// [`Self::count`] after grid edits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FareMenu {
     /// Minimum fare, even beyond `usize::MAX`.
@@ -80,20 +81,19 @@ impl FareLimits {
 impl FareMenu {
     /// Counts ordered four-way cell sequences without repeated tiles. The
     /// start is free; each move pays the destination tile's traversal cost.
-    /// Each fare has its own inclusive `cap`. Use zero to ask only which
-    /// fares are possible. This does not reduce the work needed.
+    /// The inclusive `cap` applies independently to each count, not to the
+    /// work budget. With a zero cap, [`FareCount::AboveCap`] marks each
+    /// attainable fare; the search still explores the same prefixes.
     ///
     /// `Ok(None)` proves disconnection. Coincident valid endpoints give one
     /// zero-fare route and consume one work unit and no heap storage.
     ///
-    /// This editor query can be expensive on open boards. Prefer
-    /// [`crate::ShortestPathCount`] for just the cheapest count when its
-    /// machine-sized costs and saturating counts suffice.
+    /// For the cheapest count alone, [`crate::ShortestPathCount`] uses
+    /// `usize` costs and a saturating `u64` count.
     ///
     /// # Errors
     /// Checks the start and then the goal before applying [`FareLimits`].
-    /// On [`FareError::Storage`] or [`FareError::Work`], withhold all fares.
-    /// Retry from scratch with more resources if available.
+    /// [`FareError::Storage`] and [`FareError::Work`] return no partial counts.
     pub fn count(
         grid: &Grid,
         start: Point,
@@ -120,7 +120,7 @@ impl FareMenu {
             return Ok(None);
         }
 
-        // The priority queue is gone. Only the live frontier needs rows.
+        // The reverse queue no longer counts against the scratch allowance.
         let n = grid.cell_count();
         let tables = n
             .checked_mul(size_of::<u128>() + size_of::<usize>() + size_of::<Vec<Row>>())
@@ -182,11 +182,11 @@ fn neighbors(grid: &Grid, i: usize) -> impl Iterator<Item = usize> {
     ids.into_iter().take(n)
 }
 
-/// h(v) excludes v. Queue by h(v) *including* v's toll: the first popped
-/// neighbor gives the minimum h for every newly discovered cell, so discovery
-/// order is nondecreasing in h. No decrease-key or stale copies. The grid's
-/// allocated Vec<usize> bounds even a whole simple path plus two tolls well
-/// below u128::MAX on 32- and 64-bit targets.
+/// `h(v)` is the minimum remaining fare excluding `v`'s toll. Queuing by
+/// `h(v) + toll(v)` makes the first popped neighbor determine each cell's
+/// final `h`, so discovery order is nondecreasing in `h`. The grid's
+/// `Vec<usize>` bounds the cell count so even a simple path plus two tolls
+/// fits in `u128` on 32- and 64-bit targets.
 fn remaining_prices(
     grid: &Grid,
     start: usize,
@@ -281,12 +281,11 @@ impl Blocks<'_> {
         Ok(rows.last_mut().unwrap())
     }
 
-    /// Split at *all* strict drops between ranges. Within a block every cut
-    /// must be crossed back up in h. If k rising steps other than the first
-    /// rise by D in total, net progress toward the goal is at most D. Their
-    /// tails cost at least D by the reverse-edge inequality, paid inside the
-    /// block. Thus b extra buys at most b+k steps and 2k <= b. In particular
-    /// recursion never follows the full trip, even in a very long corridor.
+    /// Within a block every cut must be crossed back up in `h`. If `k` rising
+    /// steps other than the first step rise by `D` in total, net progress
+    /// toward the goal is at most `D`. Their tails cost at least `D` by the
+    /// reverse-edge inequality, paid inside the block. Thus `b` extra fare
+    /// allows at most `b + k` steps and `2k <= b`, at most twelve for `b = 8`.
     fn extend(&mut self, routes: &[FareCount], u: usize, p: Prefix) -> Result<(), FareError> {
         self.budget.charge()?;
         let here = self.h[u];

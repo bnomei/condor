@@ -1,3 +1,5 @@
+//! Catalog coverage and agreement with lookup by `SolverUseCase`.
+
 use condor::{SolverPortfolio, SolverRecommendationStatus, SolverUseCase};
 
 #[test]

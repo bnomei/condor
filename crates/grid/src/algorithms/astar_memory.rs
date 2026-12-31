@@ -1,11 +1,8 @@
-//! Private candidate: reduce A* scratch memory with packed blocks and
-//! compact waiting lists for low traversal prices.
+//! A* candidate with packed parent directions and a frontier grouped by estimate.
 //!
-//! Preserve the ordered path, price, visits, errors and expansion cutoffs of
-//! four-way A*, including on fallback. Next compare peak bytes and complete
-//! searches on real target workloads, including tiny maps and narrow strips.
-//! Require parity in `just test-grid-lib astar_memory` and `grid_core` before
-//! considering promotion. Wall-clock deadlines still depend on elapsed time.
+//! Within an estimate, cells rank by Manhattan distance then row-major index,
+//! as in [`AStar`] below saturation. Layouts or costs outside the packing
+//! bounds use ordinary A* with the original request.
 
 use std::cmp::Ordering;
 
@@ -31,26 +28,17 @@ impl Pathfinder for AStarMemory {
         {
             return result;
         }
-        // Keep trivial trips, disconnections and unrepresentable layouts or
-        // prices on the ordinary solver, including its checked arithmetic.
         AStar.search(grid, request)
     }
 }
 
-/// A* for all but enormous grids and prices. Ranks cells like `FrontierEntry`,
-/// so it expands the same sequence as `search_impl`.
-///
-/// Every step changes the heuristic by one and costs at least one, so estimates
-/// never fall, and a step keeps the estimate only at price one toward the goal.
-/// It is then closer than every tied cell still waiting, and ranks first: the
-/// current estimate is a stack. Only cells of later estimates need sorting,
-/// once, when their estimate comes up.
+/// Chooses a node width and queue layout, or returns `None` for ordinary A*.
 fn search_packed(grid: &Grid, request: SearchRequest) -> Option<SearchResult> {
-    // Positions need 31 bits of a key, and links a `u32` index.
+    // A queue entry reserves one of its 32 bits for the open flag.
     if stride_bits(grid) + usize::BITS - (grid.height() + 1).leading_zeros() > 31 {
         return None;
     }
-    // Anything but a short trip sees much of a small map anyway.
+    // Flat storage is limited by padded size and the trip's Manhattan distance.
     let nodes = Blocks::<u8, true, true>::count(grid) * BLOCK;
     let whole = nodes <= WHOLE && nodes / 4096 <= manhattan_distance(request.start, request.goal);
     if grid.is_unit_cost() {
@@ -60,7 +48,7 @@ fn search_packed(grid: &Grid, request: SearchRequest) -> Option<SearchResult> {
             search_blocks::<u8, Near, true, false>(grid, request, 1)
         });
     }
-    // A route enters each cell at most once, so no cost or estimate saturates.
+    // Bound a simple path plus one step, leaving room for Manhattan distance.
     let price = grid.max_assigned_cost() as u64;
     if price.checked_mul(grid.cell_count() as u64)? >= (usize::MAX / 2) as u64 {
         return None;
@@ -91,25 +79,26 @@ const DIRECTION: u64 = 3;
 /// Set while a step from the far side may still improve a cell.
 const OPEN: u64 = 4;
 
-/// All a search knows about a cell: `UNSEEN | price << SHIFT`, a direction once
-/// its cost is final, or `level << 3 | OPEN | direction` in between, with `PAID`
-/// if its price is not one. Walls are zero, and so is a price without room.
+/// Packed cell state. Walls are zero. Unseen walkable cells hold
+/// `UNSEEN | price << SHIFT` (zero price means read the grid). Open cells
+/// hold `level << 3 | OPEN | direction` plus `PAID` for non-unit prices
+/// where supported. Final parents need only a direction.
 ///
-/// Costs need no room. Both neighbors `a` and `b` of a cell add the same price,
-/// so the later `b` improves it only by a lower cost of its own. Its estimate
-/// is no lower, and the two heuristics differ by two at most. So `a` lies on
-/// the goal's side, `b` on the far side, and the estimate has risen by zero or
-/// one since. Counting the estimates that came up, in turns, decides that.
+/// Every predecessor pays the same entry cost. A later predecessor can
+/// improve a cell only with smaller `g` despite nondecreasing `f = g + h`.
+/// Its Manhattan distance must therefore be two greater than the first
+/// predecessor's, and `f` can have risen by at most one. The opening level
+/// and step direction suffice to recognize this case without storing `g`.
 trait Node: Copy + Into<u64> {
     const UNSEEN: u64;
-    /// Whether levels count the estimates that came up, not the estimates.
+    /// Use the number of estimate changes rather than the estimate itself.
     const COUNTS: bool;
     /// Keeps `OPEN` clear in unseen cells if there is a flag `PAID`.
     const SHIFT: u32 = 0;
     const PAID: u64 = 0;
-    /// Levels in a turn.
+    /// Number of distinct levels before the stored value wraps.
     const TURN: u64 = Self::UNSEEN >> 3;
-    /// Highest price whose wait of up to `price + 1` levels is below a turn.
+    /// Largest price whose maximum wait (`price + 1`) fits before wraparound.
     const PRICES: u64 = Self::TURN - 2;
     fn cut(word: u64) -> Self;
 
@@ -128,7 +117,8 @@ trait Node: Copy + Into<u64> {
     }
 }
 
-/// Tells apart the estimates that wait at the same time.
+/// Keeps the low bits of a queued estimate. The wait must fit in this word
+/// so `unpack` can recover the estimate by wrapping subtraction from `now`.
 trait Estimate: Copy {
     fn pack(estimate: u64) -> Self;
     /// The estimate, which is not below `now`.
@@ -183,7 +173,7 @@ node!(
             let mut hits = 0;
             for (i, eight) in nodes.as_chunks::<8>().0.iter().enumerate() {
                 let differ = u64::from_le_bytes(eight.map(|node| differs(&node)));
-                // The top bit of each byte that is zero, moved down and together.
+                // Mark zero bytes in their low bits, then gather the eight flags.
                 let zero = (!(((differ & (EACH * 0x7f)) + EACH * 0x7f) | differ) >> 7) & EACH;
                 hits |= (zero.wrapping_mul(0x0102_0408_1020_4080) >> 56) << (8 * i);
             }
@@ -198,27 +188,26 @@ estimate!(u32);
 estimate!(u64);
 
 const BLOCK: usize = 128;
-/// Most nodes to hold for a whole map from the start.
+/// Maximum padded node count eligible for flat storage.
 const WHOLE: usize = 1 << 15;
 /// No link, or a block not set up. Shifts are multiples of `BLOCK`.
 const NONE: u32 = u32::MAX;
 
-/// Bits of a column in a position: a power of two, with room for a wall.
+/// Column bits for a power-of-two stride strictly wider than the grid.
 fn stride_bits(grid: &Grid) -> u32 {
     usize::BITS - grid.width().leading_zeros()
 }
 
-/// Nodes of the map with walls all around, by position. Set up in blocks when
-/// the search first gets near, so that a short search on a large map pays for
-/// little of it. On a `FLAT` map the node of a position has the same index, and
-/// is `UNSEEN` without a price until its block is set up.
+/// Padded grid initialized one block at a time. Flat storage indexes nodes
+/// by position and marks untouched blocks with `UNSEEN` alone. Otherwise
+/// `shifts` maps each initialized block into the node vector.
 struct Blocks<'g, N, const UNIT: bool, const FLAT: bool> {
     grid: &'g Grid,
     nodes: Vec<N>,
-    /// From a position on the map to its node, for every block.
+    /// Wrapping offset from padded position to node index for each block.
     shifts: &'g mut [u32],
     stride_bits: u32,
-    /// Node of a block that is all wall, if one is set up.
+    /// Shared block of walls for padding outside the grid.
     wall: u32,
     /// Whether a node has room for every price.
     fits: bool,
@@ -249,7 +238,7 @@ impl<'g, N: Node, const UNIT: bool, const FLAT: bool> Blocks<'g, N, UNIT, FLAT> 
         (y + 1) << self.stride_bits | x
     }
 
-    /// Index of a node the search has been to or next to.
+    /// Requires the block containing `at` to be initialized.
     #[inline(always)]
     fn seen(&self, at: usize) -> usize {
         if FLAT {
@@ -322,7 +311,7 @@ impl<'g, N: Node, const UNIT: bool, const FLAT: bool> Blocks<'g, N, UNIT, FLAT> 
             self.nodes[first..first + BLOCK].fill(N::cut(0));
         } else {
             self.shifts[block] = (start as u32).wrapping_sub(first as u32);
-            // Double the space, but not past the whole map.
+            // Bound the reservation by the number of blocks still unallocated.
             if self.nodes.capacity() == start {
                 let whole = self.shifts.len() * BLOCK;
                 self.nodes.reserve_exact(start.min(whole - start));
@@ -385,15 +374,13 @@ impl<'g, N: Node, const UNIT: bool, const FLAT: bool> Blocks<'g, N, UNIT, FLAT> 
 
 const FEW: usize = 16;
 
-/// Cells of later estimates, as `position << 1 | open` in the low half of a key.
+/// Weighted frontier for later estimates. The sorted ring spills into `store`
+/// on the first insertion beyond `FEW` entries and never switches back.
 struct Later<S> {
-    /// Up to `FEW` cells wait here in order, in a ring between `from` and `to`.
-    /// Estimates and keys lie apart because the next pop reads a fresh store.
     estimates: [u64; FEW],
     keys: [u64; FEW],
     from: usize,
     to: usize,
-    /// Whether they wait in `store` instead, from the first time there are more.
     many: bool,
     store: S,
 }
@@ -438,8 +425,7 @@ impl<S: Store> Later<S> {
         self.from = self.to;
     }
 
-    /// Keeps cells that have been open for longer from passing for fresh ones
-    /// a turn later.
+    /// Rebase older open cells so level wraparound cannot make them look recent.
     #[cold]
     #[inline(never)]
     fn sweep<N: Node, const UNIT: bool, const FLAT: bool>(
@@ -459,29 +445,28 @@ impl<S: Store> Later<S> {
     }
 }
 
-/// Holds any number of cells, unordered within an estimate.
+/// Groups queued cells by estimate without ordering ties within the group.
 trait Store {
-    /// Takes the highest estimate.
     fn new(highest: u64) -> Self;
-    /// Has `take` stop at an estimate even if no cell is pushed there.
+    /// Schedules a node scan even if no cell is queued at this estimate.
     fn stop_at(&mut self, estimate: u64);
     fn push(&mut self, now: u64, estimate: u64, cell: u32);
     /// Moves `now` to the least estimate left. False if there is none.
     fn take(&mut self, now: &mut u64) -> bool;
-    /// Returns and frees the next up to `FEW` cells of the estimate taken.
+    /// Drains a batch of cells at the estimate selected by `take`.
     fn run(&mut self) -> Option<&[u32]>;
-    /// All cells that wait, and maybe some that did.
+    /// Sweep candidates, which may include entries already removed.
     fn cells(&self) -> impl Iterator<Item = u32>;
 }
 
-/// Prices of up to `u8::PRICES`, which leave at most 16 estimates to wait for.
-/// Each has a list of chunks: `CHUNK` cells and the index of the next chunk.
+/// Circular queue for prices up to `u8::PRICES`. A step raises the estimate
+/// by at most 15, so distinct pending estimates occupy distinct slots.
 struct Near {
     chunks: Vec<[u32; CHUNK + 1]>,
-    /// Where the next cell of each estimate goes, counted in words. All words
-    /// ahead of it in the same chunk are cells, and all later chunks are full.
+    /// Next write offset per slot, in words. Only the head chunk can be
+    /// partially filled; its final word links to the next chunk.
     ends: [u32; 16],
-    /// Same for the chunks that `take` found.
+    /// End offset of the chain detached by `take`.
     taken: u32,
     occupied: u32,
     free: u32,
@@ -531,7 +516,7 @@ impl Store for Near {
     fn push(&mut self, _: u64, estimate: u64, cell: u32) {
         let slot = estimate as usize % 16;
         let mut at = self.ends[slot] as usize;
-        // Holds for `NONE`, too.
+        // `NONE` also maps to the link word, forcing the first allocation.
         if at % (CHUNK + 1) == CHUNK {
             at = self.add_chunk(slot);
         }
@@ -562,7 +547,7 @@ impl Store for Near {
     }
 
     fn cells(&self) -> impl Iterator<Item = u32> {
-        // Levels of these prices are estimates, which need no sweep.
+        // No entry can wait through a full cycle of the level field.
         std::iter::empty()
     }
 }
@@ -574,8 +559,8 @@ struct Link<E> {
     estimate: E,
 }
 
-/// Any price. Cells wait in linked lists, each in the slot of the highest
-/// base-64 digit in which its estimate differs from the current one.
+/// Radix queue for larger prices. Each list is keyed by the highest base-64
+/// digit at which its estimates differ from the current estimate.
 struct Far<E> {
     links: Vec<Link<E>>,
     free: u32,
@@ -685,7 +670,6 @@ impl<E: Estimate> Store for Far<E> {
     }
 }
 
-/// Named, so that every kind of node shares one sort.
 fn last_first(a: &u64, b: &u64) -> Ordering {
     b.cmp(a)
 }
@@ -698,7 +682,8 @@ fn doubled<T: Copy + Default>(items: &[T]) -> Vec<T> {
     longer
 }
 
-/// Cells that wait are `position << 1 | 1` if they were open when they began to.
+/// Deferred cells encode `position << 1 | open`. Only entries queued while
+/// open can become stale before their estimate is processed.
 fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
     grid: &Grid,
     request: SearchRequest,
@@ -715,7 +700,6 @@ fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
         (column(at).abs_diff(goal.x) + (at >> stride_bits).abs_diff(goal_row)) as u64
     };
 
-    // Small searches keep all but their nodes on the stack.
     let (mut few_shifts, mut many_shifts);
     let count = Blocks::<N, UNIT, FLAT>::count(grid);
     let shifts = if FLAT {
@@ -733,14 +717,14 @@ fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
     let first = blocks.index(from);
     blocks.nodes[first] = N::cut(0);
 
-    // Positions of the current estimate, last one first, and `ready` of them left.
+    // Only a unit step toward the goal preserves the estimate. Its lower
+    // heuristic beats every older tie, so new ties go on top of the stack.
     let (mut short, mut long);
     short = [0u32; 16];
     let mut level = &mut short[..];
     level[0] = from as u32;
     let mut ready = 1;
-    // Sorts them, farthest first. Only searches with more than `FEW` cells
-    // waiting or without prices need it.
+    // Unit layers and groups from `store` need sorting; the ring is ordered.
     let mut order = Vec::<u64>::new();
     // At price one an estimate stays or rises by two, so one list is enough.
     let (mut short_next, mut long_next);
@@ -756,8 +740,8 @@ fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
         store: S::new((price + 2) * grid.cell_count() as u64),
     };
     let mut estimate = initial_heuristic as u64;
-    // Counts the estimates that came up. `fresh` masks the direction, and the
-    // lowest bit of the level if the last estimate was lower by one.
+    // `fresh` ignores direction and permits age one only for consecutive
+    // estimates. Larger gaps rule out improvement from the previous level.
     let mut level_count = 0u64;
     let mut fresh = 1 << 3 | DIRECTION;
     let mut sweep_at = if price <= N::PRICES {
@@ -768,9 +752,8 @@ fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
     // An open cell of the current level.
     let open_at = |level: u64| (level << 3 | OPEN) & (N::UNSEEN - 1);
     let mut open = open_at(if N::COUNTS { 0 } else { estimate });
-    // Most cells opened at price one soon get a better step. An estimate lists
-    // only the first of them, until `unlisted` is zero. The nodes remember the
-    // rest, and `search_nodes` has a bit for each estimate that must look there.
+    // Flat weighted grids cap the list of unit steps away from the goal.
+    // `search_nodes` marks estimates that also need a scan for unlisted cells.
     let most_listed = if FLAT {
         (blocks.nodes.len() / 32).max(2 * FEW)
     } else {
@@ -816,7 +799,6 @@ fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
                 order.reserve(2 * FEW);
                 while let Some(cells) = later.store.run() {
                     for &cell in cells {
-                        // Most have found a better step since.
                         if close(&mut blocks, cell) {
                             order.push(ordered(cell));
                         }
@@ -872,9 +854,8 @@ fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
 
         visited_nodes += 1;
         if at == goal_at {
-            // Makes room for a long route.
             drop((later, order));
-            // At price one the cost is the length, otherwise no more is known.
+            // At the goal, the estimate equals cost, not necessarily hop count.
             let length = if UNIT {
                 estimate as usize
             } else {
@@ -932,8 +913,7 @@ fn search_blocks<N: Node, S: Store, const UNIT: bool, const FLAT: bool>(
                     let age = (open | DIRECTION).wrapping_sub(word) & (N::UNSEEN - 1);
                     let recent = age & !fresh == 0;
                     let unseen = N::is_unseen(word);
-                    // Most steps enter at price one, and either stay in the estimate
-                    // or need no list.
+                    // Flat nodes distinguish unit prices without a grid lookup.
                     if FLAT && closer && (word == new || recent && word < N::PAID) {
                         blocks.nodes[$node] = N::cut($direction);
                         level[ready] = $to as u32;
@@ -1086,8 +1066,8 @@ mod tests {
 
     #[test]
     fn dear_cells_met_again_after_many_estimates_keep_their_first_price() {
-        // A lane runs right and comes back below a row of dear cells. It passes
-        // each of them twice, up to 4,200 estimates apart.
+        // By the time the lower lane reaches the leftmost expensive cells,
+        // the packed level counter has wrapped since their first discovery.
         let (width, dear) = (2_100, 20_000);
         let mut grid = Grid::new(width, 4).unwrap();
         for x in 0..width {
@@ -1098,8 +1078,8 @@ mod tests {
         }
         grid.set_traversal_cost(Point::new(width - 1, 2), 2)
             .unwrap();
-        // The goal comes after all dear cells entered from above, and before
-        // any entered from below.
+        // The goal ranks after every original entry. A spurious replacement
+        // by the longer detour can change the visit count but not the path.
         let request = SearchRequest::new(Point::new(0, 1), Point::new(0, 0));
         grid.set_cell(request.goal, Cell::Open).unwrap();
         grid.set_traversal_cost(request.goal, dear + 7_000).unwrap();

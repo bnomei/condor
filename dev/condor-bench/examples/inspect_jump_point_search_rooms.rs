@@ -1,4 +1,6 @@
-//! Print Jump Point Search paths on the rooms story map for manual inspection.
+//! Write Jump Point Search scan statistics and grid topology to Markdown.
+//! Pass a uniform-pack scenario ID (default `corpus-rooms-84x60`) followed by
+//! an optional output path to override the default under `target/condor/inspections/`.
 
 use std::{
     env,

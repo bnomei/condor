@@ -1,26 +1,21 @@
-//! Validated discrete path value: ordered cells plus an algorithm-reported cost.
-//!
-//! [`Path`] is non-empty by construction. [`Path::from_steps`] records hop count;
-//! [`Path::from_steps_with_cost`] lets weighted algorithms preserve true traversal
-//! cost. It is the path payload in [`crate::SearchOutcome`], not a map-validating
-//! route checker.
+//! Cell sequences and costs returned by discrete grid searches.
 
 use crate::point::Point;
 
-/// Path construction failed because the step list was empty or otherwise invalid.
+/// Failure to construct a non-empty [`Path`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PathBuildError {
-    /// `from_steps*` require at least one cell.
+    /// No starting cell was supplied.
     #[error("paths must contain at least one point")]
     Empty,
 }
 
 /// Non-empty sequence of grid cells with an associated traversal cost.
 ///
-/// Cost is hop-count (`from_steps`) or algorithm-supplied weighted cost
-/// (`from_steps_with_cost`). Paths do not validate adjacency on construction;
-/// callers use [`crate::Grid::path_is_walkable`] when geometry must be checked.
+/// Construction checks only that the sequence is non-empty. Use
+/// [`crate::Grid::path_is_walkable`] to check the cells and moves against
+/// a map. Neither check verifies the stored cost.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Path {
     steps: Vec<Point>,
@@ -28,7 +23,7 @@ pub struct Path {
 }
 
 impl Path {
-    /// Builds a path with cost equal to `steps.len() - 1` (unit hop model).
+    /// Counts one hop per consecutive pair, so a single cell costs zero.
     ///
     /// # Errors
     ///
@@ -41,7 +36,7 @@ impl Path {
         Ok(Self { steps, cost })
     }
 
-    /// Builds a path with an explicit traversal cost (weighted solvers).
+    /// Stores `cost` unchanged, even when it differs from the hop count.
     ///
     /// # Errors
     ///
@@ -59,7 +54,7 @@ impl Path {
         &self.steps
     }
 
-    /// Number of cell steps (always ≥ 1 for constructed paths).
+    /// Number of cells including both endpoints, one more than the hop count.
     #[must_use]
     pub fn len(&self) -> usize {
         self.steps.len()
@@ -71,19 +66,20 @@ impl Path {
         false
     }
 
-    /// Hop count (`from_steps`) or algorithm-supplied traversal cost (`from_steps_with_cost`).
+    /// Hop count from [`Self::from_steps`] or the value supplied to
+    /// [`Self::from_steps_with_cost`]. Editing the grid does not update it.
     #[must_use]
     pub fn cost(&self) -> usize {
         self.cost
     }
 
-    /// First step; always defined because paths are non-empty by construction.
+    /// First cell, also the goal for a one-cell path.
     #[must_use]
     pub fn start(&self) -> Point {
         self.steps[0]
     }
 
-    /// Last step; always defined because paths are non-empty by construction.
+    /// Last cell, also the start for a one-cell path.
     #[must_use]
     pub fn goal(&self) -> Point {
         self.steps[self.steps.len() - 1]

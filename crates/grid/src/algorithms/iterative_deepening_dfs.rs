@@ -1,17 +1,7 @@
-//! Private candidate contract: iterative-deepening DFS for static 4-connected grids.
+//! Iterative-deepening DFS candidate for minimum-hop cardinal paths.
 //!
-//! **Hypothesis:** repeated depth-limited DFS reproduces BFS hop-optimal paths
-//! with O(depth) frontier memory, which can matter on very large open grids
-//! where a BFS frontier ring dominates memory.
-//!
-//! **Non-negotiable behavior:** hop-optimal results identical in cost to
-//! [`super::bfs::Bfs`], standard invalid/found/no-path outcome, and budget
-//! enforcement counting cumulative node visits across deepening rounds.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route
-//! (`just test-fast grid_core`, `just clippy-target grid_core`); promotion
-//! requires memory-vs-work evidence against the BFS baseline. This remains
-//! private: no feature, fixture, target, or separate harness route.
+//! Each pass extends the hop limit by one. Only cells on the current path
+//! are excluded, so different branches can revisit the same cell.
 
 use crate::{
     grid::Grid,
@@ -20,10 +10,10 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: unweighted iterative-deepening DFS.
+/// Returns the first shortest path in [`Grid::neighbors4`] order, ignoring costs.
 ///
-/// Cost model: unit hop count; ignores `traversal_cost`. Hop-optimal like BFS,
-/// trading repeated re-expansion for a depth-bounded memory footprint.
+/// Visits accumulate across passes. Every recursive call checks the budget
+/// before testing the goal or depth limit.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct IterativeDeepeningDfs;
 
@@ -48,7 +38,7 @@ impl Pathfinder for IterativeDeepeningDfs {
 
         let watch = BudgetWatch::start(request.budget);
         let mut visited_nodes = 0usize;
-        // Reachability holds, so a shortest path of at most cell_count - 1 hops exists.
+        // If a path exists, a shortest one never repeats a cell.
         let max_depth = grid.cell_count().saturating_sub(1);
 
         for depth_limit in 1..=max_depth {
@@ -72,7 +62,7 @@ impl Pathfinder for IterativeDeepeningDfs {
     }
 }
 
-/// Depth-limited DFS extending `on_path`; returns whether the goal was reached.
+/// Success leaves the complete path in `on_path`; a miss restores the prefix.
 fn depth_limited(
     grid: &Grid,
     goal: Point,
@@ -92,6 +82,7 @@ fn depth_limited(
         return Ok(true);
     }
 
+    // The path includes the start, so `depth_limit` hops use one more point.
     if on_path.len() > depth_limit {
         return Ok(false);
     }

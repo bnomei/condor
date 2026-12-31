@@ -1,4 +1,6 @@
-//! Criterion lane: any-angle promotion-corpus timing phases.
+//! Online Theta*, Lazy Theta* and Anya searches on the v2 promotion corpus.
+//! Each iteration runs one public search and reads the cost and visit count.
+//! Loading the grid is untimed; Anya's per-query visibility search is timed.
 
 use std::hint::black_box;
 

@@ -1,9 +1,7 @@
-//! Level contract types stamped into committed LDtk corpus levels.
+//! Optional LDtk level fields for Path Lab scenarios.
 //!
-//! Durable product input lives under `corpus/` as LDtk projects. Path Lab loads
-//! those documents directly; there is no build-time IR export pipeline.
-//!
-//! Soft metadata is never a hard compatibility input.
+//! [`LevelContract`] declares solver requirements. [`LevelMeta`] describes
+//! provenance and preferences without restricting solver compatibility.
 
 mod contract;
 

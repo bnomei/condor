@@ -1,7 +1,7 @@
-//! Terminal raw-mode ownership and event loop.
+//! Path Lab event loop and terminal handoff to the external editor.
 //!
-//! [`run_tui`] enters the alternate screen via [`condor_tui::TerminalSession`],
-//! polls crossterm events, and restores the host terminal on exit or panic.
+//! [`TerminalSession`] attempts to restore the host terminal on drop,
+//! including during panic unwinding.
 
 use std::{
     error::Error,
@@ -14,7 +14,8 @@ use crossterm::event::{self, Event};
 use super::{handle_key, render};
 use crate::app::App;
 
-/// Runs the full-screen Path Lab UI until quit.
+/// Draws frames and advances playback until quit or a terminal I/O error.
+/// Time spent in the external editor does not count toward playback.
 pub fn run_tui(mut app: App) -> Result<(), Box<dyn Error>> {
     let mut session = TerminalSession::enter()?;
 

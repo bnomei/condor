@@ -1,11 +1,9 @@
-//! Benchmark **metadata** catalogs: scorecard, progress tracker, atlas, story families.
-//!
-//! Static productization contracts for coverage labels, community-derived atlas
-//! rows, replanning capture catalogs, and capture reliability — no Criterion
-//! measurement. Condor Lab browses the same catalogs; writers emit evidence under
-//! `target/condor/`.
-
 #![allow(clippy::duplicate_mod)]
+
+//! Cross-checks benchmark coverage, story families, and atlas provenance across catalogs.
+//!
+//! Export tests run Cargo examples with temporary JSON output paths. Weighted
+//! and community-derived captures pair solver results with synthetic Criterion estimates.
 
 #[path = "benchmark_metadata/atlas_scenarios.rs"]
 mod atlas_scenarios;

@@ -1,8 +1,7 @@
-//! Any-angle **capture** lane: hand-authored, generated, and promotion corpora.
+//! Any-angle path and report checks for hand-authored, generated, and promotion packs.
 //!
-//! Bench-owned evidence for Theta*/Lazy Theta*/Anya and promotion pack wiring.
-//! Resolves capture selection and report paths toward `target/condor/`; exact
-//! oracle differentials remain in harness `any_angle_oracles`.
+//! Capture tests write synthetic Criterion estimates and JSON reports in temporary
+//! directories. See `any_angle_oracles` in the harness for opt-in exhaustive comparisons.
 
 use condor_core::Point2;
 use condor_grid::{AnyAnglePathfinder, AnyAngleSearchRequest, Grid, ThetaStar};

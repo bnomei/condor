@@ -1,4 +1,5 @@
-//! Emit the curated benchmark progress tracker catalog as JSON.
+//! Write the benchmark progress catalog as JSON, sorted by row ID.
+//! The first argument overrides the default `benchmark-progress-tracker-v0.json`.
 
 use std::{env, error::Error, fs, path::PathBuf};
 

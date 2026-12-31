@@ -1,9 +1,8 @@
-//! LDtk 1.5.3 document load, validation, mutation, and Agent→Goal assignment.
+//! Editing and assignment for a single LDtk 1.5.3 world.
 //!
-//! This module is the mutable document boundary for Path Lab: project/level JSON,
-//! external-level files, schema checks, patch history, and assignment resolution.
-//! Projection into Condor solver inputs lives in [`crate::projection`]. Level
-//! contract fields stamped into corpus LDtk levels are parsed via [`crate::corpus`].
+//! [`WorldSession`] owns project and level JSON, patch history, and save conflicts.
+//! [`ActiveSurface`] exposes the level and its optional [`crate::corpus`] fields
+//! to [`crate::projection`] without handing out mutable document access.
 
 mod assignment;
 mod external_level;
@@ -15,7 +14,6 @@ pub use assignment::{
     AssignmentConfig, AssignmentError, AssignmentState, ResolvedGoal, reroll_assignment_seed,
     resolve_assignments,
 };
-// `resolve_assignments` is part of the package test surface.
 pub use external_level::{canonicalize_external_path, load_external_level};
 pub use ldtk::{
     ActiveSurface, EntityView, FieldView, IntGridValueMapping, LevelHandle, LevelStorage, Rgb,
@@ -26,7 +24,7 @@ pub use schema::{SourceRevision, validate_level_value, validate_project_value};
 
 use std::{fmt, io, path::PathBuf};
 
-/// Document and assignment failures surfaced to the app/TUI.
+/// Project, level, and assignment failures shared by the TUI and headless runner.
 #[derive(Debug)]
 pub enum DocumentError {
     /// Filesystem read/write failure at `path`.
@@ -38,13 +36,13 @@ pub enum DocumentError {
     },
     /// LDtk schema validation failed.
     Schema(String),
-    /// Project/level semantics invalid beyond schema (empty paths, bad refs, …).
+    /// Document or edit violates a Path Lab constraint outside the JSON schema.
     Semantic(String),
     /// Unsupported `jsonVersion` (Path Lab requires `"1.5.3"`).
     Version { found: String },
     /// More than one explicit world; Path Lab accepts only root levels or one world.
     MultiWorld { count: usize },
-    /// On-disk revision mismatch during save (external edit race).
+    /// The dirty file's revision differs from the one recorded by the session.
     Conflict { path: PathBuf, detail: String },
     /// Level switch blocked while another document buffer is dirty.
     DirtySwitch,

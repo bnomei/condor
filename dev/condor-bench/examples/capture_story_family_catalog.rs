@@ -1,4 +1,4 @@
-//! Emit the pathfinding story-family catalog (corpus wave S0) as JSON.
+//! Write story families, query policies and failure criteria to `story-family-catalog-v0.json`.
 
 use std::{error::Error, fs};
 

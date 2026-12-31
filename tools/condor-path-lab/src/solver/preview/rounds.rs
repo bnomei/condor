@@ -1,4 +1,7 @@
-//! One owned session per proposal. Keep its answers, never expansion frames.
+//! Cumulative `repair` and `visits` previews on a request-local grid.
+//! Round zero records the original answers. Each batch updates the same
+//! session; the last round sets the headless outcome. Browsing earlier rounds
+//! uses saved answers, not search frames or edits to LDtk.
 
 use condor_grid::{
     AStar, BudgetExhausted, DoorVisits, GridSearchError, Pathfinder, RepairableAStarField,
@@ -23,6 +26,8 @@ x closes, positive toll opens. 16 batches.
 < > edits (0 original) · Space plays routes
 Last batch sets --strict. No LDtk writes.";
 
+/// One batch's edits and resulting Agent answers. Only `visits` also records
+/// expansion counts and whether a quote was available.
 #[derive(Debug, Clone, Serialize)]
 pub struct Round {
     edits: Vec<([usize; 2], Option<String>)>,
@@ -307,6 +312,8 @@ pub(super) fn visits(
             let states: Vec<_> = edits.iter().map(|w| w.1).collect();
             session.edit(&states).map_err(|e| e.to_string())?;
         }
+        // The one-based rank refers to the uncapped quote, even beyond the
+        // budget. A* fallback uses the edited grid and budget but gives no rank.
         let (source, result) = match session.quote() {
             Some(q) => (
                 Evidence::Quote {

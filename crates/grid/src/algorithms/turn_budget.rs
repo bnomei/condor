@@ -1,9 +1,9 @@
-//! Every affordable minimum-bend choice for one trip.
+//! Fare thresholds for minimizing bends on one four-way trip.
 //!
-//! Relax whole straight runs. A cheaper prefix to a corner can always start the
-//! next run, whatever its final heading. This is false for a one-step relaxation
-//! that charges a bend there. Positive entry prices make every winning walk
-//! simple: erasing a loop strictly lowers price and never adds a direction change.
+//! Each layer adds a straight run. A cheaper prefix using no more runs can
+//! replace another at a corner regardless of its final heading: the next run
+//! adds at most one bend. Optimal walks are simple because removing a loop
+//! reduces the fare without increasing the number of bends.
 
 use crate::{Grid, GridSearchError, Path, Point, SearchRequest, search::validate_request};
 use std::collections::TryReserveError;
@@ -11,7 +11,7 @@ use std::collections::TryReserveError;
 // Only a link index, never a price. All usize prices, including MAX, are legal.
 const NONE: usize = usize::MAX;
 
-/// Why [`TurnBudget`] could not prepare the menu or play a route.
+/// Errors preparing fare thresholds or reconstructing a route.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum TurnBudgetError {
@@ -47,8 +47,7 @@ struct Choice {
 
 impl Choice {
     fn play(self, grid: &Grid, link: impl Fn(usize) -> Link) -> Result<Path, TurnBudgetError> {
-        // Count straight runs in cell indices so playback needs just one
-        // fallible allocation, independent of how many bends were bought.
+        // Sum the run lengths before allocating the full point sequence.
         let width = grid.width();
         let mut count = 1usize;
         let mut node = link(self.tip);
@@ -87,9 +86,11 @@ impl Choice {
     }
 }
 
-/// Fewest direction changes within a wallet, then lowest fare, for one four-way trip.
-/// The first step is free of bends. Pay for each entered cell, excluding the start.
-/// Drop the menu before editing the grid and rebuild it for the new trip or map.
+/// Minimizes bends among affordable routes, breaking ties by lowest fare.
+///
+/// Each change of direction after the first step counts as one bend. Each
+/// move pays the destination cell's toll; the start is free. The menu borrows
+/// the grid for one four-way trip and must be rebuilt after edits.
 #[derive(Debug)]
 pub struct TurnBudget<'g> {
     grid: &'g Grid,
@@ -98,20 +99,22 @@ pub struct TurnBudget<'g> {
 }
 
 impl<'g> TurnBudget<'g> {
-    /// Prepares every wallet threshold, including an exact `usize::MAX` fare.
-    /// Disconnected trips and trips costing more have an empty menu. Staying
-    /// put has one threshold, `(0, 0)`.
+    /// Prepares the fares at which the minimum affordable bend count changes.
+    /// Fares through `usize::MAX` are valid. Disconnected trips and trips with
+    /// a higher minimum fare have an empty menu. A stationary trip has one
+    /// threshold, `(0, 0)`.
     ///
     /// Preparation scans straight runs in layers, visiting sources in cell
-    /// order. Space scales with cells plus admitted labels. Only winning chains are
-    /// retained, sharing prefixes, but even these can grow quadratically in
-    /// the number of cells. Prefer reuse across different wallets.
+    /// order. Space scales with cells plus admitted labels. The menu retains
+    /// only the chains needed to reconstruct threshold routes, sharing common
+    /// prefixes. With up to one threshold per bend count and one link per run,
+    /// the retained link count is at most quadratic in the cell count.
     ///
     /// # Errors
     /// Checks start then goal before the label limit. `label_limit` counts the
     /// seed and each distinct improved (run count, cell) inserted, including
     /// goals. Replacing a pending label in the same layer costs no extra label.
-    /// The limit does not bound bytes or time. Hitting it or failing a storage
+    /// The limit does not bound bytes or time. Exceeding it or failing a storage
     /// reservation returns a [`TurnBudgetError`] without a partial menu.
     pub fn build(
         grid: &'g Grid,
@@ -146,8 +149,8 @@ impl<'g> TurnBudget<'g> {
 
         let mut links = Vec::new();
         if let Some(cheapest) = choices.first() {
-            // The fares now live in choices. Reuse row prices first as marks
-            // (only the shared seed already costs zero), then as new indices.
+            // Choices retain the fares. Row prices double as marks (only
+            // the seed costs zero), then as compacted link indices.
             let mut count = 1;
             for choice in &choices {
                 let mut id = choice.tip;
@@ -181,7 +184,8 @@ impl<'g> TurnBudget<'g> {
     }
 
     /// Yields `(fare, bends)` in strictly increasing fare and decreasing bend
-    /// count, without allocating. Each choice wins until the next fare.
+    /// count, without allocating. Each threshold applies up to but not
+    /// including the next fare.
     pub fn breakpoints(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.choices.iter().map(|c| (c.price, c.bends))
     }
@@ -292,7 +296,7 @@ impl<'g> Wave<'g> {
         let budget = ceiling.saturating_sub(toll - 1);
         // Row-major order is topological for both east and south; reverse it
         // for west and north. A cheaper ray crossing a later source already
-        // covers that source's continuation, but only in this very direction.
+        // covers that source's continuation in the same direction only.
         for (dx, dy, direction) in [(1, 0, 1), (0, 1, 2), (-1, 0, 3), (0, -1, 4)] {
             for offset in 0..end - self.first {
                 let id = if dx < 0 || dy < 0 {

@@ -1,7 +1,8 @@
 //! One-shot Euclidean visibility graphs for [`crate::Anya`] and differential tests.
 //!
-//! Both oracles include every grid vertex, not just obstacle corners. They
-//! share the queue and tie rules but use independent line-of-sight predicates.
+//! Both oracles include all grid vertices and share endpoint validation,
+//! Dijkstra's queue and tie rules, and collinear simplification. They differ
+//! in vertex ordering and how they determine which pairs are visible.
 
 use crate::{
     Grid,
@@ -23,9 +24,7 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// Instrumentation counters for oracle build and query phases.
-///
-/// Bakeoff/inspect only; not part of public [`crate::AnyAngleSearchStats`].
+/// Build and query counts from [`AnyAngleVisibilityGraphOracle::search_with_diagnostics`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AnyAngleOracleDiagnostics {
     /// Exposed unit sides of blocked cells, including those on the grid border.
@@ -65,23 +64,22 @@ impl AnyAngleOracleDiagnostics {
     }
 }
 
-/// Exact one-shot search used by [`crate::Anya`].
+/// One-shot Dijkstra search on the grid-vertex visibility graph used by [`crate::Anya`].
 ///
-/// [`Self::search`] computes visibility only for vertices that Dijkstra expands
-/// and retains none of it. Grids below 128 rows, up to 1,000,000 columns wide,
-/// shadowcast whole columns. Other grids trace single segments.
-/// [`crate::PreparedAnyAngleGrid`] retains the same weighted graph across queries.
+/// Open grids need no visibility tests to enumerate neighbors. On obstructed
+/// grids, [`Self::search`] computes visibility on demand with shadowcasting
+/// for full lattices below 128 cell rows and at most 1,000,000 columns wide.
+/// Otherwise it traces individual segments. No adjacency survives the query.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnyAngleVisibilityGraphOracle;
 
 impl AnyAngleVisibilityGraphOracle {
-    /// Runs one exact oracle search and returns diagnostics alongside the result.
+    /// Counts visibility edges and queue operations alongside the search result.
     ///
-    /// Finds the same route with the same `visited_nodes` as [`Self::search`], but
-    /// tests every vertex pair of an obstructed grid to count edges. Shadowcast
-    /// grids finish this after the search, even when the budget ran out. Other
-    /// grids do it before the first budget check. After a budget error the
-    /// Dijkstra counters are zero.
+    /// For distinct endpoints, edge counts cover the entire graph. Shadowcasting
+    /// fills missing rows after the search, even on budget exhaustion. The
+    /// scalar fallback builds all adjacency lists before the first budget check.
+    /// A budget error leaves the Dijkstra counters at zero.
     pub fn search_with_diagnostics(
         &self,
         grid: &Grid,
@@ -90,7 +88,9 @@ impl AnyAngleVisibilityGraphOracle {
         self.search_impl(grid, request, true)
     }
 
-    /// Runs one exact oracle search.
+    /// Searches without materializing adjacency lists. For distinct endpoints,
+    /// `visited_nodes` counts settlements through the goal, even if the start
+    /// and goal can see each other.
     pub fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
         self.search_impl(grid, request, false).0
     }
@@ -165,8 +165,8 @@ impl AnyAngleVisibilityGraphOracle {
         let width = grid.width();
         let height = grid.height();
         let stride = height + 1;
-        // Enormous coordinates merge vertices. Indices then no longer follow
-        // from coordinates.
+        // Approximate deduplication at large coordinates can break the
+        // x-major index formula. In that case locate each endpoint by value.
         let exact_lattice = nodes.len() == (width + 1) * stride;
         let start_index = if exact_lattice {
             start.x as usize * stride + start.y as usize
@@ -303,15 +303,18 @@ impl AnyAngleVisibilityGraphOracle {
     }
 }
 
-/// Differential reference that checks each pair with the sampling predicate.
+/// Differential reference that builds every edge with the cell-by-cell DDA
+/// predicate behind [`crate::has_line_of_sight`].
 ///
 /// Its row-major enumeration can select a different equal-cost path from
-/// the exact oracle's `(x, y)` order.
+/// the visibility-graph oracle's `(x, y)` order. The shared queue and tie
+/// rules make this a visibility cross-check, not an independent Dijkstra implementation.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnyAngleSamplingReferenceOracle;
 
 impl AnyAngleSamplingReferenceOracle {
-    /// Uses the sampling predicate for graph edges, simplification and validation.
+    /// Uses the sampling predicate for edges, simplification and validation.
+    /// For distinct endpoints, all pairs are tested before the first budget check.
     pub fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
         run_vertex_graph_oracle(
             grid,

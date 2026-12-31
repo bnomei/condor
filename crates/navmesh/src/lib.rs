@@ -1,58 +1,18 @@
-//! Owner crate for Condor's **navmesh domain**: convex-cell substrate, prepared
-//! snapshots, dynamic availability, and online routing solvers.
+//! Connectivity and continuous routes through convex cells joined by portals.
 //!
-//! # Ownership vs facade
+//! [`Navmesh::query`] checks cell connectivity without constructing a path.
+//! For a route, [`ChannelSearch`] shortens a chain of portal midpoints and
+//! [`TAStar`] also tries portal endpoints. Both start from a minimum-hop
+//! corridor, which need not yield the shortest Euclidean path. [`TRAStarBuilder`]
+//! prepares the mesh for repeated queries with the same local refinement.
+//! The `polyanya` feature adds online and prepared portal-interval search.
 //!
-//! This package (`condor-pathfinding-navmesh`, lib name `condor_navmesh`) is the
-//! **implementation owner**. Runtime algorithms, mesh validation, walkability,
-//! corridor/funnel geometry helpers, TRA* prepared builders, and the optional
-//! Polyanya interval search all live here.
-//!
-//! The root facade crate (`condor` / package `condor-for-games`) only
-//! re-exports these types under `navmesh` / algorithm modules for consumer
-//! compatibility. Prefer importing from this crate in domain work; consumers of
-//! the published product surface use the facade alias. Do not treat the facade
-//! as a second implementation home.
-//!
-//! The implementation layer depends on core and geometry, never on grid or the
-//! public facade. Corpus conformance and capture evidence remain in private
-//! developer packages.
-//!
-//! Continuous polygonal scene primitives ([`PolygonScene`], [`PolygonPath`], …)
-//! are owned by the geometry crate and re-exported here so navmesh pathfinders
-//! share one continuous polyline / substrate vocabulary without a second path
-//! type.
-//!
-//! # Surfaces
-//!
-//! | Surface | When to use | Entry points |
-//! | --- | --- | --- |
-//! | **Static mesh** | One-shot or caller-owned immutable geometry | [`Navmesh`], [`NavmeshPathfinder`] (`ChannelSearch`, `TAStar`, optional `Polyanya`) |
-//! | **Prepared** | Build once for repeated mesh queries | [`PreparedNavmeshBuilder`] → [`PreparedNavmesh`] (TRA* or optional `PolyanyaBuilder`) |
-//! | **Dynamic availability** | Enable/disable cells or portals without carving geometry | [`DynamicNavmeshState`] → [`materialize`](DynamicNavmeshState::materialize) → rebuild prepared (e.g. [`DynamicPreparedNavmeshQuery`]) |
-//!
-//! Prepared maps are **immutable snapshots**. Availability updates never patch a
-//! prepared map in place: materialize a new static mesh and re-run preprocess.
-//!
-//! # Module map
-//!
-//! - [`navmesh`] — cells, portals, walkability, pathfinder trait, dynamic overlay, prepared adjacency
-//! - [`algorithms`] — channel search, TA* (static), TRA* prepared builders and waypoint-DB policies
-//! - `polyanya` (`feature = "polyanya"`) — continuous interval [`NavmeshPathfinder`]
-//!
-//! # Outcomes
-//!
-//! Connectivity uses [`NavmeshQueryResult`]. Geometric routes return
-//! [`NavmeshSearchResult`] = `Result<SearchOutcome<…>, NavmeshSearchError>`:
-//! endpoint / budget failures are `Err`; found vs no-path are both `Ok` with
-//! stats. Mesh construction failures use [`NavmeshValidationError`]; dynamic
-//! overlay failures use [`DynamicNavmeshError`].
+//! Call [`Navmesh::validate`] before using a [`NavmeshPathfinder`]. Prepared
+//! builders validate and copy the mesh. After changing availability, use
+//! [`DynamicNavmeshState::materialize`] and rebuild any indexes needed for the
+//! new snapshot. Earlier maps and paths still refer to the old snapshot.
 //!
 //! # Example: prepare once
-//!
-//! A prepared map is the right starting point when many queries share one
-//! validated mesh. It is an immutable snapshot: rebuild it after changing mesh
-//! geometry or dynamic availability.
 //!
 //! ```
 //! use condor_navmesh::{
@@ -104,11 +64,7 @@ pub use navmesh::{
     PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
     StaticPreparedNavmeshBuilder,
 };
-/// Compatibility re-export of geometry polygonal primitives (`PolygonScene`, …).
-///
-/// Prefer `condor_geometry::polygonal` (or the facade `polygonal` feature) for new
-/// code; this module exists so navmesh-side callers can share one continuous
-/// free-space vocabulary without a second path type.
+/// Compatibility namespace for the geometry crate's polygonal scene types.
 pub mod polygonal {
     pub use condor_geometry::polygonal::*;
 }

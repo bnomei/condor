@@ -1,8 +1,9 @@
-//! D* Lite, LPA*, and Field D* adapters.
+//! Per-Agent D* Lite, LPA*, and Field D* replanning across IntGrid edits.
 //!
-//! With session runtime, each Agent keeps a discrete or interpolated replanner
-//! owner keyed by (descriptor, Agent iid) and a start→Goal marker; Goal changes
-//! reinitialize, cell deltas update owners in place via the session.
+//! Within a session surface, each (descriptor, Agent iid) entry compares the
+//! start cell and Goal iid before calling `replan`. A changed marker requires
+//! initialization. Goal coordinates and Field D* planar endpoints are not in
+//! the marker, so edits to those positions must invalidate the surface.
 
 use std::collections::BTreeMap;
 
@@ -23,13 +24,9 @@ use super::{
 use crate::document::ActiveSurface;
 use crate::projection::GridProjection;
 
-/// Runs D* Lite, LPA*, or Field D* for each Agent→Goal pair.
-///
-/// When `runtime` is present, reuses session-cached replanners and calls
-/// `replan` when the query marker is unchanged; otherwise initializes fresh.
-/// Without runtime, always initializes. Field D* reports Found / Partial /
-/// Fallback with interpolated float cost; discrete replanners report integer
-/// traversal cost. Expansion budget is not applied (public replan API).
+/// Preserves Field D* partial and fallback paths with interpolated costs.
+/// Discrete replanners report integer traversal costs. Neither adapter applies
+/// the session expansion budget, including on cold initialization.
 pub(crate) fn run_replanning(
     desc: &SolverDescriptor,
     projection: &GridProjection,

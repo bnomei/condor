@@ -1,13 +1,6 @@
-//! Error model for harness-owned fixture and corpus loading.
+//! Parse, validation, and construction errors from fixture loaders.
 //!
-//! [`CorpusError`] is the single fallible boundary for embedded TOML/binary corpora. Loaders
-//! map parse failures, format-version mismatches, and field-level contract violations into
-//! stable constructors so bench and test surfaces can report without depending on each domain's
-//! private error graph. Domain wrappers (`any_angle`, `replanning`, …) are identity renames that
-//! keep call sites readable at the domain boundary.
-//!
-//! Do not use this type for runtime search failures outside corpus materialization, and do not
-//! serialize it into capture-report JSON (reports use plain strings / structured fields instead).
+//! Loaders use [`CorpusError`] for both `ArtifactLoadError` and `ArtifactDataError`.
 
 use std::{
     num::{ParseFloatError, ParseIntError},
@@ -18,10 +11,7 @@ use condor_geometry::PolygonValidationError;
 use condor_grid::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
 use condor_navmesh::{DynamicNavmeshError, NavmeshValidationError, PreparedNavmeshBuildError};
 
-/// Optional position of a corpus-contract violation within an embedded fixture.
-///
-/// Prefer [`Self::NONE`] when the failure is pack-global (empty `pack_id`, bad version). Use
-/// index/row/column constructors when pointing at a list entry or grid cell in a diagnostic.
+/// Zero-based list or grid position within a fixture, not a TOML source location.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ArtifactContractLocation {
     pub index: Option<usize>,
@@ -65,10 +55,11 @@ impl ArtifactContractLocation {
     }
 }
 
-/// Context-rich failure while parsing or materializing an owned corpus.
+/// Failure while parsing a manifest or building its runtime inputs.
 ///
-/// The detail is boxed so fixture loaders can return it without inflating their
-/// result type across the bench boundary.
+/// Constructors supply the artifact name and field location for contract
+/// violations. Domain adapters such as [`Self::atlas`] and [`Self::benchmark`]
+/// pass errors through `map_err` unchanged, without adding a domain tag.
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
 pub struct CorpusError(Box<CorpusErrorKind>);
@@ -152,7 +143,7 @@ impl CorpusError {
         })
     }
 
-    /// Required TOML/JSON field absent after parse.
+    /// A required field is missing or blank.
     pub fn missing_required_field(artifact: impl Into<String>, field: impl Into<String>) -> Self {
         Self::contract(CorpusErrorKind::MissingRequiredField {
             artifact: artifact.into(),
@@ -176,7 +167,7 @@ impl CorpusError {
         })
     }
 
-    /// Index or coordinate outside the declared grid/mesh bounds.
+    /// A coordinate, index, or size falls outside the loader's allowed range.
     pub fn out_of_bounds(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -191,7 +182,7 @@ impl CorpusError {
         })
     }
 
-    /// Cross-field inconsistency (counts, lengths, story-pack minima, …).
+    /// A value conflicts with another field or a pack constraint.
     pub fn inconsistent_data(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -221,7 +212,7 @@ impl CorpusError {
         })
     }
 
-    /// Named reference (map key, cell id, …) that does not resolve in the pack.
+    /// An identifier or index does not resolve to an entry in the pack.
     pub fn invalid_reference(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -236,42 +227,35 @@ impl CorpusError {
         })
     }
 
-    /// Domain tag for atlas load failures (identity wrapper for readable `?` maps).
     pub const fn atlas(source: Self) -> Self {
         source
     }
 
-    /// Domain tag for benchmark scenario-pack failures.
     pub const fn benchmark(source: Self) -> Self {
         source
     }
 
-    /// Domain tag for flow-field pack failures.
     pub const fn flow_field(source: Self) -> Self {
         source
     }
 
-    /// Domain tag for polygonal scene pack failures.
     pub const fn polygon(source: Self) -> Self {
         source
     }
 
-    /// Domain tag for any-angle pack / correctness failures.
     pub const fn any_angle(source: Self) -> Self {
         source
     }
 
-    /// Domain tag for MAPF fixture failures.
     pub const fn mapf(source: Self) -> Self {
         source
     }
 
-    /// Domain tag for replanning trace pack failures.
     pub const fn replanning(source: Self) -> Self {
         source
     }
 
-    /// Replanning pack consistency failure without a row/column locus.
+    /// Replanning pack consistency failure without a specific trace or cell position.
     pub fn invalid_replanning(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -280,7 +264,7 @@ impl CorpusError {
         Self::inconsistent_data(artifact, field, ArtifactContractLocation::NONE, value)
     }
 
-    /// Historical alias: returns `self` unchanged (callers that once split load vs data errors).
+    /// Passes a nested loader error to the enclosing pack without changing its diagnostic.
     pub fn into_data(self) -> Self {
         self
     }

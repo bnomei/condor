@@ -1,4 +1,5 @@
-//! `starter-wait-required` with interchangeable bays and invented inclusive dates.
+//! Minimize one-tick deadline extensions without increasing total moves.
+//! This variant of `starter-wait-required` makes the bays interchangeable.
 
 use condor::{BayDelays, Grid, Point};
 
@@ -9,7 +10,7 @@ fn main() {
     let shift = BayDelays::prepare(&grid, &starts, &bays, 3).unwrap();
     assert_eq!(shift.minimum_moves(), 3);
 
-    // Neither courier can park in the east by tick 1. Buy tick 2 there.
+    // Deadlines are inclusive. Neither courier can reach the east bay before tick 2.
     let rescue = shift.rescue(&[1, 1]).unwrap().unwrap();
     assert_eq!(rescue.delayed, [0]);
     println!(
@@ -23,7 +24,7 @@ fn main() {
         );
     }
 
-    // Edit only dates. One extra tick cannot rescue a tick-zero east date.
+    // Changing only the deadlines allows reuse of the prepared shift.
     assert!(shift.rescue(&[0, 1]).unwrap().is_none());
     assert!(shift.rescue(&[2, 1]).unwrap().unwrap().delayed.is_empty());
     println!("[0, 1]: impossible. [2, 1]: no delays.");

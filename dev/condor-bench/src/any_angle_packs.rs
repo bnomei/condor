@@ -1,8 +1,7 @@
-//! Bench-owned any-angle corpus entrypoints for capture lanes.
+//! Hand-authored and generated v1 any-angle packs for benchmarks and capture.
 //!
-//! Holds `include_str!` ownership of the generated any-angle benchmark TOML and re-exports
-//! the harness hand-authored loader so capture code depends on one bench-facing module.
-//! Materialization still runs through harness generators — do not duplicate parse logic here.
+//! The harness embeds the hand-authored manifest and parses both packs.
+//! The generated pack uses `generated-benchmark.toml` embedded here at compile time.
 
 use condor_harness::CorpusError;
 pub use condor_harness::any_angle::load_any_angle_hand_authored_benchmark;

@@ -1,4 +1,8 @@
-//! Two witness paths and monotone partner windows avoid a search per door.
+//! Minimal one- and two-door cuts across all cheapest four-way routes.
+//!
+//! The sweep constructs two witness paths that share only mandatory cells.
+//! A minimal pair needs one exclusive door from each path. Links between
+//! the paths bound the range of possible partners for each door.
 
 use std::{
     cmp::Reverse,
@@ -17,7 +21,8 @@ pub struct DoorCuts {
     /// Zero-based offsets into `doors`, in increasing order, that suffice alone.
     pub singles: Vec<usize>,
     /// Pairs of offsets `[i, j]` with `i < j`. Neither suffices alone.
-    /// Each pair appears once, in sweep order rather than sorted order.
+    /// Each pair appears once, in travel order along the first witness
+    /// path and then the second, not sorted by offset.
     pub pairs: Vec<[usize; 2]>,
 }
 
@@ -55,7 +60,7 @@ fn filled<T: Copy>(n: usize, value: T) -> Result<Vec<T>, DoorCutsError> {
     Ok(out)
 }
 
-/// A price, cell, door or path position. `MAX` stands for none of them.
+// MAX is reserved for a missing price, cell, door or path position.
 trait Word: Copy + Ord + Add<Output = Self> + Sub<Output = Self> {
     const MAX: Self;
     fn pack(value: usize) -> Self;
@@ -118,7 +123,8 @@ fn sweep<P: Word + Into<u128>, I: Word>(
     doors: &[Point],
     pair_limit: usize,
 ) -> Result<Option<DoorCuts>, DoorCutsError> {
-    // A straight trip across an open unit floor has exactly one cheapest path.
+    // On an open unit grid the price is Manhattan distance. With doors to
+    // check, aligned endpoints also give a unique cheapest path.
     let direct = start == goal
         || (grid.is_all_open()
             && grid.is_unit_cost()
@@ -158,7 +164,6 @@ fn sweep<P: Word + Into<u128>, I: Word>(
         return Ok(Some(cuts));
     }
 
-    // One worklist serves every pass.
     let mut stack = Vec::new();
     stack.try_reserve(grid.width() + grid.height())?;
     let price = if grid.is_unit_cost() {
@@ -174,8 +179,8 @@ fn sweep<P: Word + Into<u128>, I: Word>(
     }
     cuts.price = price[t].into();
 
-    // Every cut hits every cheapest path. Walk back around the doors, close
-    // to the diagonal to keep a choice, and stop if that reaches the start.
+    // A door-free cheapest path rules out every cut. Failure to find one
+    // greedily does not prove that a cut exists.
     let mut free = Some(t);
     while let Some(v) = free {
         if v == s {
@@ -189,9 +194,9 @@ fn sweep<P: Word + Into<u128>, I: Word>(
                 free = Some(u);
             }
         });
-        // At the Manhattan bound every trip must start towards the goal.
-        // If both first steps join this door-free suffix, either can be
-        // taken without any other door. Together they are the only cut.
+        // At the Manhattan bound every cheapest route starts toward the goal.
+        // If both first steps are doors leading directly to this door-free
+        // suffix, the two doors together are the only minimal cut.
         if free.is_none()
             && price[v] == P::pack(2)
             && p.x != start.x
@@ -225,8 +230,8 @@ fn sweep<P: Word + Into<u128>, I: Word>(
     push(&mut spine, I::pack(s))?;
     spine.reverse();
 
-    // Doors along either witness, and each door's one-based rank there.
-    // The start follows the listed doors, as a gate that nothing passes.
+    // Rank zero means the door is absent from that witness. The extra slot
+    // at `doors.len()` represents the start when computing prefix links.
     let mut lanes = [Vec::new(), Vec::new()];
     let mut rank = filled(doors.len() + 1, [I::pack(0); 2])?;
     let mut trip = Trip::new(grid, id, doors.len())?;
@@ -292,10 +297,10 @@ fn sweep<P: Word + Into<u128>, I: Word>(
             prefix = [prefix[0].max(links[i][0]), prefix[1].max(links[i][1])];
         }
     }
-    // The answer can outgrow every table. Free them first.
+    // Pair output can be quadratic even though the sweep tables are linear.
     drop((trip, links));
     let [left, right] = rows;
-    // Count before exporting so a refusal costs no answer.
+    // Check the complete count against the cap before allocating pair output.
     let mut windows = Vec::new();
     windows.try_reserve_exact(left.len())?;
     let (mut lo, mut hi, mut total) = (0, 0, 0);
@@ -334,9 +339,9 @@ fn push<T>(row: &mut Vec<T>, item: T) -> Result<(), DoorCutsError> {
     Ok(())
 }
 
-/// Every toll is at least one, so distance left is a bound that skips
-/// whatever cannot be on a cheapest trip. Cells that share the least
-/// estimate need no order: none can lower the price of another.
+// Manhattan distance bounds the remaining cost from below. Keep the entire
+// final estimate level: other cells tied with the goal may also contribute
+// cheapest routes, regardless of their expansion order.
 fn flood<P: Word, I: Word, const UNIT: bool>(
     grid: &Grid,
     start: Point,
@@ -370,11 +375,11 @@ fn flood<P: Word, I: Word, const UNIT: bool>(
     }
     price[s] = P::pack(0);
     let mut least = left(start);
-    // On unit floors every detour step adds two, so one list is enough.
+    // On a unit grid, stepping away from the goal raises the estimate by two.
     let mut detours = Vec::new();
     // Each move changes the estimate by its toll plus or minus one.
     // For small tolls the next sixteen estimates fit in a circular queue.
-    // Pending bit d means a bucket at least + d. Ties need no heap order.
+    // Bit d in `pending` marks a bucket at estimate `least + d`.
     let small = grid.max_assigned_cost() < 16;
     let mask = (grid.max_assigned_cost().min(15) + 1).next_power_of_two() - 1;
     let mut buckets = [const { Vec::new() }; 16];
@@ -467,8 +472,8 @@ fn flood<P: Word, I: Word, const UNIT: bool>(
     Ok(price)
 }
 
-/// Visit the cheapest ways into `v` from above, left, right and below, so in
-/// index order. All of them paid the same before the toll of `v`.
+// Cheapest predecessors share the same cost before entering `v`. Visit
+// them in row-major order to fix the spine used for witness selection.
 #[inline(always)]
 fn before<P: Word>(grid: &Grid, price: &[P], v: usize, mut visit: impl FnMut(usize, u8)) {
     if price[v] == P::pack(0) {
@@ -495,7 +500,7 @@ fn before<P: Word>(grid: &Grid, price: &[P], v: usize, mut visit: impl FnMut(usi
     }
 }
 
-/// The cells and steps of all cheapest trips.
+// Cheapest-path edges retained for the cut sweep, including detours off the spine.
 struct Trip<'a, I> {
     grid: &'a Grid,
     // Low four bits: the ways found by `before`. High four: marks of the
@@ -537,8 +542,8 @@ impl<'a, I: Word> Trip<'a, I> {
             .map_or_else(|| i - self.at.len(), |at| at.get())
     }
 
-    /// Go back from the stack over all cells not `seen`, and report the
-    /// `id` of the others that lead there.
+    // Follow cheapest predecessors until reaching a marked cell. Its ID
+    // identifies a potential source of a link into this suffix.
     fn walk_back(
         &mut self,
         stack: &mut Vec<I>,
@@ -586,9 +591,8 @@ impl<'a, I: Word> Trip<'a, I> {
             self.arcs[v.get()] |= SPINE;
             self.put(v.get(), i);
         }
-        // For every possible departure, find the farthest first return
-        // to the spine. Going back from the farthest return first, every
-        // detour cell and departure keeps the first one that finds it.
+        // Process possible returns in reverse spine order. The first return
+        // to reach a detour cell is its farthest possible reentry point.
         let mut jump = filled(spine.len(), 0)?;
         for (end, &v) in spine.iter().enumerate().rev() {
             push(stack, v)?;
@@ -608,7 +612,8 @@ impl<'a, I: Word> Trip<'a, I> {
                 });
             }
         }
-        // The first successor, left, right, up, down, that returns so far.
+        // Break ties between successors reaching the same return point in
+        // left, right, up, down order.
         let step = |v: usize, end: usize| {
             let w = self.grid.width();
             [
@@ -628,10 +633,9 @@ impl<'a, I: Word> Trip<'a, I> {
             .0
         };
 
-        // Leapfrog. Extend the trailing path from a past the leader b,
-        // leaving the spine before b. Earlier tails cannot beat b. If
-        // no jump succeeds b is mandatory, so catch up there. Two jumps
-        // cannot meet off-spine: the earlier could have returned farther.
+        // Extend the trailing witness from `a` past `b` if a detour permits.
+        // If none does, both witnesses must visit `b`. The detours cannot
+        // meet off the spine: that would give the earlier one a farther return.
         let (mut a, mut b, mut side) = (0, 0, 0);
         while a + 1 < spine.len() {
             let (mut tail, mut end) = (b, b);

@@ -1,4 +1,7 @@
-//! Criterion lane: prepared Polyanya and TRA* query surfaces.
+//! Separate build and query timings for Polyanya and prepared TRA* variants.
+//! On a preloaded mesh, `-preprocess` builds and drops one prepared map per
+//! iteration. Query iterations repeat one request on the same prepared map,
+//! including any query-time cache work and reads of cost and visit count.
 
 use std::hint::black_box;
 

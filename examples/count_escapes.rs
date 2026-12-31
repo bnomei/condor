@@ -1,4 +1,4 @@
-//! Does raising the bridge toll force every escape through the tunnel?
+//! Count minimum-cost escapes before and after a bridge toll increase.
 
 use condor::{Point, SearchRequest, ShortestPathCount};
 
@@ -10,6 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let result = ShortestPathCount.count(&map, escape)?;
         match result.path() {
             Some(count) => {
+                // Counts saturate, so u64::MAX is a lower bound.
                 let qualifier = if count.paths == u64::MAX {
                     "at least "
                 } else {

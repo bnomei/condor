@@ -1,4 +1,4 @@
-//! Schedule gate repairs without increasing a courier's fare.
+//! Find single gates and pairs whose closure eliminates every cheapest route.
 
 use condor::{Cell, Dijkstra, DoorCuts, DoorCutsError, Pathfinder, Point, SearchRequest};
 
@@ -7,7 +7,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (start, goal) = (Point::new(0, 1), Point::new(4, 1));
     let doors = [(2, 2), (1, 1), (2, 0)].map(Point::from); // south, entrance, north
 
-    // Zero refuses even one pair. It doesn't request a singles-only answer.
+    // Exceeding the pair limit returns an error, not a partial list of cuts.
     assert_eq!(
         DoorCuts::find(&town, start, goal, &doors, 0),
         Err(DoorCutsError::PairLimit)
@@ -21,14 +21,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         doors[cuts.singles[0]]
     );
 
-    // Closing both gates leaves a more expensive crossing. Price it separately.
+    // A cut can raise the fare without disconnecting the trip.
     let [south, north] = cuts.pairs[0];
     town.set_cell(doors[south], Cell::Blocked)?;
     town.set_cell(doors[north], Cell::Blocked)?;
     let detour = Dijkstra.search(&town, SearchRequest::new(start, goal))?;
     assert_eq!(detour.cost(), Some(8));
 
-    // Recompute with just the doors still open. The entrance is now offset 0.
+    // Offsets refer to the new list of open doors, so the entrance is now 0.
     let revised = DoorCuts::find(&town, start, goal, &[doors[1]], 0)?.unwrap();
     assert_eq!(revised.price, 8);
     assert_eq!(revised.singles, [0]);

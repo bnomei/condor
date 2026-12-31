@@ -1,13 +1,8 @@
-//! Catalog of Condor-owned **derived benchmark families** informed by community suites.
+//! Provenance for Condor grid scenarios derived from or inspired by community benchmarks.
 //!
-//! Records local families (and normalized scenario rows) inspired or derived from
-//! external suites such as Moving AI and Iron Harvest **without redistributing**
-//! upstream assets. Docs, exports, and the condor-lab TUI browse this atlas
-//! instead of pulling raw third-party corpora into the repository.
-//!
-//! Materialized scenarios load from the embedded community-derived scenario pack
-//! (`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`) via
-//! `CommunityBenchmarkAtlas::load_pack`.
+//! The family catalog cites Moving AI and Iron Harvest. Scenario rows come
+//! from Condor's embedded community-derived pack, not from those suites or
+//! the separate Moving AI atlas pack. Source URLs are citations, not downloads.
 //!
 //! # Examples
 //!
@@ -27,7 +22,7 @@ use condor_harness::benchmark_scenario_pack::{
 };
 use std::io;
 
-/// Canonical manifest path for the first derived community benchmark pack.
+/// Harness-relative manifest label included in the atlas export.
 pub const COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH: &str =
     "fixtures/grid/community-derived-benchmark.toml";
 
@@ -118,7 +113,7 @@ impl CommunityBenchmarkFamily {
         self.manifest_path
     }
 
-    /// Returns the current local fixture status for the family.
+    /// Fixture status declared by the catalog, not a filesystem check.
     #[must_use]
     pub const fn local_fixture_status(self) -> &'static str {
         self.local_fixture_status
@@ -172,7 +167,7 @@ impl CommunityBenchmarkScenarioRow {
         &self.scenario_id
     }
 
-    /// Returns the canonical benchmark path.
+    /// Benchmark ID suffix before adding the algorithm prefix, not a file path.
     #[must_use]
     pub fn benchmark_path(&self) -> &str {
         &self.benchmark_path
@@ -184,7 +179,8 @@ impl CommunityBenchmarkScenarioRow {
         self.manifest_path
     }
 
-    /// Returns whether the scenario is staged locally.
+    /// Indicates that the embedded pack supplied this scenario, not that a
+    /// timing report exists on disk.
     #[must_use]
     pub const fn local_availability(&self) -> bool {
         self.local_availability
@@ -220,13 +216,13 @@ impl CommunityBenchmarkScenarioRow {
         &self.benchmark_reason
     }
 
-    /// Returns the staged start coordinate.
+    /// Start cell as `[x, y]`.
     #[must_use]
     pub const fn start(&self) -> [usize; 2] {
         self.start
     }
 
-    /// Returns the staged goal coordinate.
+    /// Goal cell as `[x, y]`.
     #[must_use]
     pub const fn goal(&self) -> [usize; 2] {
         self.goal
@@ -292,7 +288,7 @@ const COMMUNITY_BENCHMARK_FAMILIES: [CommunityBenchmarkFamily; 2] = [
     },
 ];
 
-/// Static atlas over the first local derived community benchmark families.
+/// Links static family citations to scenarios materialized by the harness.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CommunityBenchmarkAtlas;
 
@@ -303,10 +299,7 @@ impl CommunityBenchmarkAtlas {
         &COMMUNITY_BENCHMARK_FAMILIES
     }
 
-    /// Loads the embedded community-derived scenario pack from
-    /// [`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`].
-    ///
-    /// Does not download upstream corpora; only Condor-owned fixtures are read.
+    /// Builds the local scenarios from the manifest embedded in `condor_harness`.
     ///
     /// # Errors
     ///
@@ -316,9 +309,8 @@ impl CommunityBenchmarkAtlas {
         load_community_benchmark_derived_scenario_pack()
     }
 
-    /// Returns normalized scenario rows for all locally staged starter scenarios.
-    ///
-    /// Joins [`Self::load_pack`] with [`Self::families`].
+    /// Returns one row per scenario in pack order, joining the scenario's
+    /// `family` to the corresponding citation in [`Self::families`].
     ///
     /// # Errors
     ///

@@ -261,8 +261,9 @@ impl CompactJumpEdge {
 /// representable prefix.
 ///
 /// `visited_nodes` counts non-stale frontier pops, not the cells crossed by
-/// each jump. The direct-jump shortcut reports two visits, as if A* had popped
-/// the goal immediately after the start.
+/// each jump. Without a deadline, a direct jump can return after the first
+/// budget check if no other initial jump has a lower estimate. It reports two
+/// visits: the start and the goal.
 #[derive(Debug, Clone)]
 pub struct PreparedJpsPlus {
     grid: Grid,
@@ -274,7 +275,7 @@ pub struct PreparedJpsPlus {
 }
 
 impl PreparedJpsPlus {
-    /// Returns a [`JpsPlusBuilder`] for preprocess entry.
+    /// Creates a builder for the grid snapshot and its jump table.
     #[must_use]
     pub fn builder() -> JpsPlusBuilder {
         JpsPlusBuilder::new()
@@ -371,8 +372,8 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
                 .checked_shr(2 * cell_bits)
                 .unwrap_or(0)
                 .min((usize::MAX - 1) as u64) as usize;
-            // Jumps that fit `u32` do not prove that a whole path does. A path
-            // enters each cell at most once, so `max_g` bounds its cost.
+            // Individual jumps can fit `u32` even when their sum does not.
+            // `max_g` allows one entry per cell, enough for a simple path.
             if cell_count <= u32::MAX as usize
                 && let Some(max_g) =
                     (cell_count as u64).checked_mul(grid.max_assigned_cost() as u64)

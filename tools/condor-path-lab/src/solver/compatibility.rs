@@ -1,8 +1,9 @@
-//! Single compatibility join for picker, cycling, Auto, and dispatch.
+//! Solver eligibility for an LDtk level and case selection.
 //!
-//! Order: case-selection legality → selected pairs → contract → declared
-//! geometry ∩ projection → cost semantics → execution mode → endpoint space →
-//! ≥1 valid pair → lifecycle prerequisites.
+//! A declared projection must match the descriptor and project successfully.
+//! On weighted grids only traversal-cost and Field D* models are eligible.
+//! A level contract also restricts flow fields to shared-goal batches and
+//! MAPF to joint cases; independent searches remain available as baselines.
 
 use thiserror::Error;
 
@@ -20,7 +21,7 @@ use super::{CostModel, Lifecycle, SolverDescriptor};
 pub enum CaseSelection {
     /// Dispatch only the named case.
     One(String),
-    /// IndependentQueries only: all individually compatible cases.
+    /// Include all cases together, allowed only for `IndependentQueries`.
     #[default]
     AllIndependent,
 }
@@ -34,7 +35,7 @@ pub struct ExecutionCase {
     pub agent_iids: Vec<String>,
 }
 
-/// Typed incompatibility reason from the shared join.
+/// First failed eligibility check, before running a solver.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Incompatibility {
     #[error("case selection {selection:?} is illegal for execution mode {mode}")]
@@ -64,9 +65,10 @@ impl Incompatibility {
     }
 }
 
-/// Derive execution cases from Agent entity fields.
+/// Groups Agents by string `CaseId`, in ascending case id order.
 ///
-/// Agents without `CaseId` form one implicit case `"__implicit__"`.
+/// Without any explicit ids, the level has one `__implicit__` case, even
+/// if empty. Once any Agent supplies an id, the implicit group is excluded.
 pub fn execution_cases(surface: &ActiveSurface, agent_identifier: &str) -> Vec<ExecutionCase> {
     let mut by_case: std::collections::BTreeMap<String, Vec<String>> =
         std::collections::BTreeMap::new();
@@ -93,7 +95,6 @@ pub fn execution_cases(surface: &ActiveSurface, agent_identifier: &str) -> Vec<E
         }
     }
     if !any_explicit {
-        // Collapse to a single implicit case even if empty.
         let agents = by_case.remove("__implicit__").unwrap_or_default();
         return vec![ExecutionCase {
             case_id: "__implicit__".into(),
@@ -110,7 +111,7 @@ pub fn execution_cases(surface: &ActiveSurface, agent_identifier: &str) -> Vec<E
         .collect()
 }
 
-/// Resolve effective execution mode: generated contract, else legacy IndependentQueries.
+/// Uses independent queries when the level has no execution contract.
 pub fn effective_execution_mode(surface: &ActiveSurface) -> ExecutionMode {
     surface
         .contract
@@ -119,7 +120,7 @@ pub fn effective_execution_mode(surface: &ActiveSurface) -> ExecutionMode {
         .unwrap_or(ExecutionMode::IndependentQueries)
 }
 
-/// Resolve effective endpoint space.
+/// Defaults to cell endpoints when the level has no contract.
 pub fn effective_endpoint_space(surface: &ActiveSurface) -> EndpointSpace {
     surface
         .contract
@@ -128,7 +129,7 @@ pub fn effective_endpoint_space(surface: &ActiveSurface) -> EndpointSpace {
         .unwrap_or(EndpointSpace::Cell)
 }
 
-/// Resolve declared geometry kind when generated; otherwise None (legacy).
+/// Returns the declared geometry, if any, without testing the projection.
 pub fn declared_projection_kind(surface: &ActiveSurface) -> Option<ProjectedGeometryKind> {
     surface.contract.as_ref().map(|c| c.projection_kind)
 }
@@ -141,7 +142,7 @@ pub fn default_case_selection(surface: &ActiveSurface) -> CaseSelection {
     default_case_selection_with_agent(surface, "Agent")
 }
 
-/// Like [`default_case_selection`] but with an explicit Agent entity identifier.
+/// Uses the remapped Agent identifier to choose the first case for batch modes.
 pub fn default_case_selection_with_agent(
     surface: &ActiveSurface,
     agent_identifier: &str,
@@ -159,7 +160,7 @@ pub fn default_case_selection_with_agent(
     }
 }
 
-/// Coerce `selection` into a legal value for this surface (in-place).
+/// Resets a missing case or a disallowed all-cases selection to the level default.
 pub fn ensure_legal_case_selection(
     surface: &ActiveSurface,
     agent_identifier: &str,
@@ -185,10 +186,13 @@ pub fn ensure_legal_case_selection(
     }
 }
 
-/// Shared compatibility join used by picker and dispatch.
+/// Checks the level contract, projection, costs and case mode without searching.
 ///
-/// When `require_pairs` is false (picker surface check), Agent→Goal pair
-/// availability is not required. Dispatch passes true.
+/// The picker and solver dispatch pass `false` and leave assignment failures
+/// to pair collection. With `require_pairs`, a named case must exist and a
+/// level with Agents needs one resolved assignment in the selection. The MAPF
+/// descriptor requires two in `JointMapf` mode. These checks ignore participant
+/// filters and do not validate endpoint cells or reachability.
 pub fn compatibility(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
@@ -197,7 +201,6 @@ pub fn compatibility(
     case_selection: &CaseSelection,
     require_pairs: bool,
 ) -> Result<(), Incompatibility> {
-    // 1. Case selection legality
     let mode = effective_execution_mode(surface);
     match (case_selection, mode) {
         (CaseSelection::AllIndependent, ExecutionMode::SharedGoalBatch)
@@ -210,7 +213,6 @@ pub fn compatibility(
         _ => {}
     }
 
-    // Generated contract hard errors
     if surface.has_contract_error() {
         return Err(Incompatibility::ContractError(
             surface
@@ -229,7 +231,6 @@ pub fn compatibility(
         )));
     }
 
-    // 2–3. Declared geometry ∩ successful projection
     if let Some(declared) = declared_projection_kind(surface) {
         let need = match declared {
             ProjectedGeometryKind::Grid => ProjectionKind::Grid,
@@ -237,8 +238,6 @@ pub fn compatibility(
             ProjectedGeometryKind::Navmesh => ProjectionKind::Navmesh,
         };
         if desc.projection != need {
-            // Descriptor wants a different projection family than the level declares.
-            // Not necessarily an error for multi-family registries — treat as projection fail.
             return Err(Incompatibility::DeclaredProjectionInvalid {
                 declared: declared.as_str().into(),
                 detail: format!(
@@ -250,7 +249,6 @@ pub fn compatibility(
         }
     }
 
-    // Successful projection for the descriptor's family
     match desc.projection {
         ProjectionKind::Grid => {
             let projection = project_grid(surface).map_err(|e| {
@@ -264,7 +262,6 @@ pub fn compatibility(
                 }
             })?;
 
-            // 4. Cost semantics
             cost_semantics(desc, projection.unit_cost_only)?;
         }
         ProjectionKind::Polygon => {
@@ -305,14 +302,11 @@ pub fn compatibility(
         }
     }
 
-    // 5. Execution mode requirements (strict only with generated contract)
     execution_mode_ok(desc, mode, surface.contract.is_some())?;
 
-    // 6. Endpoint space
     let endpoints = effective_endpoint_space(surface);
     endpoint_space_ok(desc, endpoints, surface.contract.is_some())?;
 
-    // 7–8. Pair / MAPF prerequisites (dispatch only)
     if require_pairs {
         let cases = execution_cases(surface, &assignments.config.agent_identifier);
         let selected_agents = selected_agent_iids(&cases, case_selection)?;
@@ -324,9 +318,6 @@ pub fn compatibility(
                 valid += 1;
             }
         }
-        // Unmanaged levels may still run with partial bad pairs (visible as
-        // per-pair errors). Generated strictness is export-time. Here require
-        // ≥1 resolvable agent when any agents exist on the surface.
         let surface_agents = surface.agents(&assignments.config);
         if !surface_agents.is_empty() && valid == 0 {
             return Err(Incompatibility::NoValidPairs);
@@ -370,7 +361,6 @@ fn cost_semantics(desc: &SolverDescriptor, unit_cost_only: bool) -> Result<(), I
     if unit_cost_only {
         return Ok(());
     }
-    // Weighted IntGrid
     match desc.cost_model {
         CostModel::WeightedTraversal | CostModel::CellLengthWeightedV0 => Ok(()),
         CostModel::UnitCost => Err(Incompatibility::CostSemantics {
@@ -396,13 +386,11 @@ fn execution_mode_ok(
     mode: ExecutionMode,
     generated_contract: bool,
 ) -> Result<(), Incompatibility> {
-    // Unmanaged (legacy) levels keep historical broad allowance so existing
-    // fixtures and user documents stay runnable.
+    // The default mode for an undeclared level does not rule out batch solvers.
     if !generated_contract {
         return Ok(());
     }
     let ok = match (desc.lifecycle, mode) {
-        // Independent one-shot/prepared/replanner baselines
         (
             Lifecycle::OneShot
             | Lifecycle::Prepared
@@ -436,8 +424,8 @@ fn endpoint_space_ok(
     match space {
         EndpointSpace::Cell => Ok(()),
         EndpointSpace::GridContinuous => {
-            // Any-angle family (and prepared any-angle) consume continuous endpoints.
-            // Ordinary grid solvers may still run via snapped cells.
+            // Any-angle and Field D* can use planar endpoints. Discrete grid
+            // baselines instead search between the snapped cells.
             if desc.id.0.starts_with("any-angle-")
                 || desc.cost_model == CostModel::OccupancyEuclidean
                 || desc.cost_model == CostModel::CellLengthWeightedV0
@@ -465,7 +453,8 @@ fn endpoint_space_ok(
     }
 }
 
-/// Planar continuous endpoint from Agent/Goal entity fields when present.
+/// Reads `PlanarX` and `PlanarY` only as a complete, finite pair. Bounds and
+/// walkability depend on the query and are not checked here.
 pub fn planar_endpoint(entity: &crate::document::EntityView) -> Option<(f64, f64)> {
     let x = entity
         .fields
@@ -524,7 +513,6 @@ mod tests {
 
     #[test]
     fn unit_cost_join_rejects_weighted_semantics_like_legacy() {
-        // When unit_cost_only is false, UnitCost fails — covered by cost_semantics unit path.
         let desc = all_descriptors()
             .iter()
             .find(|d| d.id.0 == "grid-bfs")
@@ -536,10 +524,6 @@ mod tests {
 
     #[test]
     fn all_independent_illegal_for_joint_mapf_mode() {
-        // Synthetic: only tests the case-selection matrix, not a full surface.
-        // Build minimal check via execution_mode_ok + selection rules using a
-        // fixture surface (IndependentQueries) — force SharedGoalBatch path
-        // through the match arm by calling the selection check indirectly.
         let selection = CaseSelection::AllIndependent;
         let mode = ExecutionMode::JointMapf;
         let illegal = matches!(
@@ -558,7 +542,6 @@ mod tests {
             .iter()
             .find(|d| d.id.0 == "any-angle-theta-star")
             .unwrap();
-        // OccupancyEuclidean on weighted surface
         if matches!(desc.cost_model, CostModel::OccupancyEuclidean) {
             let err = cost_semantics(desc, false).unwrap_err();
             assert!(matches!(err, Incompatibility::CostSemantics { .. }));

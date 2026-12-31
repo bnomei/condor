@@ -1,4 +1,4 @@
-//! Which tickets must pause while a courier changes routes across the market?
+//! Find the tickets to pause during corner edits, even when both routes are clear.
 
 use condor::BookingBlock::{Cell, Step};
 use condor::{Booking, Grid, Point, RouteEdit, RouteEditLimits};
@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         plan.required, plan.edits
     );
 
-    // Obtain the full script before pausing any tickets. Play it on a copy.
+    // Clearance does not pause tickets. Request the script before changing bookings.
     let script = pair.script()?;
     let mut walk = original;
     for t in script {
@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(walk, replacement);
     println!("Restore all three tickets. Leave ticket 40 active throughout.");
 
-    // A new batch replaces the previous one. A goal booking hits both walks.
+    // Each batch stands alone. Both walks occupy the goal after arrival.
     let later = pair.clearance(&[book(50, 5, Cell(at(8)))])?;
     assert_eq!(later.original, [50]);
     assert_eq!(later.replacement, [50]);

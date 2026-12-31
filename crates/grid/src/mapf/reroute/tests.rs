@@ -132,7 +132,7 @@ fn even_an_unused_closure_requires_valid_named_orders() {
     problem.agents[1] = MapfAgent::new("rider-1", c, f);
     invalid(&problem, &plan); // duplicate path ID
     problem.agents[1].agent_id = "rider-0".into();
-    invalid(&problem, &plan); // duplicate problem ID
+    invalid(&problem, &plan); // duplicate agent ID in the problem
 }
 
 #[test]

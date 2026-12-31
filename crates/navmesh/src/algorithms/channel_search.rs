@@ -1,24 +1,9 @@
-//! Static [`NavmeshPathfinder`]: cell-corridor BFS + funnel string-pull.
-//!
-//! # Surface
-//!
-//! One-shot over a validated static [`Navmesh`]. No
-//! preprocess, no cross-query cache. For multi-query prepared routing use TRA*
-//! builders in [`super::tra_star`]. For availability overlays, materialize a
-//! static snapshot first—this solver never reads [`DynamicNavmeshState`](crate::DynamicNavmeshState).
-//!
-//! # Cost and behavior
-//!
-//! The route joins the same pair of endpoint cells as [`Navmesh::query`]. BFS
-//! finds a corridor with the fewest portal hops between them, not necessarily the
-//! shortest geometric path. The [funnel](crate::navmesh::funnel) shortens the
-//! portal-midpoint seed and rejects an unwalkable result.
+//! Channel search and the corridor BFS shared by TA* and TRA*.
 //!
 //! Path cost is Euclidean length. The search budget applies to corridor BFS,
 //! not connectivity or funneling. `visited_nodes` counts dequeued cells,
-//! including the goal; a same-cell route counts as one visit.
-//!
-//! Larger meshes get a portal index that lives for one search.
+//! including the goal. The goal check precedes the budget check, so a
+//! same-cell route counts as one visit without a budget check.
 
 use std::collections::VecDeque;
 
@@ -28,12 +13,12 @@ use crate::{
     PolygonPath,
 };
 
-/// Stateless corridor-BFS pathfinder with portal-midpoint funnel seeding.
+/// Shortens a chain of portal midpoints on a validated static [`Navmesh`].
 ///
-/// Prefer when each query is independent and preprocess cost is not amortized.
-/// Invalid endpoints map to [`NavmeshSearchError`](crate::NavmeshSearchError);
-/// disconnected cell graphs yield no-path with zero expansions when the
-/// connectivity precheck fails.
+/// BFS minimizes portal hops between the cells selected by [`Navmesh::query`],
+/// not Euclidean distance. Disconnected endpoints yield `NoPath` with zero
+/// visits. If the shortened route fails the walkability check, search returns
+/// `NoPath` with the BFS visit count instead of trying another corridor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ChannelSearch;
 
@@ -71,8 +56,7 @@ impl NavmeshPathfinder for ChannelSearch {
                     1,
                 );
             }
-            // One BFS can settle connectivity and find the corridor. A time budget
-            // must not include the connectivity check, so it keeps both steps.
+            // A time limit requires a separate, untimed connectivity check.
             if let (&[s], &[g]) = (starts.as_slice(), goals.as_slice())
                 && query.budget.max_duration.is_none()
             {

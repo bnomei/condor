@@ -1,18 +1,14 @@
-//! Shared 4-way Jump Point Search primitives for online JPS and JPS+.
+//! Corridor classification and path reconstruction for four-way JPS and JPS+.
 //!
-//! Not a public solver entrypoint. Classifies free cells (corridor / branch / elbow /
-//! dead-end), steps along cardinal rays, and expands jump parents into cell paths for
-//! [`super::jump_point_search`] and [`super::jps_plus`].
-//!
-//! A cell's neighbors determine its role independently of traversal costs. Online
-//! JPS prices each ray during search, JPS+ during preprocessing. Reconstruction
-//! expands the winning rays into cardinal steps without replacing their settled
-//! cost with hop count.
+//! Neighbors determine jump stops independently of traversal costs.
+//! [`super::jump_point_search`] prices rays during search, [`super::jps_plus`]
+//! during preprocessing. Reconstruction expands the winning rays into cardinal
+//! steps without replacing their settled cost with hop count.
 
 use crate::{Grid, Path, Point};
 
-/// Cardinal scan axis for 4-connected jump rays. The discriminant is the
-/// direction's slot in a JPS+ jump table row.
+/// The discriminant indexes a JPS+ table row and encodes the incoming direction
+/// in packed online JPS states. Opposites must differ only in the low bit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Direction {
     Left,

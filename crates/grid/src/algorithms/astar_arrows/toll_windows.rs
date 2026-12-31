@@ -1,18 +1,17 @@
-//! Independent entry-price previews for all starts and one destination.
+//! Single-cell toll changes that preserve the canonical A* routes to one goal.
 
 use std::{hint::select_unpredictable, num::NonZeroUsize, ops::RangeInclusive};
 
 use super::{ARROW, Arrows, BLOCKED, CanonicalAStarField, DOWN, LEFT, RIGHT, UNSEEN, UP, Word};
 use crate::{Cell, Grid, GridSearchError, Path, Point};
 
-/// Find which tolls keep every open start's unlimited four-way [`crate::AStar`]
-/// steps to one goal, including ties and absence. Prices can still change.
-/// A player's alternative walk may lose a tie even inside the window.
-/// Recheck saved choices against the edited map before using them.
+/// Finds the entry tolls that preserve every open start's uncapped four-way
+/// [`crate::AStar`] steps or absence of a route. Costs may change. A different
+/// walk tied with A* before the edit may no longer be cheapest afterward.
 ///
-/// Reuse across proposals for different cells. Each preview changes just one
-/// positive entry price relative to the borrowed grid. Rebuild on any committed
-/// edit, undo or goal change. No budget or visit-count guarantee.
+/// Each preview changes one positive toll relative to the borrowed grid.
+/// Previews do not compose. Rebuild after an edit, undo or goal change.
+/// The windows do not account for search budgets or visit counts.
 pub struct TollWindows<'g> {
     routes: Routes<'g>,
 }
@@ -36,16 +35,17 @@ macro_rules! each {
     };
 }
 
-// The routes of all starts with a representable one, and the limits of every door on them.
+// Depth-first numbering makes each subtree a contiguous range of starts
+// whose canonical routes pass through the subtree root.
 struct Tree<W: Pack> {
     // Distance between vertical neighbors in `ids`, as in `Arrows`.
     stride: usize,
-    // The node of every cell on the tree. No node has the number of any other cell.
+    // Padded cell index to node ID. Cells without a representable route use MAX.
     ids: Vec<W>,
     nodes: Vec<Node<W>>,
-    // The subtree of each node is every one from it up to its end.
+    // Exclusive end of each subtree.
     ends: Vec<W>,
-    // How far each door can be raised, then how far it can be cut.
+    // Alternating maximum increases and decreases, each with a witness start.
     limits: Vec<W::Key>,
 }
 
@@ -53,21 +53,21 @@ struct Tree<W: Pack> {
 #[derive(Clone, Copy)]
 struct Node<W> {
     parent: W,
-    // By `stride`.
+    // Padded cell index, not the grid's dense index.
     cell: W,
     cost: W,
-    // Points on the path.
+    // Path length in cells, including the goal.
     depth: W,
 }
 
-// Orders pairs of an amount and an index in one step where they fit.
+// Order bounds by amount, then by the witness start's cell index.
 trait Pack: Word {
     type Key: Copy + Ord;
     fn key(amount: usize, index: usize) -> Self::Key;
     fn open(key: Self::Key) -> (usize, usize);
 }
 
-// Holds amounts below 2^31, and those as close to `usize::MAX`.
+// Sign extension recovers both small deltas and headroom near usize::MAX.
 impl Pack for u32 {
     type Key = u64;
     #[inline(always)]
@@ -101,7 +101,8 @@ impl<W: Pack> Tree<W> {
         Point::new(cell % self.stride, cell / self.stride)
     }
 
-    // Inlined with its callers up to the preview. Through memory, a warning takes 16 ns longer.
+    // Changing an absent start's own toll cannot make its route affordable:
+    // the start is free, and no representable route enters that cell.
     #[inline(always)]
     fn limits(&self, id: usize) -> Limits {
         if id >= self.nodes.len() {
@@ -113,11 +114,10 @@ impl<W: Pack> Tree<W> {
         }
     }
 
-    // What a start pays, and whether the door is on its way.
     fn price(&self, start: Point, door: usize) -> Option<(usize, bool)> {
         let start = self.id(start);
         let node = self.nodes.get(start)?;
-        // The start is free.
+        // Only strict descendants pay to enter the door.
         let pays = door < start && start < self.ends[door].get();
         Some((node.cost.get(), pays))
     }
@@ -126,7 +126,6 @@ impl<W: Pack> Tree<W> {
         let mut id = self.id(start);
         let mut steps = Vec::with_capacity(self.nodes[id].depth.get());
         loop {
-            // No load waits for the point, so the division costs less than stepping it along.
             let Node { parent, cell, .. } = self.nodes[id];
             steps.push(self.point(cell.get()));
             if parent.get() == id {
@@ -152,7 +151,7 @@ impl Limits {
     };
 }
 
-/// The range of safe entry prices for one open cell in [`TollWindows`].
+/// Inclusive range of route-preserving entry tolls for one open cell.
 pub struct TollSlider<'a> {
     routes: &'a Routes<'a>,
     door: usize,
@@ -171,7 +170,6 @@ pub struct TollPreview<'a> {
 }
 
 impl Routes<'_> {
-    // The one that sets a limit.
     #[inline(always)]
     fn start(&self, (_, cell): (usize, usize)) -> Point {
         each!(&self.index, tree => tree.point(cell))
@@ -212,7 +210,8 @@ impl<'a> TollSlider<'a> {
 }
 
 impl TollPreview<'_> {
-    /// Return the new price without building a path, or `None` for absence.
+    /// Returns the new cost without building a path, or `Ok(None)` if no
+    /// representable route exists.
     ///
     /// # Errors
     /// Rejects a blocked or out-of-bounds start.
@@ -232,8 +231,8 @@ impl TollPreview<'_> {
         }))
     }
 
-    /// Return the unchanged steps and new price as an owned path, or `None`
-    /// for absence.
+    /// Returns the unchanged A* steps and new cost as an owned path, or
+    /// `Ok(None)` if no representable route exists.
     ///
     /// # Errors
     /// Rejects a blocked or out-of-bounds start.
@@ -246,16 +245,17 @@ impl TollPreview<'_> {
     }
 }
 
-// What a node needs only while limits are found.
+// Ancestor and tie data used only during construction.
 #[derive(Clone, Copy)]
 struct Up<W> {
-    // The parent, or an ancestor about as far up as two jumps from there reach.
+    // The parent, or the result of two equal-length jumps from the parent.
     jump: W,
-    // Cost - h. Never falls away from the goal, since a step costs at least one.
+    // Remaining cost minus Manhattan distance. This cannot decrease in
+    // reverse because every entry toll is at least one.
     lag: W,
-    // The price of a neighbor that enters here. May wrap around.
+    // Remaining cost plus entry toll, modulo the word size.
     offer: W,
-    // The last node before at this depth. If it has the same parent, that is the child before.
+    // Previous node at this depth in depth-first order.
     before: W,
 }
 
@@ -265,16 +265,15 @@ type Links<'a, W> = (&'a [Node<W>], &'a [Up<W>]);
 struct Trail<W> {
     ids: Vec<W>,
     lags: Vec<W>,
-    // How many times the lag has changed so far. Then, by that number, the last depth before
-    // it changes again.
+    // First component: run ID by depth. Second: last depth by run ID.
     runs: Vec<(W, W)>,
 }
 
-// Every node has two limits. In all `Reaches`, twice its number stands for the first.
+// Each bound is addressed by 2 * node ID + side.
 const RAISE: usize = 0;
 const CUT: usize = 1;
 
-// A limit for a node and all others on the way up to `end`.
+// One bound along an ancestor chain, including `from` but excluding `end`.
 #[derive(Clone, Copy)]
 struct Reach<W: Pack> {
     from: W,
@@ -282,10 +281,9 @@ struct Reach<W: Pack> {
     key: W::Key,
 }
 
-// The most limits to pass on the way before going on in jumps.
+// Propagation switches to ancestor jumps after this many single steps.
 const STEPS: usize = 32;
 
-// How many limits wait to go on together, so that no branch has to guess how far each goes.
 const BATCH: usize = 64;
 
 struct Build<W: Pack> {
@@ -298,7 +296,7 @@ struct Build<W: Pack> {
     reaches: Reaches<W>,
 }
 
-// The tightest limit found so far for each node and all others on the way up to its end.
+// Pending bounds over ancestor chains, grouped by direction of the toll change.
 struct Reaches<W: Pack> {
     keys: Vec<W::Key>,
     ends: Vec<W>,
@@ -306,8 +304,7 @@ struct Reaches<W: Pack> {
     count: usize,
     // A positive price cannot undercut a unit toll.
     cuts: bool,
-    // To raise, then to cut: limits on a node alone, and on all from it up to its jump. Empty
-    // until one needs them.
+    // Per side, store separate bounds for one node and for its entire jump.
     spill: [Vec<[W::Key; 2]>; 2],
 }
 
@@ -329,8 +326,8 @@ impl<W: Pack> Reaches<W> {
         }
     }
 
-    // Limits a node, which keeps just the tighter of two limits. If the other one reaches
-    // further, it goes on where the tighter one ends. Returns that and whether it does.
+    // Keep the tighter bound where two ranges overlap. Only the uncovered
+    // tail of the looser bound needs further propagation.
     #[inline(always)]
     fn step(&mut self, Reach { from, end, key }: Reach<W>) -> (Reach<W>, bool) {
         let (old, till) = (&mut self.keys[from.get()], &mut self.ends[from.get()]);
@@ -345,7 +342,7 @@ impl<W: Pack> Reaches<W> {
         (looser, looser.end < looser.from)
     }
 
-    // Limits every node from `from` up to but not including `end`, some of them later.
+    // Queue an inclusive bound from `from` up to but not including `end`.
     #[inline(always)]
     fn limit(&mut self, tree: Links<'_, W>, side: usize, from: W, end: W, key: W::Key) {
         if from == end || (side == CUT && !self.cuts) {
@@ -353,8 +350,6 @@ impl<W: Pack> Reaches<W> {
         }
         let [from, end] = [from, end].map(|id| W::pack(2 * id.get() + side));
         let (next, more) = self.step(Reach { from, end, key });
-        // Unit tolls seldom need another step. With mixed tolls that branch is harder
-        // to predict, so write the spare slot and only advance the count if needed.
         if !self.cuts && !more {
             return;
         }
@@ -365,7 +360,7 @@ impl<W: Pack> Reaches<W> {
         }
     }
 
-    // Takes all waiting limits a step further at a time. The order does not matter.
+    // Combining bounds by minimum makes the batch order irrelevant.
     #[inline(never)]
     fn settle(&mut self, tree: Links<'_, W>) {
         for _ in 0..STEPS {
@@ -385,7 +380,6 @@ impl<W: Pack> Reaches<W> {
         }
     }
 
-    // Limits in whole jumps if there are many others on the way.
     #[cold]
     #[inline(never)]
     fn jump(&mut self, (nodes, ups): Links<'_, W>, Reach { from, end, key }: Reach<W>) {
@@ -403,7 +397,7 @@ impl<W: Pack> Reaches<W> {
         }
     }
 
-    // Hands every limit that went up in jumps to its nodes.
+    // Expand jump bounds in reverse depth-first order, before their ancestors.
     fn finish(self, (nodes, ups): Links<'_, W>) -> Vec<W::Key> {
         let mut keys = self.keys;
         for (side, mut spill) in self.spill.into_iter().enumerate() {
@@ -428,8 +422,8 @@ impl<W: Pack> Reaches<W> {
 impl<W: Pack> Build<W> {
     fn new(grid: &Grid, goal: Point, Arrows { stride, codes }: Arrows) -> Self {
         let (width, tolls) = (grid.width(), grid.traversal_costs());
-        // Only the goal and cells with an arrow need tree storage. In a narrow tree every
-        // connected route fits, so a price cut can never bring an absent start into it.
+        // In a narrow tree every connected start has a representable route.
+        // Only wide trees need to check whether a cut restores an absent route.
         let size = if W::SPARE && grid.is_all_open() {
             grid.cell_count()
         } else {
@@ -462,7 +456,6 @@ impl<W: Pack> Build<W> {
             offer: W::pack(tolls[goal.y * width + goal.x]),
             before: zero,
         });
-        // Cells to number, and their rows. The last one goes first.
         // At most size - 1 cells wait, plus four slots for the next neighbors.
         let mut stack = vec![(zero, zero); (size + 3).min(64)];
         let mut waiting = 0;
@@ -587,8 +580,8 @@ impl<W: Pack> Build<W> {
         }
     }
 
-    // Any newly affordable route has a last edge from a formerly absent start into the tree.
-    // Equality with MAX is a hit.
+    // A newly representable route must cross from an absent cell into the tree.
+    // A cut that brings its cost down to exactly usize::MAX changes availability.
     #[cold]
     #[inline(never)]
     fn absent(&mut self, grid: &Grid) {
@@ -601,7 +594,8 @@ impl<W: Pack> Build<W> {
             grid.for_each_neighbor4(point, |next, _| {
                 let u = self.ids[next.y * self.stride + next.x];
                 if let Some(up) = self.ups.get(u.get()) {
-                    // The sum overflows, or this start would have a path.
+                    // The offer overflowed by construction. Its wrapped value is
+                    // the largest cut that still leaves the sum above usize::MAX.
                     let key = W::key(up.offer.get(), i);
                     let tree = (&self.nodes[..], &self.ups[..]);
                     self.reaches.limit(tree, CUT, u, W::pack(0), key);
@@ -612,7 +606,7 @@ impl<W: Pack> Build<W> {
         }
     }
 
-    // Goes up from a node while there is more than some lag.
+    // Find the nearest ancestor (possibly `id`) whose lag is at most `limit`.
     #[inline(always)]
     fn sink(&self, mut id: W, limit: W) -> W {
         while self.ups[id.get()].lag > limit {
@@ -623,9 +617,9 @@ impl<W: Pack> Build<W> {
         id
     }
 
-    // At a tied price U the A* pop key is (U - lag, h, index). The branch containing the
-    // worst differing key loses. That key has the least lag, so it is the deepest node that
-    // shares the lag of its branch's last one.
+    // At tied cost U the A* key is (U - lag, h, index). The worst differing
+    // key has the smallest lag, then the largest Manhattan distance h and
+    // cell index. `rank` packs the two tie-breakers after comparing lag.
     #[inline(always)]
     fn rank(&self, id: W) -> W::Key {
         let node = &self.nodes[id.get()];
@@ -635,7 +629,8 @@ impl<W: Pack> Build<W> {
         )
     }
 
-    // How much the least price of `u` through `v` exceeds its own.
+    // Extra cost of taking the exit through `v`. Changing one positive toll
+    // to another can close a gap of at most usize::MAX - 1.
     #[inline(always)]
     fn slack(&self, u: W, v: W) -> Option<usize> {
         let cost = self.nodes[u.get()].cost.get();
@@ -648,7 +643,9 @@ impl<W: Pack> Build<W> {
         (!(carry & (offer.get() >= cost)) & (r != usize::MAX)).then_some(r)
     }
 
-    // Limits from the current node and an earlier neighbor without an arrow between them.
+    // A non-tree edge creates a competing route in each direction. Raising
+    // a toll on the chosen branch or cutting one on the rival branch can
+    // close the cost gap. The common suffix cancels from both comparisons.
     #[inline(always)]
     fn pair(&mut self, trail: &Trail<W>, v: W, at: usize, top: usize) {
         let Self {
@@ -656,16 +653,16 @@ impl<W: Pack> Build<W> {
         } = *self;
         let tree = (&nodes[..], &ups[..]);
         let u = trail.ids[at];
-        // Both branches meet at `end`. Find the last nodes of each before that. The other
-        // branch left it for a child before this one's.
+        // `end` is the common ancestor. The earlier branch's child of `end`
+        // precedes this branch's child in depth-first order.
         let end = trail.ids[top - 1];
         let mut last = ups[trail.ids[top].get()].before;
         while last > v {
             last = ups[last.get()].before;
         }
         let (lag, other) = (trail.lags[top], ups[last.get()].lag);
-        // Find the deepest nodes with the same lag as those. On the other branch, leave out `v`
-        // at first.
+        // The deepest node of the minimum-lag run has the worst key. Keep
+        // a second candidate excluding `v` for the case where `v` is the start.
         let deep = trail.runs[trail.runs[top].0.get()].1.get();
         let Node { parent, cell, .. } = nodes[v.get()];
         let same = ups[v.get()].lag == other;
@@ -679,12 +676,11 @@ impl<W: Pack> Build<W> {
         };
         let mine = self.rank(trail.ids[deep]);
         let theirs = self.rank(select_unpredictable(same, v, rival));
-        // At a tie the branch with the worst one loses. The other branch keeps its start, and
-        // next to the fork it always does, as no way around is as cheap as that edge.
         let tied = lag == other;
         let (start, base) = (nodes[u.get()].cell, trail.ids[at - 1]);
-        // Limits to raise from, where they get loose, and the same to cut from. Each time the
-        // nodes strictly before a door still owe its change.
+        // Only nodes strictly before the edited cell pay its changed toll.
+        // Each branch therefore splits into ranges where equality at the
+        // cost gap either changes the A* winner (tight) or preserves it (loose).
         let (raise, cut, r, who);
         if (lag < other) | (tied & (mine > theirs)) {
             if v != last
@@ -706,13 +702,14 @@ impl<W: Pack> Build<W> {
             let (mut raised, mut lowered) = (if tied { base } else { end }, v);
             if !tied | (worst > theirs) {
                 if tied {
-                    // Keys before a raised door rank better, so the worst one is at the door or
-                    // past it.
+                    // A raise increases lag before the door, improving those
+                    // keys. The worst key is at the door or beyond it.
                     let i = deep - (W::open(worst).0 - W::open(theirs).0);
                     raised = trail.ids[i - usize::from(self.rank(trail.ids[i]) > theirs)];
                 }
                 if self.reaches.cuts {
-                    // Keys before a lowered door rank worse. Find the first to be worst of all.
+                    // A cut reduces lag before the door. Find where the rival
+                    // branch would first lose the tie.
                     let bound = W::pack(lag.get().saturating_add(slack));
                     let mut node = self.sink(v, bound);
                     if ups[node.get()].lag == bound && self.rank(node) < worst {
@@ -773,7 +770,7 @@ impl<W: Pack> Build<W> {
         self.reaches.limit(tree, CUT, cut.1, end, loose);
     }
 
-    // Hands every limit on to the parents it reaches, and measures the subtrees.
+    // Propagate bounds to ancestors while computing exclusive subtree ends.
     fn finish(self) -> Tree<W> {
         let Self {
             stride,
@@ -785,8 +782,8 @@ impl<W: Pack> Build<W> {
         } = self;
         let tree = (&nodes[..], &ups[..]);
         let free = W::key(usize::MAX, 0);
-        // The dearest start in the subtrees done so far below the last node of each depth.
-        // Every paid cell on a route must leave it representable.
+        // A raise must fit even for the most expensive start that pays the
+        // toll. Track the minimum remaining headroom among strict descendants.
         let mut dearest = vec![free; jumps.len() + 2];
         let mut ends = jumps;
         ends.clear();
@@ -842,13 +839,13 @@ impl<W: Pack> Build<W> {
 }
 
 impl<'g> TollWindows<'g> {
-    /// Prepare all starts for one destination.
+    /// Computes the toll windows for one goal on the borrowed grid.
     ///
     /// # Errors
     /// Rejects a blocked or out-of-bounds goal.
     pub fn new(grid: &'g Grid, goal: Point) -> Result<Self, GridSearchError> {
         let arrows = CanonicalAStarField::new(grid, goal)?.arrows;
-        // No cost, slack or index reaches this product.
+        // Narrow keys must fit both route costs and signed headroom deltas.
         let bound = arrows.codes.len().checked_mul(grid.max_assigned_cost());
         let index = if bound.is_some_and(|bound| bound <= i32::MAX as usize) {
             Index::Narrow(Build::new(grid, goal, arrows).finish())

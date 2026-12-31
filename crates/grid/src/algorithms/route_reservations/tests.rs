@@ -31,7 +31,7 @@ fn book(ticket: usize, tick: usize, block: BookingBlock) -> Booking {
     }
 }
 
-// Physical common neighbors only. This player knows no labels or prefix counts.
+// Verify swaps from adjacency and tolls without using the solver's prefix counts.
 fn alternate(grid: &Grid, path: &[Point], rank: usize) -> Option<Point> {
     if rank == 0 || rank >= path.len() - 1 {
         return None;
@@ -124,7 +124,8 @@ fn separate_endpoints_swaps_and_parking() {
 fn signed_tracks_and_different_classes() {
     let o = Point::new(0, 0);
     let g = Grid::new(3, 5).unwrap();
-    // Both endpoints at tick three are in column zero, but column one is forced.
+    // Both walks use column zero at tick three, but an intermediate walk
+    // must use column one at that tick.
     let p = route(o, "RDLDDD");
     let q = route(o, "DDDRDL");
     // Keep the down-step between R and L, including when the right flank

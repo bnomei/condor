@@ -32,8 +32,8 @@ fn check_every(stride: usize, grid: &Grid, field: &RepairableAStarField, goal: P
 
 #[test]
 fn bridge_patrol_example() {
-    // The patrol must trip the same switches as a fresh A* request. A cheaper
-    // gate changes which rail it takes, without changing ANY start's price.
+    // The gate discount changes A*'s choice of rail without changing any
+    // start's minimum cost.
     let mut grid = Grid::try_from_rows(["1112", "14#1", "12#1", "#1#1", "#111"]).unwrap();
     let goal = Point::new(1, 0);
     let gate = Point::new(1, 1);
@@ -64,7 +64,7 @@ fn bridge_patrol_example() {
 #[test]
 fn gate_discount_reconsiders_ties_at_restart_price() {
     // Keeping the unfinished price level can leave the wrong first step
-    // even when the trip still costs 20. Compare the whole route.
+    // even when the trip still costs 20.
     let mut grid = Grid::new(4, 18).unwrap();
     let start = Point::new(0, 0);
     let goal = Point::new(1, 17);
@@ -133,10 +133,9 @@ fn mixed_edits_preserve_order_and_errors() {
         seed ^= seed << 17;
         seed as usize
     };
-    // The larger boards also reach every limit where a repair becomes a rebuild.
     let tiny: &[usize] = &[0, 0, 1, 2, 4, usize::MAX - 2, usize::MAX];
     let large: &[usize] = &[0, 1, 1, 1, 1, 1, 1, 2];
-    // The first toll above 255 or 65535 needs wider tables, without a new flood.
+    // Cross both toll-width boundaries while route costs still fit in u32.
     let middle: &[usize] = &[0, 0, 1, 2, 255, 256, 65_535, 65_536];
     for i in 0..18 {
         let (mut grid, tolls, stride) = if i < 12 {
@@ -157,7 +156,7 @@ fn mixed_edits_preserve_order_and_errors() {
             for _ in 0..=count {
                 let mut point = grid.point_from_index(next() % grid.cell_count());
                 if i >= 12 && count == 3 {
-                    // Close to the goal, where a few edits redirect most routes.
+                    // Edits near the goal can affect many shared suffixes.
                     point = Point::new((goal.x + next() % 3) % 40, next() % 3);
                 }
                 let toll = tolls[next() % tolls.len()];

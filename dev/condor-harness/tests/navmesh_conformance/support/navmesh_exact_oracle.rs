@@ -1,10 +1,10 @@
 #![allow(dead_code)]
 
-//! Independent portal-corner visibility oracle for exact navmesh routing validation.
+//! Corner visibility and ordered-portal funnel searches for navmesh fixture comparisons.
 //!
-//! This module deliberately does not delegate segment legality to
-//! [`condor::Navmesh::segment_is_walkable`] control flow. Public walkability is used
-//! only as a post-search safety assertion on reconstructed paths.
+//! Both searches use [`Navmesh::locate_cells`] and the same local segment test.
+//! They check portal crossings without calling [`Navmesh::segment_is_walkable`]
+//! and use [`Navmesh::path_is_walkable`] in debug assertions on the resulting paths.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
@@ -12,13 +12,13 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use condor::{Navmesh, NavmeshPortal, NavmeshQuery, Point2};
 
 pub const ABS_EPSILON: f64 = 1e-9;
-/// Maximum mesh cell count for exhaustive corridor plus funnel enumeration.
+/// Largest mesh accepted by the ordered-portal funnel search.
 pub const MAX_CORRIDOR_ORACLE_CELLS: usize = 8;
-/// Safety cap when simple-path count explodes on degenerate meshes.
+/// Maximum simple paths per start and goal cell pair.
 const MAX_SIMPLE_CELL_PATHS: usize = 256;
-/// Safety cap for portal alternatives across one simple cell corridor.
+/// Maximum portal assignments per cell path.
 const MAX_PORTAL_ASSIGNMENTS: usize = 256;
-/// Total corridor/funnel work permitted for one oracle query.
+/// Maximum distinct cell path and portal combinations per query.
 const MAX_CORRIDOR_EVALUATIONS: usize = 256;
 
 /// Scale-aware cost comparison for oracle differentials.
@@ -42,7 +42,7 @@ pub struct NavmeshOracleDiagnostics {
     pub path_point_count: usize,
 }
 
-/// Outcome of an exact navmesh oracle query.
+/// Distinguishes invalid endpoints from a search that found no route.
 #[derive(Debug, Clone, PartialEq)]
 pub enum NavmeshOracleOutcome {
     Found { path: Vec<Point2>, cost: f64 },
@@ -51,7 +51,8 @@ pub enum NavmeshOracleOutcome {
     InvalidGoal,
 }
 
-/// Primary exact reference: all cell vertices and portal endpoints visibility graph.
+/// Runs Dijkstra on visible pairs of query endpoints, portal endpoints and
+/// cell vertices that pass the turn check.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NavmeshCornerVisibilityOracle;
 
@@ -144,17 +145,14 @@ impl NavmeshCornerVisibilityOracle {
     }
 }
 
-/// Second independent authority: exhaustive simple-corridor enumeration with a
-/// deterministic canonical ordered-portal funnel per fixed corridor.
-///
-/// For each fixed portal chain, the Detour-style simple stupid funnel emits the
-/// taut corner chain through oriented portal bounds. Global optimality on tiny
-/// meshes is the minimum across deduplicated simple corridors and portal
-/// assignments, compared against the conservative corner-visibility graph.
+/// Compares a walkable direct segment with funnel paths through simple cell
+/// corridors and their portal assignments. Cost ties use lexicographic point order.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NavmeshOrderedPortalFunnelOracle;
 
 impl NavmeshOrderedPortalFunnelOracle {
+    /// Panics rather than returning a partial result if the mesh or corridor
+    /// enumeration exceeds its limits.
     pub fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshOracleOutcome {
         if navmesh.cells().len() > MAX_CORRIDOR_ORACLE_CELLS {
             panic!(
@@ -330,10 +328,8 @@ fn cell_centroid(navmesh: &Navmesh, cell_index: usize) -> Point2 {
     Point2::new(x, y)
 }
 
-/// Detour-style simple stupid funnel with corridor-relative portal orientation.
-///
-/// Corner restarts resume at `bound_index + 1` so degenerate portal chains cannot
-/// spin on the apex portal.
+/// Detour-style funnel over portals oriented along the corridor. After a turn,
+/// resume just past the portal that supplied the new apex to avoid revisiting it.
 fn ordered_portal_funnel(start: Point2, goal: Point2, portals: &[(Point2, Point2)]) -> Vec<Point2> {
     let mut chain = Vec::with_capacity(portals.len() + 2);
     chain.push((start, start));
@@ -464,13 +460,14 @@ fn dedup_consecutive_points(path: &mut Vec<Point2>) {
     *path = deduped;
 }
 
-/// Returns whether the independent and public segment predicates agree.
+/// Compares the local crossing test with [`Navmesh::segment_is_walkable`].
 #[must_use]
 pub fn segment_predicates_agree(navmesh: &Navmesh, start: Point2, end: Point2) -> bool {
     oracle_segment_is_walkable(navmesh, start, end) == navmesh.segment_is_walkable(start, end)
 }
 
-/// Independent portal-aware segment validator (does not call public walkability).
+/// Splits the segment at cell edges. Adjacent intervals must share a cell or
+/// cross a portal that connects their cells at the boundary point.
 #[must_use]
 pub fn oracle_segment_is_walkable(navmesh: &Navmesh, start: Point2, end: Point2) -> bool {
     if navmesh.locate_cells(start).is_empty() || navmesh.locate_cells(end).is_empty() {

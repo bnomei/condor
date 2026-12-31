@@ -1,4 +1,4 @@
-//! Two couriers in a two-cell aisle cannot swap places. Can either use either bay?
+//! Compare a fixed bay assignment with interchangeable bays in a two-cell aisle.
 
 use condor::{
     Grid, MapfAgent, MapfObjective, MapfProblem, MapfStarterPlanner, MapfTargetAssignment, Point,
@@ -20,7 +20,7 @@ fn main() {
     assert!(!starter.plan(&named).is_solved());
     println!("Named swap: no room to pass.");
 
-    // The dispatcher allows a different order. Matching alone supplies no walks.
+    // Matching minimizes total hops but does not plan collision-free paths.
     let assignment = MapfTargetAssignment
         .assign(&named.grid, &starts, &bays)
         .unwrap();

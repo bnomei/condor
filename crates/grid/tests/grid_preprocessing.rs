@@ -1,4 +1,4 @@
-//! Fixture-free direct prepared-grid integration smoke.
+//! Snapshot isolation, edit batches, tie order and cost limits for prepared grid queries.
 
 use condor_grid::{
     Cell, FlowDirection, FlowFieldBuildError, FlowFieldBuilder, Grid, GridSearchError, Point,

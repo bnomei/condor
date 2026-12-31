@@ -17,6 +17,7 @@ fn fixture<'a>(pack: &'a NavmeshFixturePack, fixture_id: &str) -> &'a NavmeshFix
         .unwrap_or_else(|| panic!("missing navmesh fixture {fixture_id}"))
 }
 
+/// Replays fixture witnesses to test the `NavmeshPathfinder` result contract without routing.
 #[derive(Clone)]
 struct FixtureWitnessNavmeshPathfinder {
     fixtures: Vec<NavmeshFixture>,

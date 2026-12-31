@@ -1,5 +1,5 @@
-//! Tickets for one selected trip. Only the current walk and the edit indexes
-//! are needed: switching a corner twice restores the previous walk.
+//! Booking clearance for changing one supplied walk into another by equal-toll
+//! corner swaps. This checks a route edit script, not a joint traffic plan.
 
 use condor_grid::{Booking, BookingBlock, Grid, Point, RouteEdit, RouteEditError, RouteEditLimits};
 use serde::Serialize;
@@ -79,6 +79,9 @@ pub(super) fn parse(input: &str) -> Result<Request<'_>, String> {
     Ok(Request::Clearance(Query { old, new, bookings }))
 }
 
+/// Ticket ids hit by the original and replacement walks and the set to pause
+/// throughout a shortest edit script. Each entry indexes a corner in the
+/// current walk, starting from zero. Indices may repeat.
 #[derive(Debug, Clone, Serialize)]
 pub struct TicketPlan {
     pub start: [usize; 2],
@@ -186,6 +189,7 @@ impl TicketPlan {
         let Some(&t) = self.script.get(next.min(*selected)) else {
             return false;
         };
+        // A corner swap is its own inverse, so stepping back needs no saved walk.
         let (ax, ay) = route[t - 1].as_grid_cell().unwrap();
         let (bx, _) = route[t].as_grid_cell().unwrap();
         let (cx, cy) = route[t + 1].as_grid_cell().unwrap();

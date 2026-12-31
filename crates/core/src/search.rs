@@ -1,62 +1,51 @@
-//! Shared search outcome shape used across Condor lanes.
+//! Read paths, costs and visit counts from completed searches.
 //!
-//! [`SearchOutcome`] separates **successful search computation** (`Found` /
-//! `NoPath`, both with stats) from **request validation**, which remains an
-//! outer `Result::Err` defined by each owner crate. Domain path and stats types
-//! implement [`SearchPathCost`] and [`SearchVisitStats`] so callers can read
-//! cost and visit effort without downcasting.
-//!
-//! # Contract
-//!
-//! Owners return `Result<SearchOutcome<Path, Stats>, Error>`: `Err` means the
-//! request was invalid, could not start, or hit a caller [`crate::SearchBudget`]
-//! hard stop ([`crate::BudgetExhausted`]), while [`SearchOutcome::Found`] and
-//! [`SearchOutcome::NoPath`] are completed searches that proved a route or
-//! unreachability. Cost units and visit counts remain lane-specific, so compare
-//! them within one solver family only.
+//! Solvers return invalid requests and exhausted budgets as an outer `Err`.
+//! [`SearchPathCost`] and [`SearchVisitStats`] expose the units and counters
+//! of the underlying solver without converting between cost models.
 
-/// Successful search computation, separate from request validation failures.
+/// The result of a completed search, with statistics in both cases.
 ///
-/// `Found` and `NoPath` both carry stats so callers can compare effort even when
-/// no route exists. Domain-specific input validation remains an outer `Err` in
-/// each owner crate.
+/// Interpret [`Self::NoPath`] under the solver's cost and output limits.
+/// For example, a route may exist but cost more than the solver can represent.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchOutcome<P, S> {
-    /// A route was found together with algorithm-defined work statistics.
+    /// The solver produced a result. Check `P` for any distinction between
+    /// a complete route and a partial path.
     Found {
-        /// Domain path value (grid path, free-space polyline, corridor path, …).
+        /// The requested result, such as a path, a list of paths or a count.
         path: P,
-        /// Algorithm-defined work counters for this successful search.
+        /// Work counters for the search.
         stats: S,
     },
-    /// Exhaustive search found no route, but still produced work statistics.
+    /// The solver returned no route for this request.
     NoPath {
-        /// Algorithm-defined work counters for the exhaustive no-path search.
+        /// Work counters for the search.
         stats: S,
     },
 }
 
 impl<P, S> SearchOutcome<P, S> {
-    /// Successful route with work stats (not a validation error).
+    /// Records a result and the work needed to find it.
     #[must_use]
     pub const fn found(path: P, stats: S) -> Self {
         Self::Found { path, stats }
     }
 
-    /// Exhaustive search found no route; still carries work stats for comparison.
+    /// Records the work done when the search returns no route.
     #[must_use]
     pub const fn no_path(stats: S) -> Self {
         Self::NoPath { stats }
     }
 
-    /// Whether this outcome is [`Self::Found`] (validation failures are outer `Err`).
+    /// Whether the outcome carries a result of type `P`.
     #[must_use]
     pub const fn is_found(&self) -> bool {
         matches!(self, Self::Found { .. })
     }
 
-    /// Path when found; `None` for [`Self::NoPath`].
+    /// Borrows the result of [`Self::Found`], or returns `None` for [`Self::NoPath`].
     #[must_use]
     pub const fn path(&self) -> Option<&P> {
         match self {
@@ -65,7 +54,7 @@ impl<P, S> SearchOutcome<P, S> {
         }
     }
 
-    /// Work stats from either branch (`Found` and `NoPath` both always carry stats).
+    /// Work counters, even when the search returned no route.
     #[must_use]
     pub const fn stats(&self) -> &S {
         match self {
@@ -76,8 +65,8 @@ impl<P, S> SearchOutcome<P, S> {
 
 /// Path value that exposes the cost reported by its search domain.
 ///
-/// Cost units and optimality claims are defined by the owning lane (grid
-/// traversal cost, Euclidean polyline length, etc.).
+/// The solver defines the units, such as tile entry costs or Euclidean length.
+/// Implementing this trait does not imply that the path is optimal.
 pub trait SearchPathCost {
     /// Cost type used by this path family (for example `f64` Euclidean length).
     type Cost;
@@ -88,8 +77,8 @@ pub trait SearchPathCost {
 
 /// Search statistics that expose an algorithm-defined node-visit count.
 ///
-/// "Node" meaning is algorithm-specific (expanded cells, graph vertices, taut
-/// path keys, …); values are comparable within one solver, not across lanes.
+/// A visit can count a cell expansion in one solver and a jump stop in
+/// another. Compare counts only when the solvers count the same work.
 pub trait SearchVisitStats {
     /// Returns the number of nodes visited by the search.
     fn visited_nodes(&self) -> usize;

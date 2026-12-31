@@ -1,8 +1,9 @@
 //! Sparse corner subgoals for repeated four-way, unit-cost grid searches.
 //!
-//! Preprocessing retains corner cells, not paths or pairwise distances. A query
-//! can prove the route and corner count with Manhattan-length walks. Otherwise
-//! a single BFS from the start resolves distances through the goal's layer.
+//! Preprocessing retains corner cells, not paths or pairwise distances.
+//! Only distinct endpoints on maps with 1 to 64 corners use the corner search;
+//! other queries use [`AStar`]. The corner search runs BFS through the goal's
+//! layer unless Manhattan-length walks prove both the path and the visit count.
 
 use super::bfs::{
     Parent, bfs_index, bfs_stride, discover_layer, initial_frontier, reconstruct_path,
@@ -79,7 +80,7 @@ pub struct PreparedSubgoalGraph {
 }
 
 impl PreparedSubgoalGraph {
-    /// Returns a [`SubgoalGraphBuilder`] for preprocess entry.
+    /// Creates a builder for the grid snapshot and its corner set.
     #[must_use]
     pub fn builder() -> SubgoalGraphBuilder {
         SubgoalGraphBuilder
@@ -146,7 +147,6 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
 
     fn search(&self, request: SearchRequest) -> SearchResult {
         crate::search::validate_request(&self.grid, request)?;
-        // Keep abstract search sparse: too many corners degrades to online A*.
         if request.start == request.goal || self.subgoals.is_empty() || self.subgoals.len() > 64 {
             return AStar.search(&self.grid, request);
         }
@@ -178,9 +178,8 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
             );
         }
 
-        // Start has exact BFS edges to every reachable corner and the goal.
-        // No route via another corner can strictly improve those distances.
-        // Corners win ties with Goal, even when they coincide with an endpoint.
+        // One BFS gives the start's distances through the goal layer. Corners
+        // win ties with the goal, even when they coincide with an endpoint.
         let goal = bfs_index(&self.grid, request.goal);
         let (parents, depth, expanded) = bfs_to_goal_layer(&self.grid, request.start, goal);
         for &corner in &self.subgoals {

@@ -1,8 +1,5 @@
-//! Bench-owned navmesh capture scenarios.
-//!
-//! Owns the capture fixture `include_str!` and re-exports harness pack types so
-//! [`crate::capture_benchmark_report`] depends on a single bench entry. Shared
-//! materialization remains in `condor_harness::navmesh`.
+//! Shared scenarios for direct and prepared navmesh benchmarks and report capture.
+//! The harness parses the same embedded `navmesh/benchmark.toml` for each caller.
 
 pub use condor_harness::navmesh::{NavmeshBenchmarkPack, NavmeshBenchmarkScenario};
 

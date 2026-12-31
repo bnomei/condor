@@ -3,8 +3,8 @@ use crate::{Cell, Dijkstra, Pathfinder, algorithms::shortest_path_count::Shortes
 
 #[test]
 fn ferry_shift_example() {
-    // A courier can afford ten coins. Schedule maintenance on the north
-    // and south ramps without stranding the courier at the toll ferry.
+    // Closing both ramps is a cut unless the middle crossing ties them
+    // at the original cost of ten. The entrance alone always disconnects.
     let (s, t) = (Point::new(0, 1), Point::new(8, 1));
     let doors = [(4, 2), (1, 1), (4, 0)].map(Point::from);
     for (row, after) in [
@@ -72,8 +72,8 @@ fn a_skipped_price_layer_is_not_a_throat() {
 
 #[test]
 fn pairs_follow_the_first_witness_then_the_second() {
-    // Offsets are shuffled on both ways around the block. Report them in
-    // travel order of the way below, then of the way above.
+    // Shuffled door offsets distinguish witness travel order (lower path
+    // first, then upper) from sorting pairs by input index.
     let grid = Grid::try_from_rows([".....", ".###.", "....."]).unwrap();
     let doors = [(3, 0), (1, 2), (1, 0), (3, 2)].map(Point::from);
     let query = |cap| DoorCuts::find(&grid, Point::new(0, 1), Point::new(4, 1), &doors, cap);

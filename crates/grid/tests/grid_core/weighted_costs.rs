@@ -1,7 +1,4 @@
-//! Weighted destination-cell cost contracts for the grid_core smoke target.
-//!
-//! Pins that A* and Dijkstra prefer lower total traversal cost over fewer hops
-//! on small hand-built grids (not harness community packs).
+//! Destination-cell costs for A* and Dijkstra, and ranked routes with Yen's algorithm.
 
 use condor_grid::{AStar, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 

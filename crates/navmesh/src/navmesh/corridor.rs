@@ -1,22 +1,12 @@
-//! Portal chain along a known cell sequence between start and goal.
-//!
-//! # Role
-//!
-//! Intermediate representation between discrete cell search and continuous
-//! funneling. Pathfinders (channel search, TA*, TRA*) produce a cell
-//! sequence, then materialize a [`NavmeshCorridor`] so
-//! [`super::funnel::pull_string`] can string-pull against ordered portal
-//! crossings. This type does **not** search the mesh; it only records an
-//! already-chosen corridor and resolves portals between consecutive cells.
+//! Resolves the portal chain for a chosen cell sequence before [string pulling](super::funnel).
 
 use crate::{Navmesh, NavmeshPortal, Point2};
 
 /// Ordered portal crossings and cells linking two navmesh points.
 ///
-/// Invariant: `portals.len() + 1 == cells.len()` when built via [`Self::from_cells`].
-/// `portals[i]` bridges `cells[i]` and `cells[i + 1]`. Start and goal are continuous
-/// endpoints that should lie in the first and last cells respectively (callers enforce
-/// that contract before funneling).
+/// [`Self::from_cells`] records one portal per consecutive cell pair. The
+/// indices and copied portals refer to the source snapshot. Resolve them
+/// again if availability changes, since remaining cells may be renumbered.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCorridor {
     /// Continuous path start (expected in the first cell).
@@ -50,9 +40,9 @@ impl NavmeshCorridor {
 
     /// Resolves the portal chain for consecutive cells in `cells`.
     ///
-    /// Returns `None` when `cells` is empty or any consecutive pair lacks a portal on
-    /// `navmesh`. When multiple portals connect the same pair, the first in mesh order wins
-    /// (aligned with prepared [`super::prepared::PreparedNavmesh::portal_between`]).
+    /// Returns `None` for an empty sequence or a missing portal. For parallel
+    /// openings the first in mesh order wins, as in [`super::PreparedNavmesh::portal_between`].
+    /// The caller must supply valid cell indices and check endpoint membership.
     #[must_use]
     pub fn from_cells(
         navmesh: &Navmesh,
@@ -61,7 +51,6 @@ impl NavmeshCorridor {
         cells: &[usize],
     ) -> Option<Self> {
         Self::from_cells_with(start, goal, cells, |left, right| {
-            // First matching portal wins when multiple portals connect the same pair.
             navmesh
                 .portals()
                 .iter()

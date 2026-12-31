@@ -1,4 +1,7 @@
-//! Print A* paths and costs on the rooms story map for manual inspection.
+//! Write A* frontier and heuristic slack diagnostics for one grid scenario.
+//! With no arguments, inspect `corpus-rooms-84x60` from the uniform pack.
+//! Pass `[pack] scenario-id [output.md]` to override the scenario and the
+//! default Markdown destination under `target/condor/inspections/`.
 
 use std::{
     env,

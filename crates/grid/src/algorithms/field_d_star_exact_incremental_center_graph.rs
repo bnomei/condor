@@ -30,7 +30,7 @@ impl FieldDStarExactIncrementalCenterGraph {
     pub const CANDIDATE_ID: &str =
         "interpolated-dynamic-replanning/C003-exact-incremental-center-graph";
 
-    /// Creates an uninitialized oracle; call initialize before replan.
+    /// Starts without a snapshot; `replan` returns `NotInitialized` until `initialize`.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -153,7 +153,6 @@ mod tests {
         let result = candidate
             .initialize(&grid, request)
             .expect("valid endpoints");
-        // Disconnected: partial, fallback, or no-path — never Found.
         assert_ne!(
             result.path_outcome().map(|o| o.kind()),
             Some(InterpolatedPathOutcomeKind::Found)
@@ -172,7 +171,6 @@ mod tests {
         );
         candidate.update_cell(Point::new(2, 2), Cell::Blocked);
         let repaired = candidate.replan().expect("valid");
-        // Still has a path around the block or quality demotion — must replan cleanly.
         let _ = repaired.expected_kind();
     }
 

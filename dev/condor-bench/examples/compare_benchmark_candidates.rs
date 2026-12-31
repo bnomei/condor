@@ -1,4 +1,6 @@
-//! Compare candidate benchmark reports against a baseline capture set.
+//! Compare two timed captures of the same algorithm on the same pack.
+//! Pass the baseline and candidate JSON paths, their labels in the same order,
+//! and the Markdown file to create or replace.
 
 use std::{
     collections::BTreeMap,
@@ -12,6 +14,7 @@ use condor_bench::benchmark_report_support::{
     BenchmarkReport, load_report, same_path_cost, validate_comparable_reports,
 };
 
+/// Labels distinguish captures that share an algorithm ID.
 pub struct CandidateWaveArgs {
     pub baseline_path: PathBuf,
     pub candidate_path: PathBuf,
@@ -37,6 +40,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Parse the five positional arguments without opening either report.
 pub fn candidate_wave_from_args(args: &[String]) -> Result<CandidateWaveArgs, Box<dyn Error>> {
     match args {
         [baseline, candidate, baseline_label, candidate_label, output] => Ok(CandidateWaveArgs {
@@ -50,6 +54,12 @@ pub fn candidate_wave_from_args(args: &[String]) -> Result<CandidateWaveArgs, Bo
     }
 }
 
+/// Render candidate-to-baseline timing ratios after checking scenario order,
+/// reachability and path costs. Equal slope estimates count for neither side.
+///
+/// # Panics
+///
+/// Panics if a compared scenario lacks timing data.
 pub fn render_candidate_wave(
     baseline: &BenchmarkReport,
     candidate: &BenchmarkReport,

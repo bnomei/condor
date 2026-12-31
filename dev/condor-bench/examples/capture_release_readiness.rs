@@ -1,4 +1,5 @@
-//! Emit the pre-release readiness summary over landed readiness packets as JSON.
+//! Write the release checklist to `release-readiness-v0.json` without running
+//! the validation commands listed in it.
 
 use std::fs::File;
 

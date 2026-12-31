@@ -1,8 +1,6 @@
-//! Polygonal free-space solver adapters.
-//!
-//! Visibility Graph and Topological Fracture Search run one-shot. Continuous
-//! shortest-path map is fixed-source prepared, keyed by Agent identity in the
-//! session runtime when provided.
+//! Polygonal free-space queries between LDtk entity pivots in level pixels.
+//! Visibility Graph and Topological Fracture Search run independently per pair;
+//! a continuous shortest-path map can serve multiple Goals from one source.
 
 use std::collections::BTreeMap;
 
@@ -24,11 +22,8 @@ use super::{
 use crate::document::ActiveSurface;
 use crate::projection::{PolygonProjection, entity_px_point2};
 
-/// Dispatches polygon descriptors on a projected continuous scene.
-///
-/// One-shot solvers honor expansion budget; the CSP map path uses fixed-source
-/// preprocess/query and does not accept a query budget. Routes are level pixels.
-/// With `runtime`, CSP maps are reused under `runtime.fixed_source_maps`.
+/// Passes the expansion budget to one-shot searches only. Fixed-source map
+/// queries accept a destination but no budget.
 pub(crate) fn run_polygon(
     desc: &SolverDescriptor,
     projection: &PolygonProjection,
@@ -133,8 +128,8 @@ fn run_csp(
     pairs: &[AgentPair],
     runtime: Option<&mut SolverRuntime>,
 ) -> Result<super::RunReport, String> {
-    // Fixed-source cache keyed by Agent/source identity; source movement bumps
-    // the input revision and clears the session runtime.
+    // Only the Agent iid keys the map. Moving the source or changing the scene
+    // requires surface invalidation; changing the query destination does not.
     let mut local_maps = BTreeMap::new();
     let maps = match runtime {
         Some(runtime) => &mut runtime.fixed_source_maps,

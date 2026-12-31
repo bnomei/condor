@@ -1,10 +1,9 @@
-//! Dynamic-grid [`GridReplanner`] entrypoint: D* Lite surface.
+//! D* Lite replanning for changing walkability and traversal costs.
 //!
-//! [`GridReplanner::initialize`] seeds reusable LPA* state; cell/cost updates take
-//! effect on the next [`GridReplanner::replan`]. It returns the standard discrete
-//! invalid/found/no-path outcome with per-cell [`traversal_cost`](crate::Grid::traversal_cost)
-//! and Manhattan keys. Prefer this public entrypoint for changing integer-cell maps;
-//! use [`super::field_d_star::FieldDStar`] only for fractional interpolated requests.
+//! [`DStarLite`] delegates to forward [`LifelongPlanningAStar`]. Both endpoints
+//! stay fixed between calls to [`GridReplanner::initialize`]; moving the start
+//! or goal requires a new search. For fractional endpoints and moving goals,
+//! see [`super::field_d_star::FieldDStar`].
 //!
 //! # Examples
 //!
@@ -25,11 +24,13 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Curated dynamic-grid [`GridReplanner`] (D* Lite product name).
+/// Repairs a four-connected path on an owned grid snapshot.
 ///
-/// Implementation reuses [`super::lifelong_planning_astar::LifelongPlanningAStar`]
-/// (`g`/`rhs` + priority queue). Cost model: per-cell `traversal_cost` on 4-connected
-/// edges with Manhattan keys. Prefer for discrete cell/cost updates between replans.
+/// Each step charges the destination cell's traversal cost. Edits refresh
+/// local lookahead costs. [`GridReplanner::replan`] resumes the LPA* queue
+/// with Manhattan keys and retries from scratch if repair returns `NoPath`.
+/// The precision limits and iteration cap of [`LifelongPlanningAStar`] apply;
+/// the request budget is not used.
 pub struct DStarLite {
     replanner: LifelongPlanningAStar,
 }

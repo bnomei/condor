@@ -1,4 +1,8 @@
-//! One independent editor proposal, never a solver recommendation.
+//! Grid previews for the editor and headless runner, separate from solver selection.
+//!
+//! Requests use the active level without committing terrain edits or changing
+//! Goal links. A preview can run searches, but reports its own decision and
+//! any returned walks rather than the selected solver's result.
 
 use std::{collections::BTreeMap, num::NonZeroUsize, time::Instant};
 
@@ -72,6 +76,8 @@ No collision avoidance. Space plays. R prices.";
 
 type Write = (Point, Option<NonZeroUsize>);
 
+/// One parsed preview operation. Only `count`, `walks`, and `visits` accept
+/// the session expansion budget; other requests reject it rather than ignore it.
 pub(crate) enum Request<'a> {
     Clearance(clearance::Query<'a>),
     Shortcut(Vec<Point2>),
@@ -248,7 +254,7 @@ impl<'a> Request<'a> {
                 let ceiling = decimal()
                     .and_then(|s| s.parse().ok())
                     .ok_or("backups cap needs an unsigned u128 ceiling and node limit")?;
-                // Even at 16,384 cells, two searches per node visit at most 8,388,608 cells.
+                // The cap counts branch nodes, each with up to two route searches.
                 let node_limit = decimal()
                     .and_then(|s| s.parse().ok())
                     .filter(|&n| n <= 256)
@@ -405,10 +411,13 @@ impl<'a> Request<'a> {
     }
 }
 
-/// Compact proposal metadata. Decimal text preserves even prices wider than u64.
+/// Preview input and decision for a single Agent or a whole batch. Profiles
+/// preserve integer prices as decimal text and omit the editor's selection index.
 #[derive(Debug, Clone, Serialize)]
 pub struct Preview {
     pub input: String,
+    /// Inclusive tolls preserving A* steps or absence for every start to this
+    /// Goal. A saved alternative can lose a tie even within this window.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inclusive_window: Option<[usize; 2]>,
     #[serde(flatten)]
@@ -419,6 +428,7 @@ pub struct Preview {
     pub(crate) selected: usize,
 }
 
+/// A Yen or cheapest-walk result, ranked from one in the returned list.
 #[derive(Debug, Clone, Serialize)]
 pub struct Alternative {
     rank: usize,
@@ -439,6 +449,7 @@ fn alternatives(paths: Vec<Path>) -> Vec<Alternative> {
         .collect()
 }
 
+/// One successful trip to a shared Goal cell, identified by Agent iid.
 #[derive(Debug, Clone, Serialize)]
 pub struct SharedRoute {
     iid: String,
@@ -448,6 +459,7 @@ pub struct SharedRoute {
     walk: Path,
 }
 
+/// Load at a distinct monitored cell in a split. Starts count; the Goal does not.
 #[derive(Debug, Clone, Serialize)]
 pub struct Monitor {
     pub cell: [usize; 2],
@@ -486,6 +498,7 @@ fn directions(points: &[Point]) -> String {
     walk
 }
 
+/// A minimal set of one or two listed doors that blocks every cheapest walk.
 #[derive(Debug, Clone, Serialize)]
 pub struct Cut {
     pub cells: Vec<[usize; 2]>,
@@ -493,6 +506,7 @@ pub struct Cut {
     pub effect: Effect,
 }
 
+/// Trip cost or loss of connectivity with just this cut closed.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "effect", rename_all = "snake_case")]
 pub enum Effect {
@@ -500,6 +514,9 @@ pub enum Effect {
     Disconnected,
 }
 
+/// Tagged preview evidence for profiles and playback. Joint and shared-goal
+/// requests keep batch evidence in [`RunReport::shared_preview`] and separate
+/// decisions for each Agent. A refusal does not establish that no path exists.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
@@ -609,6 +626,8 @@ pub enum Decision {
         price: String,
     },
     NoPath,
+    /// A toll change affects A* steps or availability at this witness start.
+    /// The preview does not search for a replacement path.
     Replan {
         start: [usize; 2],
     },
@@ -628,6 +647,8 @@ impl Preview {
         }
     }
 
+    /// Classifies the decision or selected round. `Found` includes reports
+    /// without a walk, such as counts, door cuts, and assignment bounds.
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
             Decision::Clearance(_) => RouteQuality::Found,
@@ -675,6 +696,8 @@ impl Preview {
         }
     }
 
+    /// Formats the currently inspected choice, which may differ from the
+    /// route in playback when browsing thresholds or other evidence.
     pub fn summary(&self) -> String {
         let result = match &self.decision {
             Decision::Clearance(plan) => format!(
@@ -933,7 +956,8 @@ impl Preview {
     }
 }
 
-/// The walk is evidence at pick time only. Never replay it to recreate a lost pin.
+/// Session pins for one trip. Each supplied walk sets a signed crossing count
+/// above its post. Rechecks use the pins rather than replaying the walks.
 pub(crate) struct SavedPins {
     trip: Trip,
     input: String,
@@ -963,8 +987,8 @@ struct Trip {
 }
 
 impl SavedPins {
-    // Observe every edit, including undo and redo between queries. An IntGrid
-    // cell has no entity iid: once removed, its old post cannot come back.
+    // A post survives only consecutive revisions with the same blocked value.
+    // A gap could hide removal and undo, since IntGrid cells have no entity iid.
     pub(crate) fn observe(&mut self, world: &WorldSession) {
         if self.revision == world.document_revision {
             return;
@@ -1092,8 +1116,10 @@ fn door_pairs(grid: &Grid, trip: &Trip, limit: usize, doors: &[Point]) -> Result
     })
 }
 
-/// Both entry points use current terrain and case selection. Only an explicit
-/// interchangeable request replaces named assignments with the level's Goals.
+/// Evaluates one preview without mutating the document or solver session.
+/// The editor can retain pins across requests; the runner starts without pins.
+/// Only `assign any` and `delays any` substitute interchangeable Goals for
+/// named assignments.
 pub(crate) fn run_preview(
     world: &WorldSession,
     surface: &ActiveSurface,
@@ -1114,8 +1140,8 @@ pub(crate) fn run_preview(
     if joint || matches!(request, Request::Reroute(..)) {
         bays::check_level(surface, &world.assignment, &session.case_selection)?;
     }
-    // Resolve an explicit trip in its own batch without changing the active
-    // case for ordinary solves. Never intersect a filter with the first case.
+    // An explicit preview selection can identify a different case without
+    // changing which case the next solver run will use.
     let mut selection = session.case_selection.clone();
     let menu = matches!(
         request,
@@ -1128,8 +1154,8 @@ pub(crate) fn run_preview(
             | Request::Turns(..)
             | Request::Backups(..)
     );
-    // Ordinary A* can snap continuous endpoints or ignore joint traffic.
-    // Neither is the requested single, cardinal trip.
+    // Unlike a grid baseline, fares and clearance cannot substitute a snapped
+    // trip for continuous endpoints or a single Agent for a joint plan.
     if matches!(request, Request::Fares(_) | Request::Clearance(_))
         && (super::effective_endpoint_space(surface) != crate::corpus::EndpointSpace::Cell
             || super::effective_execution_mode(surface) == crate::corpus::ExecutionMode::JointMapf)
@@ -1164,7 +1190,8 @@ pub(crate) fn run_preview(
             .ok_or("select Agents from one case with --agent")?;
         selection = CaseSelection::One(case.case_id);
     }
-    // Reuse occupancy compatibility only. No solver is selected or run.
+    // These descriptors supply compatibility rules, not the search to run.
+    // Shortcuts require unit-cost grids; A* also accepts weighted grids.
     let model = if shortcut {
         "any-angle-anya"
     } else {
@@ -1211,7 +1238,7 @@ pub(crate) fn run_preview(
             )?
         }
         Request::Depart(horizon, spawn) => {
-            // The filter identifies the late courier. It must never remove traffic.
+            // The filter selects the courier, not the fixed traffic around it.
             let mut all = world.assignment.clone();
             let filter = all.participant_filter.take();
             bays::check_level(surface, &all, &selection)?;
@@ -1268,6 +1295,8 @@ pub(crate) fn run_preview(
     Ok(report)
 }
 
+// Field, repair, and split group by destination cell, even across Goal iids.
+// An editor pick anchors a group; an unanchored batch must already agree.
 fn shared_preview(
     grid: &Grid,
     pairs: Vec<AgentPair>,
@@ -1293,7 +1322,7 @@ fn shared_preview(
     if starts.len() > 64 {
         return Err("shared goal: limit 64 Agents; narrow the case or --agent list".into());
     }
-    // Dense order IDs follow full iid order, never start cells or soft labels.
+    // Load Split's dense order ids follow full Agent iid order, not cell order.
     starts.sort_unstable();
     if let Request::Repair(batches) = request {
         return rounds::repair(grid, goal, &starts, batches, input, request.id());
@@ -1327,6 +1356,8 @@ fn shared_preview(
         );
     };
     let cell = [goal.x, goal.y];
+    // Split needs one complete dispatch to report peak load and its cut.
+    // Independent field queries can still return routes for a subset of starts.
     let decision = if let Request::Split(watches) = request {
         let orders = starts
             .iter()

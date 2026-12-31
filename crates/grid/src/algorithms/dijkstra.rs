@@ -1,9 +1,8 @@
-//! Static-grid [`Pathfinder`]: weighted 4-connected Dijkstra.
+//! Four-connected Dijkstra search with row-major ties within each cost layer.
 //!
-//! Each search is independent and returns the standard invalid/found/no-path outcome.
-//! Cost sums per-cell [`traversal_cost`](crate::Grid::traversal_cost) with no heuristic,
-//! making this the weighted correctness baseline. Prefer [`super::astar::AStar`] for
-//! the normal one-shot weighted entrypoint.
+//! All edges into a cell charge its [entry cost](crate::Grid::traversal_cost).
+//! The first visited predecessor therefore fixes a cell's parent, even if
+//! the cell itself waits several layers before its visit.
 //!
 //! # Examples
 //!
@@ -37,6 +36,7 @@ use crate::{
 ///
 /// The start is free. Equal-cost visits follow row-major order, including ties
 /// between unit steps and more expensive steps queued from earlier layers.
+/// Visits count through the goal, which succeeds on the last allowed visit.
 /// A total of `usize::MAX` is valid; steps that exceed it are skipped.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dijkstra;
@@ -61,21 +61,18 @@ impl PartialOrd for DistanceEntry {
     }
 }
 
-/// Weighted visits beyond the current Dijkstra layer. Buckets store short
-/// steps relative to the current cost; heaps store larger steps by absolute
-/// distance, and the first few short ones of a small search. Unit steps stay
-/// in the caller's next layer. Visits at the same distance must merge across
-/// all three sources before row-major tie breaking.
+/// Queues non-unit steps by total cost. Steps up to 64 can use circular
+/// buckets; larger steps always use a heap. The caller merges ties from
+/// both sources with unit steps before visiting cells in row-major order.
 struct Deferred {
-    // A small step to distance d waits in bucket d modulo their number, a
-    // power of two. Bit i of `occupied` refers to distance cost + i + 1. Grow
-    // only for observed small steps; unit-only and large-step searches need none.
+    // Buckets use absolute distance modulo a power of two. Bit i of
+    // `occupied` refers instead to distance `cost + i + 1`.
     buckets: Vec<Vec<usize>>,
     occupied: u64,
     packed: BinaryHeap<Reverse<u64>>,
     full: BinaryHeap<DistanceEntry>,
     packable_grid: bool,
-    // While no bucket is open, this many steps may wait in a heap instead.
+    // Minimum combined heap length before the first bucket allocation.
     heap_first: usize,
 }
 
@@ -108,7 +105,6 @@ impl Deferred {
         // use, every full-width distance exceeds every packed distance.
         if self.packable_grid && u32::try_from(entry.distance).is_ok() {
             if self.packed.capacity() == 0 {
-                // Short trips would feel the first few reallocations.
                 self.packed.reserve(32);
             }
             self.packed.push(Reverse(
@@ -156,7 +152,7 @@ impl Deferred {
             .or_else(|| self.full.peek().map(|entry| entry.distance))
     }
 
-    /// Renames every waiting cell. `rename` must keep their row-major order.
+    /// Remaps waiting indices to the whole table without changing row-major order.
     fn rename(&mut self, rename: impl Fn(usize) -> usize) {
         for index in self.buckets.iter_mut().flatten() {
             *index = rename(*index);
@@ -246,18 +242,15 @@ impl Table {
         self
     }
 
-    /// The first layer and room for the next one, both in row-major order.
     fn layers(&self) -> (Vec<usize>, Vec<usize>) {
-        // An open layer holds at most two cells per row or column, so most
-        // searches never grow these.
         let capacity = self.width.min(self.height).max(4);
         let mut current = Vec::with_capacity(capacity);
         current.push(self.index(self.start));
         (current, Vec::with_capacity(capacity))
     }
 
-    /// Extends the table to the whole grid. Returns it with the new name of
-    /// each cell, which keeps their row-major order.
+    /// Extends the table to the whole grid. Backstep directions remain valid;
+    /// the caller must remap queued indices with the returned function.
     #[cold]
     fn grow(self, grid: &Grid) -> (Self, impl Fn(usize) -> usize) {
         let mut whole = Self::whole(grid, self.start);
@@ -291,7 +284,7 @@ impl Table {
         (point.y - self.top) * self.stride + point.x - self.left
     }
 
-    /// Whether `index` has neighbors in the grid that a `near` table may lack.
+    /// At the reach boundary, an in-bounds neighbor may lie outside the table.
     fn cuts(&self, index: usize) -> bool {
         let (x, y) = (index % self.stride, index / self.stride);
         (self.left + x).abs_diff(self.start.x) == self.reach
@@ -331,10 +324,10 @@ impl Table {
     }
 }
 
-/// A weighted search about to visit `current`.
+/// Weighted search state carried across a change of parent-table stride.
 struct Search {
     table: Table,
-    // Layers in row-major order.
+    // Only the current layer is ordered. `next` collects unit steps first.
     current: Vec<usize>,
     next: Vec<usize>,
     later: Deferred,
@@ -355,7 +348,6 @@ impl Search {
         }
     }
 
-    /// Continues with a table for the whole grid.
     fn grow(mut self, grid: &Grid) -> Self {
         let (table, rename) = self.table.grow(grid);
         for index in self.current.iter_mut().chain(&mut self.next) {
@@ -396,8 +388,8 @@ impl Search {
 
         let mut inner = 0..0;
         'layers: loop {
-            // The goal's parent is final once assigned. In its own layer only
-            // the visits before it still count, and none needs to expand.
+            // A parent alone does not place the goal in this layer. Once here,
+            // earlier ties consume budget but cannot change the route.
             if table.parents[goal_index] != Parent::Unseen
                 && let Some(earlier) = current.iter().position(|&index| index == goal_index)
             {
@@ -417,7 +409,7 @@ impl Search {
                     visited_nodes,
                 });
             }
-            // Many weighted layers never reach the outermost prepared rows.
+            // The sorted endpoints bound the rows touched by the whole layer.
             if current[0] < inner.start || current[current.len() - 1] >= inner.end {
                 inner = table.prepare_rows(grid);
             }
@@ -505,13 +497,12 @@ struct Expansion<'a> {
 }
 
 impl Expansion<'_> {
-    /// Claims the unseen neighbors of `index`.
     #[inline(always)]
     fn expand(&mut self, index: usize) {
         let (stride, width) = (self.stride, self.width);
-        // Grid rows have no gap, and are longer than those of a `near` table.
+        // Convert a padded table offset to an unpadded grid offset. The
+        // grid row can be wider or narrower than the local stride.
         let cell = index.wrapping_add((index / stride).wrapping_mul(width.wrapping_sub(stride)));
-        // Row-major discovery leaves the next layer nearly ordered.
         self.visit(
             index.wrapping_sub(stride),
             cell.wrapping_sub(width),
@@ -522,7 +513,6 @@ impl Expansion<'_> {
         self.visit(index + stride, cell + width, Parent::Up);
     }
 
-    // Keep the parent check and unit step in the four neighbor probes.
     #[inline(always)]
     fn visit(&mut self, index: usize, cell: usize, backstep: Parent) {
         let Some(parent @ Parent::Unseen) = self.parents.get_mut(index) else {
@@ -543,8 +533,6 @@ impl Expansion<'_> {
     }
 }
 
-/// Collects the unseen neighbors of a layer when every step costs one.
-// Isolate this loop so its few values stay in registers.
 #[inline(never)]
 fn expand_unit_layer(
     stride: usize,
@@ -607,8 +595,8 @@ impl Pathfinder for Dijkstra {
             return result;
         }
 
-        // Filling a table for a large grid can cost far more than a short trip.
-        // Begin with at most an eighth of the grid, in case the trip fits.
+        // The one-eighth cutoff estimates window area, not allocation size.
+        // A full window spans `2 * reach + 1` cells per axis before padding.
         let reach = 2 * distance.min(64) + 8;
         let side = |cells: usize| cells.min(2 * reach);
         let near =
@@ -623,7 +611,8 @@ impl Pathfinder for Dijkstra {
         }
 
         let check_at = first_budget_check(request.budget);
-        // Every bucket allocates, so a heap serves a small search better.
+        // A short Manhattan distance or small grid delays bucket allocation
+        // until enough non-unit steps are waiting in the heaps.
         let heap_first = if distance <= 4 || grid.cell_count() <= 256 {
             32
         } else {
@@ -644,7 +633,6 @@ impl Pathfinder for Dijkstra {
     }
 }
 
-/// Searches layer by layer when every step costs one.
 fn search_unit(grid: &Grid, request: SearchRequest, mut table: Table) -> SearchResult {
     let check_at = first_budget_check(request.budget);
     let (mut current, mut next) = table.layers();
@@ -652,8 +640,8 @@ fn search_unit(grid: &Grid, request: SearchRequest, mut table: Table) -> SearchR
     let mut visited_nodes = 0;
     let watch = BudgetWatch::start(request.budget);
     while !current.is_empty() {
-        // Once the goal has a parent, it is final and the goal in this layer.
-        // Then only the visits before it still count.
+        // At unit cost a newly assigned goal is always in the next layer.
+        // Charge earlier ties without generating another layer.
         if table.parents[goal] != Parent::Unseen {
             let earlier = current.iter().take_while(|&&index| index != goal);
             let last = visited_nodes + earlier.count();
@@ -760,9 +748,8 @@ fn search_line(grid: &Grid, request: SearchRequest, start: usize, goal: usize) -
     }
 }
 
-// Unit steps arrive nearly ordered, and so do steps deferred by one earlier
-// layer. Repair both runs and merge them. Sort the layer when steps from
-// several layers interleave, or when it is too short for a merge to pay off.
+// Repair short layers as one run. For longer layers, repair unit and deferred
+// runs separately and merge. Either run can trigger a full sort.
 fn order_layer(layer: &mut Vec<usize>, units: usize, spare: &mut Vec<usize>) {
     let split = if layer.len() <= 20 { 0 } else { units };
     let (units, deferred) = layer.split_at_mut(split);
@@ -786,8 +773,8 @@ fn order_layer(layer: &mut Vec<usize>, units: usize, spare: &mut Vec<usize>) {
     spare.clear();
 }
 
-/// Orders a run with a few local inversions by insertion. Gives up, leaving
-/// the entries permuted, once that takes more than one move per entry.
+/// Returns false after shifting more than `run.len()` entries in total.
+/// The partially sorted slice still contains every original index.
 fn repair_order(run: &mut [usize]) -> bool {
     let mut moves = run.len();
     let mut last = 0;
@@ -954,8 +941,9 @@ mod tests {
         grid.set_traversal_cost(Point::new(2, 1), usize::MAX - 1)
             .unwrap();
 
-        // All three top cells tie: the bucket on the left precedes the
-        // heap goal, and the unit step on the right must come after it.
+        // All three top cells tie at MAX. The step costing 64 precedes the
+        // goal and the unit step follows it. This grid never reaches the
+        // heap threshold for opening a bucket.
         let result = Dijkstra
             .search(&grid, SearchRequest::new(start, goal))
             .unwrap();

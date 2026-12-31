@@ -1,8 +1,7 @@
-//! Continuous **capture** lane: polygonal and navmesh report assembly.
+//! Polygonal and navmesh capture tests write JSON reports to temporary paths.
 //!
-//! Validates capture selection for visibility-graph / continuous packs and
-//! navmesh/shortest-path-map writers that materialize shared benchmark-report
-//! JSON under the evidence output root (`target/condor/` by default).
+//! Portfolio and navmesh reports use synthetic Criterion estimates. The shortest
+//! path map example times preprocessing and fixed-source queries directly.
 
 use std::{
     collections::BTreeMap,

@@ -215,14 +215,12 @@ fn explicit_entity_ref_wins_and_seeded_is_stable() {
     let a = resolve_assignments(&agents, &goals, &config, 0xC0FFEE);
     let b = resolve_assignments(&agents, &goals, &config, 0xC0FFEE);
     assert_eq!(a, b);
-    // Agent A has explicit link to goal_1.
     let agent_a = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     assert!(matches!(a.get(agent_a), Some(ResolvedGoal::Explicit(_))));
 }
 
 #[test]
 fn entity_ref_write_is_compact_and_clearable() {
-    // Work on a temp copy so we do not mutate tracked fixtures.
     let tmp = tempfile_dir();
     copy_fixture_tree(&fixtures(), &tmp);
     let mut session = WorldSession::open(tmp.join("world.ldtk")).expect("open");
@@ -230,7 +228,6 @@ fn entity_ref_write_is_compact_and_clearable() {
     let goal = "g2222222-2222-2222-2222-222222222222";
     session.set_goal_link(agent, Some(goal)).expect("link");
     let level = session.active_level_value().expect("level");
-    // Find field value.
     let value = find_field_value(level, agent, "Goal");
     assert_eq!(value.get("entityIid").and_then(|v| v.as_str()), Some(goal));
     session.set_goal_link(agent, None).expect("unlink");
@@ -300,8 +297,7 @@ fn invalid_intgrid_patch_is_rejected_before_document_becomes_dirty() {
     copy_fixture_tree(&fixtures(), &tmp);
     let mut session = WorldSession::open(tmp.join("world.ldtk")).expect("open");
     let surface = session.active_surface().expect("surface");
-    // Positive undeclared values resolve as value-as-cost (weighted corpus glue).
-    // Negative values stay unmapped and must not dirty the document.
+    // An undeclared positive value would resolve to its own cost; -3 has no mapping.
     let err = session
         .apply(DocumentPatch::SetIntGridCell {
             level_pointer: surface.level_iid,
@@ -331,7 +327,6 @@ fn save_is_atomic_and_conflict_aware() {
     session.apply(patch).expect("apply");
     session.save().expect("save");
     assert!(!session.is_dirty());
-    // Reload and verify.
     let reloaded = WorldSession::open(tmp.join("world.ldtk")).expect("reload");
     let surface = reloaded.active_surface().expect("surface");
     assert_eq!(surface.int_grid_csv[1], 2);
@@ -353,6 +348,7 @@ fn external_conflict_leaves_memory_dirty_and_source_untouched() {
     session.apply(patch).expect("apply");
     let source = tmp.join("levels/level-0.ldtkl");
     let external_bytes = std::fs::read(&source).expect("read external");
+    // Whitespace changes the file revision without changing the parsed level.
     std::fs::write(&source, [external_bytes.as_slice(), b"\n"].concat()).expect("external edit");
     let before = std::fs::read(&source).expect("read edited source");
     assert!(matches!(

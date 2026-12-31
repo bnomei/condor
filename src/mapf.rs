@@ -1,14 +1,7 @@
-//! Multi-agent pathfinding (MAPF) runtime re-exported from the grid owner crate.
+//! Plan and check simultaneous grid routes for multiple agents (MAPF).
 //!
-//! # Facade role
-//!
-//! - **Owner:** `condor-pathfinding-grid` (`condor_grid::mapf`).
-//! - **This module:** feature-gated (`grid`) thin facade. Types and planners are
-//!   re-exported without renaming so owner identity is preserved.
-//! - **Crate root:** the same items are also glob-re-exported at the crate root
-//!   when `grid` is enabled; prefer `condor::…` for application imports.
-//!
-//! Implementations, conflict models, and starter planners stay in the grid crate.
-//! This module does not own algorithms or fixture loaders.
+//! [`MapfStarterPlanner`] reserves routes in agent order. Failure in that
+//! order does not rule out a plan. Use [`MapfProblem::validate_plan`] to
+//! detect conflicts such as sharing a cell or swapping cells in one tick.
 
 pub use condor_grid::mapf::*;

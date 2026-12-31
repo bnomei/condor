@@ -1,15 +1,13 @@
-//! Hard LevelContract and soft LevelMeta field contracts for corpus LDtk levels.
-//!
-//! Committed levels stamp these as schema-native LDtk level fields. Unmanaged
-//! documents without `CorpusSchemaVersion` use conservative legacy inference.
-//! Soft metadata is never a hard compatibility input.
+//! Typed values for the LDtk `fieldInstances` read from a level body.
+//! Without a contract, Path Lab defaults to independent queries and cell
+//! endpoints and checks the projection required by the selected solver.
 
 use serde::{Deserialize, Serialize};
 
 /// Contract version stamped into `CorpusSchemaVersion`.
 pub const CORPUS_SCHEMA_VERSION: i32 = 1;
 
-/// Authored geometry representation for a corpus level (exactly one).
+/// Geometry projection declared by the level, independent of its other layers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum ProjectedGeometryKind {
@@ -22,7 +20,7 @@ pub enum ProjectedGeometryKind {
 }
 
 impl ProjectedGeometryKind {
-    /// Stable LDtk LocalEnum value identifier.
+    /// PascalCase LDtk LocalEnum identifier.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Grid => "Grid",
@@ -78,7 +76,7 @@ impl EndpointSpace {
     }
 }
 
-/// Hard run contract for a corpus level (`LevelContract` fields).
+/// Versioned projection, execution mode, and endpoint space for solver compatibility.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LevelContract {
     /// Must equal [`CORPUS_SCHEMA_VERSION`] for contract-stamped levels.
@@ -89,7 +87,7 @@ pub struct LevelContract {
     pub execution_mode: ExecutionMode,
     /// Coordinate space of Agent/Goal fields.
     pub endpoint_space: EndpointSpace,
-    /// Continuous affine scale; required when endpoint/geometry needs it.
+    /// Declared source units per level pixel. Geometry projection uses pixels directly.
     pub source_units_per_pixel: Option<f64>,
     /// Source-space origin X mapped to LDtk pixel (0,0) under the affine.
     pub source_origin_x: Option<f64>,
@@ -103,8 +101,8 @@ impl LevelContract {
         self.corpus_schema_version == CORPUS_SCHEMA_VERSION
     }
 
-    /// Continuous polygon/navmesh frames require a complete finite affine.
-    /// Grid-continuous any-angle endpoints use PlanarX/Y without this affine.
+    /// Flags source-unit endpoints and polygon or navmesh projections.
+    /// Does not check whether the scale and origin are present or finite.
     pub fn requires_affine_frame(&self) -> bool {
         matches!(self.endpoint_space, EndpointSpace::SourceUnits)
             || matches!(
@@ -114,22 +112,22 @@ impl LevelContract {
     }
 }
 
-/// Soft display / ranking intent (`LevelMeta` fields). Not hard compatibility.
+/// Level provenance and solver preferences, independent of compatibility checks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LevelMeta {
     /// Originating harness pack id.
     pub pack_id: String,
-    /// Soft harness provenance kind.
+    /// Kind of harness input represented by the level.
     pub harness_kind: HarnessKind,
     /// Preferred Path Lab family / corpus folder name.
     pub primary_family: PrimaryFamily,
-    /// Optional recommended solver id (runtime Auto soft-warns if missing).
+    /// Solver id suggested by the level author.
     pub recommended_solver: Option<String>,
-    /// Free-form notes for inspectors; never a hard gate.
+    /// Free-form notes from the level author.
     pub notes: Option<String>,
 }
 
-/// Harness provenance kind stamped into soft metadata.
+/// Harness input categories used for level provenance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum HarnessKind {
@@ -158,7 +156,7 @@ impl HarnessKind {
     }
 }
 
-/// Path Lab family preference (soft). Also names committed corpus project folders.
+/// Preferred solver family and corresponding corpus project folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PrimaryFamily {

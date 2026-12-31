@@ -1,26 +1,13 @@
-//! Owner crate for the continuous polygonal free-space lane.
+//! Continuous pathfinding among polygonal obstacles in a bounded world.
 //!
-//! Runtime substrate ([`polygonal`]), the online [`continuous::PolygonPathfinder`]
-//! trait and path types, exact solvers ([`visibility_graph`], [`topological_fracture_search`]),
-//! and source-rooted prepared maps ([`shortest_path_map`]) live here. Free space
-//! uses Euclidean polyline cost and the shared [`condor_core::SearchOutcome`]
-//! found/no-path shape. The facade re-exports these modules under the `polygonal`
-//! feature and still owns fixture packs / pack adapters; do not depend on this
-//! crate for grid, any-angle, or navmesh surfaces.
+//! [`PolygonScene`] defines point and segment traversability. Solvers measure
+//! Euclidean polyline length in scene coordinates and return a
+//! [`condor_core::SearchOutcome`] with solver-specific visit counts.
 //!
-//! This owner crate depends on neutral core contracts, never on the public
-//! facade. Corpus conformance belongs to the private harness package and
-//! benchmark/capture evidence to the private bench package.
-//!
-//! Private not-ready candidates remain module-private and unreexported until
-//! implemented and promoted through the ordinary geometry-family validation route.
-//!
-//! # Choose a continuous surface
-//!
-//! Use [`visibility_graph::VisibilityGraph`] or
-//! [`topological_fracture_search::TopologicalFractureSearch`] for one exact
-//! query in a polygon scene. For many goals from a fixed source, build a
-//! [`shortest_path_map`] instead of rebuilding an online solver each time.
+//! For independent start–goal pairs, [`visibility_graph::VisibilityGraph`] and
+//! [`topological_fracture_search::TopologicalFractureSearch`] implement
+//! [`continuous::PolygonPathfinder`]. For many goals from one source,
+//! [`shortest_path_map`] reuses distances computed on a scene snapshot.
 //!
 //! # Example
 //!
@@ -50,8 +37,7 @@ pub mod spatial;
 pub mod topological_fracture_search;
 pub mod visibility_graph;
 
-// Private retained candidates are deliberately not constructed or re-exported
-// until a promotion decision; keep their identity/next-step metadata local.
+// Private candidates are exercised by their module tests, not the public solvers.
 #[allow(dead_code)]
 mod continuous_map_prepared_geometry_kernel;
 #[allow(dead_code)]

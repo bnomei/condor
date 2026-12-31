@@ -1,13 +1,8 @@
-//! Inventory of Condor's external-facing public surfaces.
+//! Inventory of selected public APIs, guides, and developer catalogs by domain and role.
 //!
-//! Raw **public surface audit**: every primary or supporting crate, doc, or
-//! capture surface Condor currently exposes, tagged by category, role, and
-//! domain. This is the uncurated inventory that feeds API curation, the
-//! benchmark scorecard, and the stability matrix — not a recommendation of
-//! what consumers should call first (see `condor::solver_portfolio`).
-//!
-//! Static catalog only. Capture example regenerates the JSON artifact listed
-//! on export-bearing rows.
+//! The audit lists manually selected entrypoints, not every item exported by
+//! the facade. `capture_public_surface_audit` serializes these rows in order;
+//! it does not inspect source files, run examples, or regenerate cited reports.
 //!
 //! # Examples
 //!
@@ -35,7 +30,7 @@ use crate::consumer_surface_index::{
 pub enum PublicSurfaceCategory {
     /// Problem-model trait or top-level API surface.
     ProblemModelApi,
-    /// Direct solver type or builder.
+    /// Direct solver, builder, or specialist function.
     DirectSolverEntrypoint,
     /// Recommendation or selection surface.
     Recommendation,
@@ -65,7 +60,7 @@ impl PublicSurfaceCategory {
 /// Whether an audited surface is primary or supporting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PublicSurfaceRole {
-    /// Primary public entrypoint or public-facing default.
+    /// Primary entrypoint for the domain, not necessarily a stable default.
     Primary,
     /// Supporting or secondary surface.
     Supporting,
@@ -167,7 +162,7 @@ impl PublicSurfaceAuditRow {
         self.domain
     }
 
-    /// Returns the source path where the surface is exposed.
+    /// Repository-relative path to the entrypoint, which may be a re-export.
     #[must_use]
     pub const fn source_path(self) -> &'static str {
         self.source_path

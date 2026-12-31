@@ -1,9 +1,7 @@
-//! Navmesh **oracle** differentials (exactness and scale-opt-in lane).
+//! Compare Polyanya and the corner visibility graph on the navmesh discriminator pack.
+//! For valid endpoints on small meshes, compare the graph with the ordered-portal funnel.
 //!
-//! Independent portal-corner / ordered-funnel oracles versus public prepared and
-//! Polyanya surfaces on the exactness-discriminator pack. Expensive scale cases
-//! require `CONDOR_NAVMESH_ORACLE_SCALE`; everyday mesh correctness lives in
-//! `navmesh_conformance`.
+//! The ignored ladder and traffic cases require `CONDOR_NAVMESH_ORACLE_SCALE`.
 
 #[path = "navmesh_conformance/support/mod.rs"]
 mod support;
@@ -272,6 +270,7 @@ fn tra_star_evidence_cases_are_documented() {
             "tra-star path should be walkable on {}",
             fixture.fixture_id
         );
+        // Only the fixture's recorded TRA* cost must exceed the expected cost.
         let _current_cost = tra_path.cost();
     }
 }

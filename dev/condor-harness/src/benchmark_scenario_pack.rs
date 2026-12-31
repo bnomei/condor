@@ -1,9 +1,9 @@
-//! Versioned TOML **scenario packs** for Criterion benchmark harnesses.
+//! Four-way grid scenarios for conformance tests, story gates, and benchmarks.
 //!
-//! Manifests are embedded at compile time from `fixtures/`. Each pack expands
-//! into in-memory `Grid` + `SearchRequest` pairs with a stable
-//! `BenchmarkScenario::benchmark_id`. Story packs and community-derived packs
-//! share this materialization path with the uniform/weighted smoke corpora.
+//! Each TOML row builds a grid and a request. After applying traversal costs,
+//! the loader checks reachability with BFS for uniform grids and Dijkstra for
+//! weighted grids. [`BenchmarkScenario::benchmark_id`] identifies the query
+//! within a benchmark run.
 //!
 //! # Pack kinds
 //!
@@ -16,11 +16,8 @@
 //! | `StoryGridLab` | `fixtures/grid/story/grid-lab.toml` |
 //! | `StoryWeightedLab` | `fixtures/grid/story/weighted-lab.toml` |
 //!
-//! # Filesystem boundary
-//!
-//! Synthetic generators build grids in memory. The `atlas` generator calls
-//! [`crate::atlas::load_atlas_request`] and therefore reads `.map`/`.scen` from
-//! disk. Reachability is verified with Bfs (uniform) or Dijkstra (weighted).
+//! The `atlas` generator resolves logical keys through [`crate::atlas::load_atlas_request`].
+//! The embedded map dimensions and scenario endpoints must match the manifest.
 
 use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
 use condor_grid::{Bfs, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
@@ -41,7 +38,7 @@ pub enum ScenarioPackKind {
     Uniform,
     /// Weighted-cost synthetic pack.
     Weighted,
-    /// Moving AI atlas-backed pack (reads `.map`/`.scen` on load).
+    /// Moving AI pack backed by embedded `.map` and `.scen` data.
     Atlas,
     /// Condor-owned community-derived local fixtures.
     CommunityDerived,
@@ -96,30 +93,26 @@ pub struct BenchmarkScenario {
     pub map_id: Option<String>,
     /// Difficulty bucket label (`short` / `medium` / `long`), when present.
     pub difficulty_bucket: Option<String>,
-    /// Grid width.
     pub width: usize,
-    /// Grid height.
     pub height: usize,
-    /// Movement model string (pack requires `4-way` for synthetic/atlas loaders).
+    /// Both synthetic and atlas scenarios require `4-way` movement.
     pub movement_model: String,
-    /// Cost model label from the manifest.
+    /// Only `weighted` scenarios may specify traversal-cost rectangles.
     pub cost_model: String,
     /// Human-readable reason this scenario is in the pack.
     pub benchmark_reason: String,
-    /// Materialized walkable grid.
     pub grid: Grid,
-    /// Start/goal request for the scenario.
     pub request: SearchRequest,
     /// Moving AI provenance when the `atlas` generator was used.
     pub provenance: Option<AtlasProvenance>,
 }
 
-/// Source Moving AI files when a scenario was built from the `atlas` generator.
+/// Logical Moving AI keys and row metadata retained for benchmark reports.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AtlasProvenance {
-    /// Path to the source `.map` file.
+    /// Embedded `.map` key, for example `fixtures/atlas/tiny.map`.
     pub source_map: String,
-    /// Path to the source `.scen` file.
+    /// Embedded `.scen` key, for example `fixtures/atlas/tiny.map.scen`.
     pub source_scen: String,
     /// 0-based data line index within the scenario file.
     pub source_line: usize,
@@ -219,7 +212,7 @@ pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, ArtifactLo
     load_named_scenario_pack("weighted benchmark scenario pack", WEIGHTED_MANIFEST)
 }
 
-/// Loads the Moving AI atlas-backed scenario pack (reads `.map`/`.scen` from disk).
+/// Loads the Moving AI scenario pack from the embedded atlas.
 ///
 /// # Errors
 ///
@@ -270,10 +263,14 @@ fn load_named_scenario_pack(
     load_scenario_pack_from_str(manifest).map_err(ArtifactLoadError::benchmark)
 }
 
-/// Materializes a harness-owned scenario manifest for a downstream bench lane.
+/// Builds grid scenarios from a version 1 TOML manifest.
 ///
-/// The prepared-grid scale manifest lives with the bench capture owner, while
-/// its grid construction stays shared with the other scenario packs here.
+/// Used by the embedded packs and the prepared-grid scale pack in `condor-bench`.
+///
+/// # Errors
+///
+/// Returns [`ArtifactDataError`] for malformed TOML, an unsupported version,
+/// a blank pack ID, invalid scenario data, or an unreachable goal.
 pub fn load_scenario_pack_from_str(
     manifest: &str,
 ) -> Result<BenchmarkScenarioPack, ArtifactDataError> {

@@ -1,4 +1,7 @@
-//! Compare complete, minimum-change schedules for the same named orders.
+//! Minimum-change rerouting after one closure. Both methods produce a list
+//! of changed IDs and a full schedule, including waits through the deadline.
+//! Timings include reading the schedule. `repair` validates the issued orders
+//! on each call; the joint search assumes valid inputs.
 
 use std::hint::black_box;
 
@@ -24,7 +27,7 @@ impl Dispatch {
             agents.push(MapfAgent::new(name, track[0], *track.last().unwrap()));
             rows.push(MapfAgentPath::new(name, track));
         }
-        rows.rotate_right(1); // Match by name, never by storage order.
+        rows.rotate_right(1); // Issued tracks match agents by ID, not row index.
         let issued = MapfPlan::new(rows);
         let problem = MapfProblem {
             grid,
@@ -36,8 +39,8 @@ impl Dispatch {
         Self { problem, issued }
     }
 
-    // Tiny reference: try every joint move, extending one tick at a time.
-    // The first i rows have already moved this tick. Only score full plans.
+    // The first i rows have already moved this tick. Score complete plans
+    // by changed agent count, not by the number of changed positions.
     fn joint(&self, h: usize, closed: Point) -> Option<Reroute> {
         fn visit(
             dispatch: &Dispatch,
@@ -170,7 +173,7 @@ pub(super) fn run(c: &mut Criterion) {
     line.compare(c, "cascade", 2, door, 3);
     line.compare(c, "unchanged", 2, Point::new(3, 1), 0);
 
-    // The same closure and issued tracks lose fewer orders with two more ticks.
+    // Extending the horizon from three to five ticks preserves one more order.
     let corner = Dispatch::new(
         Grid::new(3, 3).unwrap(),
         &[
@@ -183,7 +186,7 @@ pub(super) fn run(c: &mut Criterion) {
     corner.compare(c, "tight", 3, exit, 3);
     corner.compare(c, "slack", 5, exit, 2);
 
-    // A fresh plan drops Ari's wait needlessly. A valid plan alone is no minimum.
+    // The starter planner changes both tracks; repair can retain Ari's wait.
     let rows = Dispatch::new(
         Grid::new(3, 3).unwrap(),
         &[("Zoe", &[0, 1, 2]), ("Ari", &[6, 6, 7, 8])],

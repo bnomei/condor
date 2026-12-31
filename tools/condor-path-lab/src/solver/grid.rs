@@ -1,7 +1,5 @@
-//! One-shot grid adapters.
-//!
-//! Covers A*, BFS, bidirectional BFS, Dijkstra, JPS, RSR, and Terrain Skeleton.
-//! Session-cached grids, flow fields, any-angle, MAPF, and replanners live in sibling modules.
+//! Independent grid queries for A*, BFS, bidirectional BFS, Dijkstra, JPS, RSR,
+//! and Terrain Skeleton. No search state carries over to the next batch.
 
 use std::collections::BTreeMap;
 
@@ -18,8 +16,9 @@ use crate::projection::GridProjection;
 
 /// Runs one discrete grid search per Agent→Goal pair.
 ///
-/// Pathfinder requests honor `settings.budget_expansions`. Terrain Skeleton
-/// borrows this run's projection across all pairs and has no expansion budget.
+/// Each `Pathfinder` request gets its own expansion budget. Terrain Skeleton
+/// borrows one grid for the batch and returns paths without visit counts or
+/// an expansion budget.
 pub fn run_grid_one_shot(
     desc: &SolverDescriptor,
     projection: &GridProjection,

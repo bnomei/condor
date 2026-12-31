@@ -1,8 +1,5 @@
-//! Condor Lab presentation contracts: model sections, summary dump, TUI keys.
-//!
-//! Read-only productization browser over bench catalogs (solver picks, scorecard,
-//! progress, stability, community atlas). Asserts frozen section order and
-//! navigation without running benches or writing evidence under `target/condor/`.
+//! Condor Lab catalog order, CLI output, and keyboard navigation.
+//! Ratatui's test backend exercises layout without changing the host terminal.
 
 use std::process::Command;
 

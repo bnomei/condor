@@ -1,8 +1,5 @@
-//! Replanning **conformance**: discrete traces, interpolated families, story packs.
-//!
-//! Corpus-backed checks for lifelong/D* Lite dynamic replanning and Field D*
-//! found / partial / fallback / moving-goal families. Executes harness fixtures
-//! only; capture catalogs and Criterion reports live under `condor-bench`.
+//! Replay cell updates against LPA* and D* Lite. Interpolated traces check
+//! Field D* and the partial and fallback path helpers as costs and goals change.
 
 #[path = "replanning_conformance/dynamic_replanning.rs"]
 mod dynamic_replanning;

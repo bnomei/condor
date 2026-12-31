@@ -1,15 +1,16 @@
 //! Collision-aware multi-agent pathfinding model, validator, and starter planner.
 //!
-//! Each cardinal step or wait takes one timestep, regardless of grid traversal
-//! costs. [`MapfProblem::validate_plan`] checks path structure, shared vertices
-//! and edge swaps. [`MapfStarterPlanner`] reserves paths in fixed agent order;
-//! it guarantees neither optimality nor a solution for every solvable problem.
-//! For a plan already issued, [`reroute_after_closure`] changes as few named
-//! couriers as possible when one tile closes.
-//! For a courier absent until spawn, [`DepartureWindows`] finds all departure
-//! times and earliest arrivals around fixed traffic.
-//! Only when goals are interchangeable, use [`MapfTargetAssignment`] to bound
-//! movement or [`BayDelays`] to schedule the final occupants of dated bays.
+//! Each cardinal step or wait takes one tick, regardless of terrain cost.
+//! Agents may follow one another but may not share a cell or swap cells in
+//! one tick. [`MapfProblem::validate_plan`] also requires each agent to stay
+//! at its goal from first arrival. [`MapfStarterPlanner`] reserves paths in
+//! fixed agent order, without guaranteeing a solution or global optimality.
+//!
+//! [`reroute_after_closure`] minimizes the number of issued tracks changed
+//! by a tile closure. [`DepartureWindows`] finds feasible spawn times and
+//! earliest arrivals around fixed traffic. For interchangeable goals,
+//! [`MapfTargetAssignment`] bounds total movement and [`BayDelays`] schedules
+//! the final occupants of bays with deadlines.
 //! Use [`crate::flow_field`] for independent routes to a shared goal.
 
 use std::collections::BTreeMap;
@@ -30,11 +31,11 @@ use crate::{Cell, Grid, Point};
 
 /// One MAPF agent with a static start cell and a static goal cell.
 ///
-/// Plans must occupy `start` at timestep 0, reach `goal`, then wait in place through the
-/// planner horizon. Identity strings are opaque keys used in conflict reports.
+/// The agent starts at tick zero. If `start` equals `goal`, it must stay
+/// there for the entire plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfAgent {
-    /// Stable agent identity used in plans and conflict reports.
+    /// Opaque key used in plans and conflict reports. Use a distinct ID per agent.
     pub agent_id: String,
     /// Required walkable start cell at timestep 0.
     pub start: Point,
@@ -60,9 +61,9 @@ impl MapfAgent {
 /// or move selection in [`MapfStarterPlanner`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapfObjective {
-    /// Minimize the last agent arrival time.
+    /// Latest first arrival among all agents.
     Makespan,
-    /// Minimize the sum of individual first-arrival times.
+    /// Sum of first-arrival ticks, including waits before arrival.
     SumOfCosts,
 }
 
@@ -93,9 +94,10 @@ pub struct MapfProblem {
 impl MapfProblem {
     /// Validates `plan` against this problem's agents, grid, and conflict rules.
     ///
-    /// Paths are matched by agent ID. For collision checks, shorter nonempty
-    /// paths hold their last cell through the longest supplied path. A shared
-    /// final cell therefore conflicts at every overlapping timestep.
+    /// Paths are matched by agent ID, not by position in the plan. Validation
+    /// has no separate deadline: shorter nonempty paths hold their last cell
+    /// through the longest supplied path. A shared final cell therefore
+    /// conflicts at every tick the agents occupy it together.
     #[must_use]
     pub fn validate_plan(&self, plan: &MapfPlan) -> MapfValidationReport {
         validate_mapf_plan(self, plan)
@@ -104,29 +106,27 @@ impl MapfProblem {
 
 /// Deterministic, bounded MAPF planner with fixed agent priorities.
 ///
-/// # Contract
+/// Each call starts with empty reservations and plans in problem order.
+/// Earlier paths are never rerouted, so failure does not rule out a solution
+/// with different reservations. Every returned path includes all ticks
+/// from zero through [`Self::max_timesteps`], padding with goal waits.
 ///
-/// - Each call starts with empty reservations. The planner processes agents
-///   in problem order and never reroutes an earlier agent.
-/// - Search is bounded by the inclusive [`Self::max_timesteps`] horizon.
-/// - Successful agent paths are padded to `max_timesteps + 1` positions
-///   (wait-in-place after first arrival).
-/// - Failure at any agent yields [`MapfStarterPlannerOutcome::Failed`] with a
-///   partial plan for already-planned agents only.
-/// - If final validation fails, [`MapfStarterPlannerFailure::UnvalidatedPlan`]
-///   carries the report and the failed result retains all agent paths.
+/// [`MapfStarterPlannerOutcome::Failed`] retains only the already planned
+/// agents unless final validation failed. In that case all paths are retained
+/// and [`MapfStarterPlannerFailure::UnvalidatedPlan`] carries the report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapfStarterPlanner {
     max_timesteps: usize,
 }
 
 impl MapfStarterPlanner {
-    /// Hard ceiling applied when constructing the planner (prevents runaway horizons).
+    /// Largest inclusive horizon accepted by [`Self::new`] without clamping.
     pub const MAX_TIMESTEPS: usize = 1 << 20;
 
     /// Creates a bounded starter planner with an inclusive maximum timestep.
     ///
-    /// Values above [`Self::MAX_TIMESTEPS`] are clamped.
+    /// Values above [`Self::MAX_TIMESTEPS`] are clamped. A horizon of zero
+    /// permits only the starting positions. The default horizon is 64.
     #[must_use]
     pub const fn new(max_timesteps: usize) -> Self {
         let max_timesteps = if max_timesteps > Self::MAX_TIMESTEPS {
@@ -145,11 +145,12 @@ impl MapfStarterPlanner {
 
     /// Builds a plan and validates it before reporting success.
     ///
-    /// Each agent gets the earliest arrival that can hold its goal around the
-    /// routes already reserved. Direct routes, wall detours and the bitset
-    /// search all return the route that the time-indexed breadth-first search
-    /// finds first: at each step, favor smaller Manhattan distance to the goal,
-    /// then [`Point`] order.
+    /// For each agent the search targets the earliest tick from which it can
+    /// hold its goal around earlier reservations. Ties favor smaller Manhattan
+    /// distance to the goal at the first differing step, then [`Point`] order.
+    /// The search can pass through a goal before it is free to hold. Final
+    /// validation rejects such a path with [`MapfConflict::GoalDeparted`]
+    /// rather than retrying with a different route.
     #[must_use]
     pub fn plan(&self, problem: &MapfProblem) -> MapfStarterPlannerResult {
         let mut reservations = ReservationTable::new(
@@ -219,8 +220,8 @@ impl MapfStarterPlanner {
             agent_id: agent.agent_id.clone(),
             max_timesteps: self.max_timesteps,
         };
-        // Even an earlier arrival cannot hold a shared goal through the horizon.
-        // A goal that earlier agents only cross is free for good from `min_hold`.
+        // A shared goal cannot be held through the horizon. A goal crossed
+        // but not held by earlier agents is free from `min_hold` onward.
         let distance = manhattan_distance(agent.start, agent.goal);
         let min_hold = reservations.earliest_hold(agent.goal);
         if distance > self.max_timesteps
@@ -230,8 +231,7 @@ impl MapfStarterPlanner {
             return Err(no_path());
         }
         let grid = &problem.grid;
-        // Only two directions can reduce Manhattan distance. In Point order
-        // a step left beats the vertical step, which beats a step right.
+        // Among distance-reducing moves, Point order is left, vertical, right.
         let direct_step = |point: Point, timestep| {
             let legal = |next| {
                 grid.is_walkable(next) && reservations.transition_allowed(timestep, point, next)
@@ -347,11 +347,9 @@ impl MapfStarterPlanner {
         }
 
         let slot = |p: Point| (p.y - top) * width + (p.x - left);
-        // Tiny searches cost less than building a distance field. Cap the
-        // optional field at 4 MiB even on maps with a very large horizon.
         scratch.hops.clear();
-        // In an open rectangle static distances would reproduce the same
-        // greedy moves. Go straight to the timed search in that case.
+        // Skip the optional distance field below 64 cells or above 4 MiB.
+        // In an open endpoint rectangle it would repeat the direct search.
         if (64..=1 << 20).contains(&(width * height))
             && !ys.all(|y| xs.clone().all(|x| grid.is_walkable(Point::new(x, y))))
         {
@@ -360,7 +358,6 @@ impl MapfStarterPlanner {
             // is at least as far from the goal as the start.
             scratch.hops.resize(width * height, u32::MAX);
             scratch.hops[slot(agent.goal)] = 0;
-            // A wave from a corner in an open rectangle spans its short side.
             scratch.frontier.clear();
             scratch.next.clear();
             scratch.frontier.push(agent.goal);
@@ -420,8 +417,8 @@ impl MapfStarterPlanner {
         let seen = &mut scratch.seen;
         seen.clear();
         seen.resize(width * height, false);
-        // First allow a sidestep or one wait per earlier agent. This is
-        // only an estimate: retry with the full horizon if it is too short.
+        // The tentative deadline adds one tick per earlier agent, at least
+        // two for a detour. A miss still requires a full-horizon search.
         let min_arrival = distance.max(lower_bound as usize).max(min_hold);
         if min_arrival > self.max_timesteps {
             return Err(no_path());
@@ -509,19 +506,11 @@ impl MapfStarterPlanner {
         }
     }
 
-    /// Finds the earliest arrival that can hold the goal, then the route to it
-    /// that the timed search would find first. Returns `None` if no arrival
-    /// fits the horizon. The window must contain every route within it.
-    ///
-    /// `reach_bits` holds one cell mask per timestep. The forward pass sets a
-    /// bit if a legal route from the start can occupy the cell at that time.
-    /// The backward pass keeps it only if a legal route continues from there to
-    /// the goal at the chosen arrival.
-    ///
-    /// Intersecting the two cannot drop a valid route, since each of its cells
-    /// passes both tests. Earlier agents' routes are fixed, so a step's legality
-    /// depends only on its two cells and timestep. Any legal prefix and suffix
-    /// that meet in a cell at the same time therefore form a legal route.
+    // The window must contain every route within the horizon. Forward masks
+    // track reachable cells by tick; backward masks retain continuations to
+    // the earliest reachable goal tick at or after `min_hold`. Reservations
+    // depend only on cells and time. Whether the agent previously visited
+    // its own goal is checked separately by final validation.
     #[allow(clippy::too_many_arguments)]
     fn plan_agent_bit_parallel(
         &self,
@@ -584,7 +573,7 @@ impl MapfStarterPlanner {
             (ry * wpr + (rx >> 6), 1u64 << (rx & 63))
         };
 
-        // Sort holds by arrival timestep so we update open_mask incrementally.
+        // A hold removes a cell from the open mask for all subsequent layers.
         scratch.hold_order.clear();
         scratch.hold_order.extend_from_slice(&reservations.holds);
         scratch.hold_order.sort_unstable_by_key(|&(t, _)| t);
@@ -858,17 +847,15 @@ impl MapfStarterPlanner {
                 }
             }
 
-            // Copy updated band back into fwd_layer (which becomes next_back for t - 1).
             fwd_layer[y_lo * wpr..(y_hi + 1) * wpr]
                 .copy_from_slice(&tmp[y_lo * wpr..(y_hi + 1) * wpr]);
             prev_lo = y_lo;
             prev_hi = y_hi;
         }
 
-        // Take the smallest (distance to goal, cell) key at each step, like the
-        // timed search. Every kept cell leads to the goal, so this never needs to
-        // backtrack. The bits describe cells, not edges, so each step still
-        // checks for a swap.
+        // Use the timed search's (distance to goal, cell) tie order. The
+        // masks certify a continuation from a cell, not the edge entering
+        // it, so each candidate step still needs a swap check.
         let mut path = Vec::with_capacity(t_star + 1);
         let mut cur = agent.start;
         path.push(cur);
@@ -921,7 +908,7 @@ impl MapfStarterPlannerResult {
         matches!(self.outcome, MapfStarterPlannerOutcome::Solved { .. })
     }
 
-    /// Returns the solved plan only when the planner outcome is solved.
+    /// Returns only a complete plan that passed validation.
     #[must_use]
     pub const fn solved_plan(&self) -> Option<&MapfPlan> {
         match &self.outcome {
@@ -930,7 +917,7 @@ impl MapfStarterPlannerResult {
         }
     }
 
-    /// Returns the partial plan only when the planner outcome is failed.
+    /// On failure, returns the planned prefix or all paths if validation failed.
     #[must_use]
     pub const fn partial_plan(&self) -> Option<&MapfPlan> {
         match &self.outcome {
@@ -939,10 +926,8 @@ impl MapfStarterPlannerResult {
         }
     }
 
-    /// Returns any plan payload carried by the result.
-    ///
-    /// Use [`Self::solved_plan`] or [`Self::partial_plan`] when the outcome
-    /// distinction matters.
+    /// Both outcomes carry a plan, possibly empty or invalid on failure.
+    /// Use [`Self::solved_plan`] to require a validated plan.
     #[must_use]
     pub const fn plan(&self) -> Option<&MapfPlan> {
         match &self.outcome {
@@ -981,10 +966,10 @@ impl MapfStarterPlannerResult {
     }
 }
 
-/// Explicit solved or failed starter-planner outcome.
+/// A validated plan or the paths retained at the point of failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapfStarterPlannerOutcome {
-    /// Fully planned agents with a validation report that reported no conflicts.
+    /// All agents have paths and the report contains no conflicts.
     Solved {
         plan: MapfPlan,
         validation: MapfValidationReport,
@@ -997,7 +982,7 @@ pub enum MapfStarterPlannerOutcome {
     },
 }
 
-/// Explicit bounded-failure reason for the starter planner.
+/// Reason the starter planner stopped without a validated plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapfStarterPlannerFailure {
     /// Agent start is blocked or out of bounds.
@@ -1011,14 +996,14 @@ pub enum MapfStarterPlannerFailure {
         agent_id: String,
         max_timesteps: usize,
     },
-    /// All agents planned, but re-validation found conflicts.
+    /// All agents have paths, but final validation found conflicts.
     UnvalidatedPlan { validation: MapfValidationReport },
 }
 
 /// Time-indexed path for one agent (`positions[t]` is the cell at timestep `t`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfAgentPath {
-    /// Must match a problem agent id.
+    /// Matches a problem agent ID for validation. [`DepartureWindows`] ignores IDs.
     pub agent_id: String,
     /// Positions from timestep 0. Validation treats trailing waits as implicit.
     pub positions: Vec<Point>,
@@ -1038,7 +1023,7 @@ impl MapfAgentPath {
 /// Time-stepped multi-agent plan indexed by agent paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfPlan {
-    /// One path per planned agent (order is not significant for validation).
+    /// One path per planned agent. Order affects swap reports, not ID matching.
     pub agent_paths: Vec<MapfAgentPath>,
 }
 
@@ -1065,9 +1050,9 @@ pub enum MapfConflict {
     EmptyAgentPath { agent_id: String },
     /// Problem agent has no path entry in the plan.
     MissingAgentPath { agent_id: String },
-    /// Plan path references an unknown agent id.
+    /// Plan path references an unknown agent ID.
     UnknownAgentPath { agent_id: String },
-    /// More than one path for the same agent id.
+    /// More than one path for the same agent ID.
     DuplicateAgentPath { agent_id: String },
     /// Path timestep 0 does not match the problem start.
     StartMismatch {
@@ -1087,7 +1072,7 @@ pub enum MapfConflict {
         timestep: usize,
         point: Point,
     },
-    /// Consecutive positions are not a legal 4-way step or wait.
+    /// The step ending at `timestep` is not a wait or cardinal move on open cells.
     IllegalTransition {
         agent_id: String,
         timestep: usize,
@@ -1107,13 +1092,14 @@ pub enum MapfConflict {
         goal: Point,
         actual: Point,
     },
-    /// Two or more agents occupy the same cell at the same timestep.
+    /// Agents sharing a cell at one tick, with IDs in sorted order.
     Vertex {
         timestep: usize,
         point: Point,
         agent_ids: Vec<String>,
     },
-    /// Two agents swap edges between consecutive timesteps.
+    /// Two agents exchange cells in the step ending at `timestep`.
+    /// `from` and `to` describe `agent_a`, the earlier path in plan order.
     EdgeSwap {
         timestep: usize,
         from: Point,
@@ -1149,7 +1135,8 @@ impl MapfConflict {
 /// Objective metrics count timesteps up to first arrival, excluding goal holds.
 ///
 /// On invalid plans, a nonempty path that misses its goal contributes its
-/// last timestep. Missing and empty paths contribute zero.
+/// last timestep. Missing and empty paths contribute zero. For duplicate
+/// paths, only the last entry for a given ID contributes to the metrics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapfPlanMetrics {
     /// Maximum first-arrival timestep across agents with paths.
@@ -1304,10 +1291,11 @@ fn neighbor_tag(p: Point) -> u8 {
 
 /// Destination tags for one timestep, keyed by the cell being left.
 ///
-/// `Small` is sorted by cell; `Sparse` replaces it when cell indices exceed
-/// `u32`. On grids up to 65,536 cells a timestep becomes `Dense` at four moves
-/// while all dense timesteps fit in [`MAX_DENSE_DEPARTURE_BYTES`]. On any grid
-/// it becomes `Dense` at one move per 32 cells, regardless of that limit.
+/// A single move needs no table. With multiple moves, a density of at least
+/// one per 32 cells triggers `Dense` regardless of [`MAX_DENSE_DEPARTURE_BYTES`].
+/// That budget applies only to early conversion at four moves on grids up
+/// to 65,536 cells. Otherwise use a sorted `Small` list or a `Sparse` map
+/// if the grid cell count exceeds `u32::MAX`.
 enum Departures {
     Single(usize, u8),
     Small(Vec<(u32, u8)>),

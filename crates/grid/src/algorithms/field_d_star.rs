@@ -42,10 +42,11 @@ use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
-/// Buffers reused by every search; they keep their largest size so far.
+/// Scratch capacity shared by successive center-graph searches.
 ///
-/// Each search resets all of them except `unit_costs`, whose prices depend
-/// only on edge length and hold for any grid.
+/// Each graph search rebuilds the nodes, labels and pending set. Only
+/// `unit_costs` retains values across searches: unit prices depend on axis
+/// length, not on which cells are open or weighted in the current snapshot.
 #[derive(Default)]
 struct FieldDStarScratch {
     /// Start, goal, then the open centers in row-major order.
@@ -63,10 +64,11 @@ struct FieldDStarScratch {
 
 /// Fractional grid replanner with [`InterpolatedMovingGoalReplanner`] support.
 ///
-/// `initialize` stores the grid snapshot and request before validating the
-/// endpoints. [`InterpolatedGridReplanner::replan`] searches that edited
-/// snapshot from scratch. It reuses buffers, but no label or weighted segment
-/// cost from an earlier search.
+/// `initialize` replaces the grid snapshot and request even if endpoint
+/// validation fails. Reopen a blocked endpoint or replace an invalid goal
+/// with [`InterpolatedMovingGoalReplanner::update_goal`] before retrying.
+/// [`InterpolatedGridReplanner::replan`] revalidates both endpoints and
+/// searches from scratch, reusing buffers but not labels or weighted prices.
 ///
 /// For a complete path, `visited_nodes` counts settled graph nodes, including
 /// both endpoints even when they coincide. Partial paths and start-only
@@ -86,7 +88,8 @@ impl Default for FieldDStar {
 }
 
 impl FieldDStar {
-    /// Creates an uninitialized interpolating replanner; call `initialize` before replan.
+    /// Starts without a snapshot. Until `initialize`, edits have no effect
+    /// and `replan` returns `NotInitialized`.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -380,8 +383,8 @@ fn shortest_interpolated_path(
 
     let distinct = distinct_center_crossings(grid);
     let all_unit = distinct && grid.is_unit_cost();
-    // Ask the grid whether it has walls. Off-center endpoints add nodes, so the
-    // node count can reach the cell count despite a blocked cell.
+    // Off-center endpoints add nodes, so the node count cannot establish
+    // whether the grid is free of walls.
     let open_unit = all_unit && grid.is_all_open();
     // Every open cell costs at least one. Cache the unit-cost sum by axis
     // length so this lower bound rounds like a priced edge, not an integer.
@@ -420,10 +423,9 @@ fn shortest_interpolated_path(
     let height = grid.height();
     let cells = grid.cells();
     let costs = grid.traversal_costs();
-    // Rays stop at settled centers and compare running sums, so rounding must
-    // stay small against the cheapest edge, which costs one. This limit keeps
-    // route costs around 1e14 at most, where f64 spacing is 1/64 and half-cell
-    // sums are exact. Larger costs use the full row and column scan.
+    // Rays stop at settled centers and compare running sums. Below 1e14,
+    // f64 spacing is at most 1/64, small relative to a unit center step.
+    // Larger cost ranges use row and column scans instead.
     let use_ray_index = distinct
         && nodes.len() <= u32::MAX as usize
         && grid.max_assigned_cost() as f64 * (grid.cell_count() as f64) < 1e14;
@@ -529,15 +531,15 @@ fn shortest_interpolated_path(
                                     offer_node(pending, neighbor, candidate_cost);
                                 }
                             } else {
-                                // The factor keeps rounding from ending a ray too early.
+                                // Allow for rounding when comparing the running
+                                // sum with the current goal label.
                                 if current_cost + (0.5 * c0 + interior_sum) * 0.999_999
                                     > goal_dist + EPSILON
                                 {
                                     break;
                                 }
-                                // Shrink the running price below any rounding that
-                                // `center_segment_cost` can add. If even that cannot
-                                // improve the label, skip the O(len) exact price.
+                                // The running sum only prunes candidates. Label
+                                // updates use `center_segment_cost` in travel order.
                                 let approx = 0.5 * (c0 + ck) + interior_sum;
                                 let pruned = len < 1_000_000 && approx.is_finite() && {
                                     let lb =

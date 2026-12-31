@@ -1,4 +1,5 @@
-//! Emit the public benchmark/capture coverage scorecard as JSON.
+//! Write the static benchmark and capture coverage rows to `benchmark-scorecard-v0.json`.
+//! The scorecard does not check for local report files.
 
 use std::{error::Error, fs};
 

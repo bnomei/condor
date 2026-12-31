@@ -66,11 +66,12 @@ pub enum BrowserNodeId {
     ResultSummary,
     /// A result agent, identified by agent iid.
     ResultAgent(String),
-    /// A returned path, identified by its stable path id.
+    /// The path returned for an Agent, keyed by that Agent's iid.
     ResultPath(String),
 }
 
-/// A single-line UTF-8 editor whose cursor is measured in characters.
+/// A single-line editor whose cursor counts Unicode scalar values, not
+/// UTF-8 bytes or terminal columns.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LineEdit {
     text: String,
@@ -175,7 +176,8 @@ pub struct SearchState {
     pub draft: LineEdit,
 }
 
-/// Navigation and filter state for a picker overlay.
+/// Draft picker selection and filter. Filtering can move the highlight
+/// without applying the highlighted item to the session.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PickerState {
     /// Domain displayed by this picker.
@@ -214,7 +216,7 @@ impl PickerState {
         });
     }
 
-    /// Discards the filter draft and preserves the committed query.
+    /// Restores the query and selected id from the start of filtering.
     pub fn cancel_filter_edit(&mut self) {
         if let Some(edit) = self.filter_edit.take() {
             self.query = edit.original_query;
@@ -253,7 +255,7 @@ pub enum Overlay {
 /// Stable selection and viewport state for the project browser.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BrowserState {
-    /// Stable selected browser node.
+    /// Selected node, which can remain selected while hidden by a filter.
     pub selected: Option<BrowserNodeId>,
     /// Stable identities of expanded tree nodes.
     pub expanded: BTreeSet<BrowserNodeId>,

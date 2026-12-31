@@ -1,9 +1,6 @@
-//! Full-screen terminal UI for Condor Lab.
-//!
-//! Takes over stdout with raw mode and an alternate screen via
-//! [`condor_tui::TerminalSession`]. Layout: section sidebar, row table, detail
-//! pane, and key-binding footer. Drawing is pure over [`CondorLabApp`]; catalog
-//! data never reloads mid-session.
+//! Full-screen navigation and rendering over the Condor Lab catalog snapshot.
+//! Only [`run_tui`] opens a terminal session; drawing and key handling use
+//! the supplied [`CondorLabApp`] without reloading catalogs.
 
 use std::{error::Error, time::Duration};
 
@@ -21,11 +18,14 @@ use ratatui::{
 
 use super::{CondorLabApp, CondorLabRow};
 
-/// Launches the read-only full-screen Condor lab UI.
+/// Runs the read-only browser in raw mode on stdout's alternate screen.
 ///
-/// The terminal is restored through [`TerminalSession`]'s Drop guard so raw mode
-/// and the alternate screen are cleaned up even when drawing or event handling
-/// returns an error.
+/// [`TerminalSession`] attempts to restore the terminal on both quit and error.
+///
+/// # Errors
+///
+/// Propagates errors from terminal setup, drawing, event polling or reading,
+/// and the final request to show the cursor.
 pub fn run_tui(mut app: CondorLabApp) -> Result<(), Box<dyn Error>> {
     let mut session = TerminalSession::enter()?;
     run_tui_loop(session.terminal_mut(), &mut app)?;
@@ -49,9 +49,9 @@ fn run_tui_loop(
     }
 }
 
-/// Applies a single keyboard event to the app state.
+/// Navigates by key code on presses only, ignoring modifiers, repeats, and releases.
 ///
-/// Returns true when the caller should quit the TUI.
+/// Returns `true` for `q` or Escape to request exit.
 pub fn handle_tui_key(app: &mut CondorLabApp, key: KeyEvent) -> bool {
     if key.kind != KeyEventKind::Press {
         return false;
@@ -87,7 +87,7 @@ pub fn handle_tui_key(app: &mut CondorLabApp, key: KeyEvent) -> bool {
     }
 }
 
-/// Renders the full-screen Condor lab shell into the provided frame.
+/// Draws the section list, row table, selected details, and keyboard hints.
 pub fn render_tui(frame: &mut Frame<'_>, app: &CondorLabApp) {
     let area = frame.area();
     let vertical = Layout::default()
@@ -169,7 +169,8 @@ fn render_rows(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
     } else {
         section.title().to_owned()
     };
-    // Keep packet IDs whole. Long commands belong in the wrapping details pane.
+    // Narrow consumer tables give the title all available space for packet IDs.
+    // Example commands wrap in the detail pane instead.
     let widths: &[Constraint] = match (surfaces, area.width) {
         (true, 84..) => &[Constraint::Length(42), Constraint::Fill(1)],
         (true, _) => &[Constraint::Fill(1)],
@@ -223,7 +224,6 @@ fn render_detail(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
 }
 
 fn render_footer(frame: &mut Frame<'_>, area: Rect) {
-    // Product-locked footer string (weave constraint).
     let footer = Paragraph::new(Line::from(vec![
         Span::styled("Read-only", Style::default().fg(Color::Green)),
         Span::raw(" | q/Esc quit | j/k rows | h/l sections | Home/End row bounds"),

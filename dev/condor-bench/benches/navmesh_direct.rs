@@ -1,4 +1,6 @@
-//! Criterion lane: online navmesh pathfinders (Polyanya, channel search, TA*).
+//! One-shot Polyanya, channel search and TA* queries on preloaded navmeshes.
+//! Each iteration includes endpoint lookup, any index built by the search,
+//! routing, and reads of the result's cost and visit count.
 
 use std::hint::black_box;
 

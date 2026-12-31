@@ -1,4 +1,4 @@
-//! Iterative backward traversal of the cheapest walks to a goal.
+//! Enumerates cheapest four-way walks by tracing distance labels from the goal.
 
 use super::shortest_path_count::{reserved, settle};
 use crate::{
@@ -9,12 +9,12 @@ use crate::{
 /// A nonempty prefix of cheapest walks or `NoPath`, with search statistics.
 pub type AllOptimalPathsResult = Result<SearchOutcome<Vec<Path>, SearchStats>, GridSearchError>;
 
-/// Lists distinct cheapest four-way point sequences, including corner swaps.
-/// Unlike [`crate::YenKShortest`], never fills spare slots with dearer paths.
+/// Lists distinct four-way walks at the minimum cost, counting corner swaps
+/// separately. Unlike [`crate::YenKShortest`], it excludes higher-cost routes.
 #[derive(Debug, Clone, Copy)]
 pub struct AllOptimalPaths {
-    /// Maximum number of paths to materialize. Defaults to 64. Keep this
-    /// small: each path owns every point and ties can grow exponentially.
+    /// Maximum number of paths to materialize (default 64). Each path owns
+    /// its points; the number of cheapest walks can grow exponentially.
     pub max_paths: usize,
 }
 
@@ -29,13 +29,13 @@ impl AllOptimalPaths {
     pub const NAME: &str = "astar-bag";
 
     /// Lists up to `max_paths` cheapest walks on the current grid. Each
-    /// entered cell costs its toll; the start is free. Prices through
-    /// `usize::MAX` are valid. No representable walk gives `NoPath`.
+    /// entered cell costs its toll; the start is free. `NoPath` indicates
+    /// disconnection, a minimum price above `usize::MAX`, or a zero cap.
     ///
-    /// Walk backward depth first from the goal, trying predecessors in
-    /// `+y`, `-y`, `+x`, `-x` order. Each returned path runs start to goal.
-    /// A short list is complete. At the cap, compare its length with
-    /// [`crate::ShortestPathCount::count`] on the same grid and endpoints;
+    /// Depth-first traversal from the goal tries predecessors in `+y`, `-y`,
+    /// `+x`, `-x` order. Each returned path runs from start to goal. A list
+    /// shorter than `max_paths` is complete. At the cap, compare its length
+    /// with [`crate::ShortestPathCount::count`] on the same grid and endpoints;
     /// only an equal, unsaturated count certifies completeness.
     ///
     /// After endpoint validation, a zero cap gives `NoPath` with no visits,
@@ -72,8 +72,8 @@ impl AllOptimalPaths {
             return Ok(SearchOutcome::no_path(stats));
         };
 
-        // A moving trip reached the goal, so zero cannot hit the expansion
-        // cap. Keep polling the same deadline during traversal and copying.
+        // Reaching the goal rules out a zero expansion cap. Checking with
+        // zero visits enforces only the deadline during traversal and copying.
         let timed = request.budget.max_duration.is_some();
         let check_time = || {
             if timed {

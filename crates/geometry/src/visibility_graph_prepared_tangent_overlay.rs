@@ -1,42 +1,10 @@
-//! Private candidate: prepared visibility graph with exact endpoint overlay.
+//! Private obstacle-vertex graph for queries with changing starts and goals.
 //!
-//! # Current implementation
-//!
-//! Prepares **full** undirected walkable edges among obstacle vertices (not a
-//! pruned tangent/reflex subset), then overlays start/goal with complete
-//! incidence. Name retains “tangent” for portfolio identity; true tangent
-//! reduction is future work. Exact cost matches
-//! [`crate::visibility_graph::VisibilityGraph`] under the same predicates.
-//!
-//! # Hypothesis and contract
-//!
-//! A scene-wide tangent/reflex graph prepared once, followed by exact
-//! start/goal overlays, can reduce repeated arbitrary-pair polygon queries
-//! without weakening the Euclidean free-space contract.
-//!
-//! The prepared graph is an immutable validated scene snapshot. Each endpoint
-//! overlay must still validate endpoints and include every necessary direct or
-//! tangent connection; an incomplete overlay is not permission to report a
-//! best-known route as exact.
-//!
-//! # Non-negotiable constraints
-//!
-//! - Query cost and witness must match the established exact polygon solver
-//!   under Condor's floating walkability predicates.
-//! - Changing obstacles, bounds, or endpoint validation rules requires a new
-//!   prepare step; no cached edge may survive across scene identity.
-//! - Preprocess, overlay, query, and fallback work all count toward a claimed
-//!   repeated-query improvement.
-//!
-//! # Evidence and promotion
-//!
-//! Use the ordinary continuous owner route while implementing:
-//! `just test-fast continuous` and `just clippy-target continuous`. Before a
-//! public decision require exact geometry conformance
-//! (`just test-geometry-conformance`) and reproducible repeated-query evidence
-//! through `just bench-continuous-core`; use `just bench-continuous-stress` for
-//! stress workload claims. This candidate integrates into those existing lanes:
-//! it creates no feature, fixture, target, or separate harness route.
+//! Preparation tests all obstacle-vertex pairs, not just tangents. Both the
+//! graph and the endpoint overlay test each pair in one direction and store
+//! accepted edges in both directions. [`PolygonScene::segment_is_walkable`]
+//! can differ in reverse near a grazing contact, so an edge in this graph
+//! does not certify visibility in both directions.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -46,12 +14,7 @@ use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest, PolygonValida
 
 const EPSILON: f64 = 1e-9;
 
-/// Prepares an immutable scene-wide tangent graph for exact pair overlays.
-///
-/// Custom prepare + query API (not a new public trait):
-/// - [`Self::prepare`] builds obstacle-vertex visibility once.
-/// - [`PreparedTangentOverlay::query`] overlays start/goal and runs exact
-///   Dijkstra, matching [`crate::visibility_graph::VisibilityGraph`] costs.
+/// Builds reusable obstacle adjacency without fixing a source.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraphPreparedTangentOverlayBuilder;
 
@@ -59,13 +22,13 @@ impl VisibilityGraphPreparedTangentOverlayBuilder {
     /// Stable portfolio identity for prepared arbitrary-pair polygon queries.
     pub const CANDIDATE_ID: &str = "repeated-polygonal-pair/prepared-tangent-overlay";
 
-    /// Builder identity token.
+    /// Algorithm name shared with the prepared graph.
     #[must_use]
     pub const fn name(&self) -> &'static str {
         "prepared-tangent-overlay"
     }
 
-    /// Snapshot `scene` and materialize undirected walkable edges among obstacle vertices.
+    /// Copies the validated scene and stores undirected obstacle adjacency.
     ///
     /// # Errors
     ///
@@ -87,7 +50,7 @@ impl VisibilityGraphPreparedTangentOverlayBuilder {
     }
 }
 
-/// Immutable prepared tangent graph + exact start/goal overlay queries.
+/// Scene snapshot and obstacle graph. Changes to the input scene require a rebuild.
 #[derive(Debug, Clone)]
 pub struct PreparedTangentOverlay {
     scene: PolygonScene,
@@ -97,17 +60,16 @@ pub struct PreparedTangentOverlay {
 }
 
 impl PreparedTangentOverlay {
-    /// Builder / map identity token.
+    /// Algorithm name shared with the builder.
     #[must_use]
     pub const fn name(&self) -> &'static str {
         "prepared-tangent-overlay"
     }
 
-    /// Exact free-space path for one start–goal pair via endpoint overlay.
+    /// Runs Dijkstra on a copy of the graph augmented with two endpoints.
     ///
-    /// Validates endpoints with the same walkability / sealed-boundary rules as
-    /// the online visibility graph, overlays both points onto the prepared
-    /// tangent graph, and runs Dijkstra for the exact Euclidean polyline.
+    /// Points failing [`PolygonScene::is_walkable`] produce endpoint errors.
+    /// Full validation runs again and returns `NoPath` for sealed endpoints.
     pub fn query(&self, start: Point2, goal: Point2) -> PolygonSearchResult {
         if !self.scene.is_walkable(start) {
             return Err(crate::continuous::PolygonSearchError::InvalidStart { point: start });
@@ -180,11 +142,8 @@ fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(us
     adjacency
 }
 
-/// Overlay start (index 0) and goal (index 1) onto the prepared vertex graph.
-///
-/// Prepared nodes are shifted by +2. Every walkable connection from start/goal
-/// to prepared vertices (and the direct start–goal edge) is included so the
-/// overlay cannot hide a walkable exact witness.
+// Indices 0 and 1 belong to the start and goal, even when either coincides
+// with an obstacle vertex. The prepared graph remains unchanged.
 fn overlay_endpoints(
     prepared: &PreparedTangentOverlay,
     start: Point2,
@@ -198,7 +157,6 @@ fn overlay_endpoints(
 
     let mut adjacency = vec![Vec::new(); nodes.len()];
 
-    // Shift prepared edges by +2.
     for (old_index, neighbors) in prepared.adjacency.iter().enumerate() {
         let new_index = old_index + 2;
         for &(neighbor, cost) in neighbors {
@@ -206,7 +164,6 @@ fn overlay_endpoints(
         }
     }
 
-    // Exact overlay: start and goal to every prepared vertex (and each other).
     for right in 1..nodes.len() {
         if prepared.scene.segment_is_walkable(nodes[0], nodes[right]) {
             let cost = nodes[0].distance_to(nodes[right]);
@@ -214,6 +171,7 @@ fn overlay_endpoints(
             adjacency[right].push((0, cost));
         }
     }
+    // Unlike the direct leg, vertex-to-goal legs are tested opposite to travel.
     for right in 2..nodes.len() {
         if prepared.scene.segment_is_walkable(nodes[1], nodes[right]) {
             let cost = nodes[1].distance_to(nodes[right]);

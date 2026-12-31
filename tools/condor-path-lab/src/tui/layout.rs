@@ -1,4 +1,4 @@
-//! Responsive Path Lab pane geometry.
+//! Responsive Path Lab pane geometry and keyboard focus order.
 
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 
@@ -18,7 +18,8 @@ pub(crate) struct PathLayout {
     pub compact: bool,
 }
 
-/// Computes the exact rectangles used by rendering, focus, and page lengths.
+/// Compact layouts keep the other panes in the focus cycle even when only
+/// the focused pane occupies the body. A loaded timeline adds a focus stop.
 pub(crate) fn path_layout(
     area: Rect,
     requested_focus: PathFocus,
@@ -90,7 +91,7 @@ pub(crate) fn path_layout(
     }
 }
 
-/// Modal rectangle with a usable tiny-terminal fallback.
+/// Centers the overlay or uses the full terminal below 50 columns or 12 rows.
 pub(crate) fn modal_rect(area: Rect) -> Rect {
     if area.width < 50 || area.height < 12 {
         return area;

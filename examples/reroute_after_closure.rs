@@ -1,4 +1,4 @@
-//! Which couriers need new orders when a tile closes before dispatch?
+//! After a tile closes, meet the deadline with the fewest changed courier paths.
 
 use condor::{
     Grid, MapfAgent, MapfAgentPath, MapfObjective, MapfPlan, MapfProblem, Point,
@@ -38,6 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!();
     }
 
+    // Each closure is independent and uses the originally issued plan.
     let quiet = reroute_after_closure(&problem, &issued, 2, p(7))?.expect("old tracks still work");
     assert!(quiet.changed_ids.is_empty());
     println!("Close 7 instead: keep all orders.");

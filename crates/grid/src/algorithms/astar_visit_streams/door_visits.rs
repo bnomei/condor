@@ -1,7 +1,8 @@
-//! Fixed-trip Manhattan A* with up to eight mutable gates. Merge one sorted
-//! stream of offers per possible last gate (including the start). Leave out
-//! offers that another gate matches or beats whatever the tolls are.
-//! An arithmetic decline needs a real search on the session's edited grid.
+//! Live Manhattan A* expansion ranks for a fixed trip with one to eight doors.
+//!
+//! Each source (the start or the last door crossed) supplies a sorted stream
+//! of offers. A quote adjusts the streams for current tolls and counts each
+//! cell once, even when several sources offer it before the goal.
 
 use std::{cmp::Ordering, ops::Range};
 
@@ -19,9 +20,9 @@ type Key = (usize, Word);
 
 /// An owned four-way [`crate::AStar`] trip with one to eight editable doors.
 ///
-/// Prepare once for many door configurations. Use [`Self::quote`] for expansion
-/// ranks and budgets, or [`crate::DoorAtlas`] for unlimited walks alone. For a
-/// short session or small caps, fresh A* may cost less than preparing the index.
+/// Reuse the session across door configurations. [`Self::quote`] reports
+/// expansion ranks and outcomes under expansion caps. For independent path
+/// previews without visit counts or caps, see [`crate::DoorAtlas`].
 pub struct DoorVisits {
     grid: Grid,
     trip: SearchRequest,
@@ -176,8 +177,8 @@ impl Records {
     }
 }
 
-// A cell is missing when another source always makes an equal or better
-// offer there, whatever the gates cost.
+// Offers from one root. Arrivals at other doors are terminal legs, not
+// ordinary entries in the stream used to count visits.
 struct Source {
     h: usize,
     seed: usize,
@@ -224,8 +225,9 @@ impl Source {
     }
 }
 
-// Cells with several offers, similar sets together. Bit-slice positions per
-// block, relative to its first, so one pass tests a word of cells.
+// Group shared cells by their set of sources. Bit-slice positions relative
+// to each lane's first position so prefix masks can be unioned across
+// sources without counting a cell twice.
 #[derive(Default)]
 struct Shared {
     blocks: Vec<Block>,
@@ -301,7 +303,7 @@ impl Shared {
         });
     }
 
-    // Can a cut between these bounds still change this block's count?
+    // A block outside every remaining source interval has a fixed count.
     fn varies(&self, block: &Block, lo: &Cuts, hi: &Cuts) -> bool {
         self.lanes[block.lanes.clone()]
             .iter()
@@ -342,8 +344,8 @@ impl Shared {
     }
 }
 
-// Gates to look back through before keeping an offer. One more dropped only
-// 1.5% of the rest on random boards and saved no time.
+// Additional predecessor gates to check beyond the immediate predecessors.
+// Reaching this limit without proving dominance keeps the offer.
 const DEPTH: usize = 1;
 
 struct Floor<'a, W, C> {
@@ -364,8 +366,8 @@ struct Floor<'a, W, C> {
 }
 
 impl<W: Slot, C: Slot> Floor<'_, W, C> {
-    // The goal keeps its real price and never expands. Other gates are
-    // nominal unit leaves. Neither the source nor the start is reentered.
+    // Entry to the goal costs its real toll and ends the leg. Other doors
+    // are unit-cost leaves. Neither the source nor the start is reentered.
     fn flood(&mut self, source: usize, all: bool) {
         let base = self.entries.len();
         let root = self.roots[source];
@@ -375,7 +377,6 @@ impl<W: Slot, C: Slot> Floor<'_, W, C> {
             legs[source] = None;
         }
         let mut f = self.away[root].get();
-        // Nothing improves on zero, so neither is entered again.
         self.best[self.roots[0]] = W::pack(0);
         self.best[root] = W::pack(0);
         // Goalward unit steps settle at once, depth first in cell order.
@@ -483,10 +484,10 @@ impl<W: Slot, C: Slot> Floor<'_, W, C> {
             .find(|&i| self.entries[i].word.get() == i && self.parents[i] == parent)
     }
 
-    // Can this offer never be the only winner? However the search reached the
-    // gate, compare going on from the gate before it, both at unit tolls. A
-    // dearer gate only adds to its own offers. The earlier gate has a lower
-    // price, so of equal winners the one with the least gate price survives.
+    // Prune only if the start or an earlier source can match or beat the
+    // offer for every arrival at this door. Compare at unit toll: raising
+    // the toll only increases the cost through the door. On ties the earlier
+    // source has the lower arrival cost, so pruning cannot remove every winner.
     fn beaten(&self, source: usize, offer: Offer) -> bool {
         let h = self.away[self.roots[source]].get();
         if let Some(start) = self.find(0, offer.cell)
@@ -924,10 +925,13 @@ pub struct DoorVisitQuote<'a> {
 }
 
 impl DoorVisits {
-    /// Fixes the trip, taking the initial door states from `grid`. Endpoints
-    /// must be open. Supply one to eight distinct in-bounds doors away from
-    /// both endpoints. Changing this list, the trip or other cells requires
-    /// a new session.
+    /// Fixes the trip and takes the initial door states from `grid`.
+    /// Changing the door list, endpoints or other cells requires a new session.
+    ///
+    /// # Errors
+    /// Checks that the start and then the goal are open and in bounds, then
+    /// checks the door count (one to eight). Rejects the first out-of-bounds,
+    /// repeated or endpoint door in list order.
     pub fn new(
         grid: Grid,
         start: Point,
@@ -959,7 +963,12 @@ impl DoorVisits {
     }
 
     /// Replaces all door states in the original order. `None` closes a door;
-    /// a positive price opens or reprices it. A wrong length changes nothing.
+    /// a positive price opens or reprices it. Changing walkability drops the
+    /// grid's reachability index, even if a later edit restores the layout.
+    ///
+    /// # Errors
+    /// A short or long list returns [`DoorVisitsError::WrongDoorCount`]
+    /// without changing the grid.
     pub fn edit(&mut self, prices: &[Option<NonZeroUsize>]) -> Result<(), DoorVisitsError> {
         if prices.len() != self.doors.len() {
             return Err(DoorVisitsError::WrongDoorCount);
@@ -975,10 +984,13 @@ impl DoorVisits {
         Ok(())
     }
 
-    /// Quotes the current trip, or declines if conservative arithmetic bounds
-    /// fail. On `None`, run [`crate::AStar`] on [`Self::grid`] with the same
-    /// trip and requested cap. Only a returned quote with no cost establishes
-    /// disconnection. Large fixed tolls can prevent quotes for the whole session.
+    /// Quotes live expansions on the edited grid. A quote with no cost means
+    /// the endpoints are disconnected, but a capped search may still exhaust
+    /// its budget before reporting that miss.
+    ///
+    /// `None` means the conservative arithmetic bounds failed. Run
+    /// [`crate::AStar`] on [`Self::grid`] with the same trip and cap. Lowering
+    /// door tolls can restore a quote, but large fixed tolls can rule out every quote.
     pub fn quote(&self) -> Option<DoorVisitQuote<'_>> {
         let index = self.index.as_ref()?;
         let mut q = DoorVisitQuote {
@@ -1028,7 +1040,6 @@ impl DoorVisitQuote<'_> {
         self.index.sources[a].key(self.labels[a], x.f, x.word)
     }
 
-    // Most prices differ, so build words only for ties.
     fn earlier(&self, (a, x): (usize, Offer), (b, y): (usize, Offer)) -> bool {
         let (f, g) = (self.labels[a].0 + x.f, self.labels[b].0 + y.f);
         f < g || (f == g && self.key(a, x) < self.key(b, y))
@@ -1064,9 +1075,8 @@ impl DoorVisitQuote<'_> {
         if rank == 0 || rank > self.visits {
             return None;
         }
-        // Weight middles by interval size; each round discards the pivot and,
-        // up to price ties, a quarter of the offers. Coverage equal to rank
-        // can still describe a late duplicate.
+        // Find the earliest key whose prefixes cover `rank` distinct cells.
+        // Equality alone can select a later offer for a cell already counted.
         let mut lo = [0; SOURCES];
         let mut hi = self.ends;
         let mut answer = None;
@@ -1076,7 +1086,8 @@ impl DoorVisitQuote<'_> {
         let mut open: Vec<_> = shared.blocks.iter().collect();
         let mut settled = 0;
         loop {
-            // Any remaining offer is a valid pivot. Prices alone balance it.
+            // Choose a pivot by median estimate weighted by interval size.
+            // The prefix cuts below still compare full tie-breaking keys.
             let mut len = 0;
             let mut weight = 0;
             for i in 0..self.index.sources.len() {
@@ -1119,7 +1130,7 @@ impl DoorVisitQuote<'_> {
                 });
             }
             if open.len() < 12 {
-                continue; // cheaper to recount
+                continue;
             }
             open.retain(|b| {
                 let varies = shared.varies(b, &lo, &hi);

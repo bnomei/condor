@@ -1,4 +1,6 @@
-//! Whole-level dispatch. Never derive the bay pool from named or seeded picks.
+//! Interchangeable Goal previews for one complete `JointMapf` case.
+//! The bay pool comes from all Goal entities, independent of named links or
+//! seeded assignments. Dates and delayed indices follow ascending Goal iid.
 
 use condor_grid::{BayDelayError, BayDelays, MapfTargetAssignment};
 
@@ -78,8 +80,8 @@ pub(super) fn check_level(
     if surface.int_grid_csv.len() > 16_384 || agents.len() > LIMIT || goals.len() > LIMIT {
         return Err("limit 64 Agents, 64 Goals and 16384 cells".into());
     }
-    // Goals have no CaseId. Never borrow another case's bays, or drop an
-    // unselected courier while leaving their bay in play.
+    // Goals are not partitioned by Agent CaseId. Filtering couriers could
+    // leave another case's bays available to the selected Agents.
     let cases = execution_cases(surface, &state.config.agent_identifier);
     if !matches!(cases.as_slice(), [case] if case.agent_iids.len() == agents.len()
         && matches!(selection, CaseSelection::One(id) if id == &case.case_id))
@@ -94,14 +96,20 @@ pub(super) fn check_level(
     Ok(())
 }
 
+/// An assignment bound or the outcome of scheduling at that minimum hop count.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum BayResult {
+    /// Minimum total hop distance and matching only, without a traffic plan.
     BoundOnly,
+    /// A schedule with the fewest one-tick delays, indexed by bay from zero.
     Scheduled { horizon: usize, delayed: Vec<usize> },
+    /// No minimum-hop schedule fits the horizon even if each bay may be one tick late.
     NoRescue { horizon: usize },
 }
 
+/// One Goal's inclusive due tick, assigned Agent, and scheduled walk when
+/// available. Scheduled walks include every wait through the horizon.
 #[derive(Debug, Clone, Serialize)]
 pub struct Bay {
     pub goal_iid: String,

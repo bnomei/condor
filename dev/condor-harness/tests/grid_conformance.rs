@@ -1,8 +1,5 @@
-//! Grid **conformance** corpus: uniform/weighted cases, atlas keys, community-derived packs.
-//!
-//! Correctness and scenario-pack materialization for discrete grid search (including
-//! preprocessed HPA* and weighted packs). Loads harness-owned fixtures only; does not
-//! write capture reports or resolve Criterion estimates under `target/condor/`.
+//! Four-way path validity and cost on uniform, weighted and community-derived grids.
+//! Separate cases check HPA* costs against A* and preserve Atlas map and scenario keys.
 
 use condor_grid::Point;
 use condor_harness::{

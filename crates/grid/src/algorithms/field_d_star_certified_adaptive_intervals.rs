@@ -1,23 +1,9 @@
-//! Private candidate: certified adaptive intervals for Field D*.
+//! Private cost certificates derived from [`FieldDStar`] outcomes.
 //!
-//! **Hypothesis:** adaptive intervals with explicit lower/upper-bound
-//! certificates can provide a quality-governed mode without overstating
-//! boundedness.
-//!
-//! **Non-negotiable behavior:** each result carries reproducibly checkable
-//! bounds via private [`CertifiedAdaptiveIntervalResult`] +
-//! [`check_certificate`]. This is **not** bare
-//! [`crate::InterpolatedGridReplanner`] Found parity with Field D*.
-//!
-//! **Certificate algebra (closed):**
-//! - **Found** (goal-feasible): `lower = 0`, `goal_cost_upper = Some(path_cost)`,
-//!   path cost in interval.
-//! - **Partial / Fallback** (non-goal witness): `lower = 0`, `goal_cost_upper = None`
-//!   (no finite upper on s→g OPT), `path_cost = Some(witness)` for the non-goal path.
-//! - **NoPath**: `lower = 0`, `goal_cost_upper = None`, `has_path = false`.
-//!
-//! **Evidence and promotion:** ordinary `replanning` while developing; remains
-//! private.
+//! The lower bound is always zero. Only a goal-reaching path supplies a
+//! goal-cost upper bound. Partial and fallback paths retain their own costs;
+//! `NoPath` has neither a path cost nor an upper bound. These intervals do
+//! not establish optimality.
 
 use crate::{
     algorithms::field_d_star::FieldDStar,
@@ -30,43 +16,44 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// Quality class for a certified result, including explicit NoPath.
+/// Distinguishes goal-reaching paths, non-goal witnesses and missing paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CertifiedQuality {
-    /// Feasible s→g path with a finite goal-cost upper bound claim.
+    /// A path to the requested goal supplies the upper bound.
     Found,
-    /// Path witness exists but is not a full goal-feasible certificate.
+    /// The path ends at a reachable cell short of the goal.
     PartialPath,
-    /// Secondary/fallback witness after primary certification failed.
+    /// The best reachable target is the start cell, so the path contains only the start.
     Fallback,
-    /// No path witness; no finite goal-cost upper bound.
+    /// No path witness of any kind.
     NoPath,
 }
 
-/// Private bound-bearing result for certified adaptive intervals.
+/// Costs and endpoint metadata for one solve, without the path geometry.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CertifiedAdaptiveIntervalResult {
-    /// Outcome quality (never conflates NoPath with Fallback).
+    /// Field D* outcome, including `NoPath` when there is no witness.
     pub quality: CertifiedQuality,
-    /// Admissible lower bound on true s→g cost (0 for this candidate).
+    /// Lower bound on the cost of reaching the requested goal.
     pub lower_bound: f64,
-    /// Finite upper bound on **goal-feasible** OPT only when `goal_feasible`.
-    /// `None` means no finite claim on s→g optimal cost (NoPath / Partial / Fallback).
+    /// Cost of the goal-reaching path, or `None` for all other outcomes.
     pub goal_cost_upper: Option<f64>,
     /// Continuous start used for the certificate.
     pub start: Point2,
-    /// Continuous goal used for the certificate.
+    /// Requested goal, even when the witness ends elsewhere.
     pub goal: Point2,
     /// Whether a path witness of any quality was produced.
     pub has_path: bool,
-    /// True only for Found (feasible s→g path).
+    /// True only for [`CertifiedQuality::Found`].
     pub goal_feasible: bool,
     /// Reported path/witness cost when `has_path`.
     pub path_cost: Option<f64>,
 }
 
-/// Returns `true` when the certificate is internally consistent under the
-/// closed algebra in the module docs. Overstated goal-feasible bounds fail.
+/// Checks the quality flags, finite costs and interval comparisons within `1e-9`.
+///
+/// This checks internal consistency only. It does not inspect the grid, verify
+/// that a path reaches the stated goal, or prove the lower bound admissible.
 #[must_use]
 pub fn check_certificate(result: &CertifiedAdaptiveIntervalResult) -> bool {
     if !result.lower_bound.is_finite() {
@@ -90,14 +77,12 @@ pub fn check_certificate(result: &CertifiedAdaptiveIntervalResult) -> bool {
             if result.lower_bound > upper + 1e-9 {
                 return false;
             }
-            // Path cost must not fall outside claimed goal-feasible bounds.
             if cost + 1e-9 < result.lower_bound || cost - 1e-9 > upper {
                 return false;
             }
             true
         }
         CertifiedQuality::PartialPath | CertifiedQuality::Fallback => {
-            // Non-goal witnesses must not advertise a finite s→g OPT upper.
             if result.goal_feasible || result.goal_cost_upper.is_some() {
                 return false;
             }
@@ -118,7 +103,10 @@ pub fn check_certificate(result: &CertifiedAdaptiveIntervalResult) -> bool {
     }
 }
 
-/// Certified adaptive-interval search engine (private API, not bare Field D*).
+/// Recomputes a certificate from Field D* after edits to a fixed-endpoint request.
+///
+/// Edits update both grid snapshots. Previously returned certificates describe
+/// the snapshot at search time and are not updated or reused.
 pub struct FieldDStarCertifiedAdaptiveIntervals {
     support: FieldDStar,
     grid: Option<Grid>,
@@ -130,8 +118,7 @@ impl FieldDStarCertifiedAdaptiveIntervals {
     pub const CANDIDATE_ID: &str =
         "interpolated-dynamic-replanning/C002-certified-adaptive-intervals";
 
-    /// Scaffold constructor: wraps a cold [`FieldDStar`] support engine with no
-    /// session grid or request until the first certified search.
+    /// Starts without a grid or request. Edits before the first search have no effect.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -141,7 +128,8 @@ impl FieldDStarCertifiedAdaptiveIntervals {
         }
     }
 
-    /// Certified search: support solve + bound-bearing certificate.
+    /// Replaces the snapshot and request before Field D* validates the endpoints.
+    /// An invalid endpoint returns an error rather than a `NoPath` certificate.
     pub fn search_certified(
         &mut self,
         grid: &Grid,
@@ -153,7 +141,8 @@ impl FieldDStarCertifiedAdaptiveIntervals {
         Ok(certificate_from_outcome(request, &outcome))
     }
 
-    /// Replan with certificates after updates.
+    /// Searches the edited snapshot, returning `NotInitialized` before the
+    /// first [`Self::search_certified`] call.
     pub fn replan_certified(
         &mut self,
     ) -> Result<CertifiedAdaptiveIntervalResult, crate::InterpolatedSearchError> {
@@ -164,8 +153,7 @@ impl FieldDStarCertifiedAdaptiveIntervals {
         Ok(certificate_from_outcome(request, &outcome))
     }
 
-    /// Scaffold grid edit: mirrors walkability into the session clone and support
-    /// engine; certificates are recomputed only on the next certified search/replan.
+    /// Changes walkability for the next replan, ignoring out-of-bounds cells.
     pub fn update_cell(&mut self, point: Point, cell: Cell) {
         if let Some(grid) = &mut self.grid {
             let _ = grid.set_cell(point, cell);
@@ -173,8 +161,7 @@ impl FieldDStarCertifiedAdaptiveIntervals {
         self.support.update_cell(point, cell);
     }
 
-    /// Scaffold cost edit: mirrors `traversal_cost` into the session clone and
-    /// support engine; does not re-emit a certificate until replan/search.
+    /// Sets an open cell's cost per unit length for the next replan.
     pub fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError> {
         if let Some(grid) = &mut self.grid {
             grid.set_traversal_cost(point, cost)?;
@@ -210,7 +197,6 @@ fn certificate_from_outcome(
         Some(InterpolatedPathOutcomeKind::PartialPath) => CertifiedAdaptiveIntervalResult {
             quality: CertifiedQuality::PartialPath,
             lower_bound: 0.0,
-            // Non-goal witness: no finite upper on s→g OPT.
             goal_cost_upper: None,
             start: request.start,
             goal: request.goal,
@@ -283,7 +269,6 @@ mod tests {
         };
         assert!(!check_certificate(&overstated));
 
-        // Partial must not advertise a finite goal OPT upper.
         let bad_partial = CertifiedAdaptiveIntervalResult {
             quality: CertifiedQuality::PartialPath,
             lower_bound: 0.0,
@@ -335,7 +320,6 @@ mod tests {
         assert_ne!(cert.quality, CertifiedQuality::Found);
         assert!(!cert.goal_feasible);
         assert!(cert.goal_cost_upper.is_none());
-        // NoPath is a first-class quality, not Fallback.
         if !cert.has_path {
             assert_eq!(cert.quality, CertifiedQuality::NoPath);
         }
@@ -351,7 +335,7 @@ mod tests {
         let cert = certified
             .search_certified(&grid, request)
             .expect("valid endpoints");
-        // Fully cut 1D corridor: no path of any quality.
+        // An isolated start can still produce a start-only fallback.
         if cert.quality == CertifiedQuality::NoPath {
             assert!(check_certificate(&cert));
             assert!(!cert.has_path);

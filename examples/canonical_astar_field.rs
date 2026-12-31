@@ -1,4 +1,4 @@
-//! Issue the same walks as fresh A* from several starts, then change the map.
+//! Preserve A* tie-breaking for many starts sharing one goal. Rebuild after edits.
 
 use condor::{AStar, CanonicalAStarField, Pathfinder, Point, SearchRequest};
 

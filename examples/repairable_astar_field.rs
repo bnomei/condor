@@ -1,4 +1,4 @@
-//! Dispatch several patrols to a depot after a gate discount changes a tie.
+//! Repair a shared-goal A* field when a toll change alters the route but not its cost.
 
 use std::num::NonZeroUsize;
 
@@ -11,7 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut patrols = RepairableAStarField::new(&town, depot)?;
     let before = patrols.query(bridge)?.unwrap();
 
-    // The field owns its snapshot. Send it the changes, in order.
+    // The field owns a separate snapshot. The last edit to the gate wins.
     town.set_traversal_cost(gate, 3)?;
     patrols.apply(&[(gate, None), (gate, NonZeroUsize::new(3))])?;
     let after = patrols.query(bridge)?.unwrap();
@@ -20,7 +20,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(after.steps()[1], p(1, 4));
     println!("Same fare {}, now take the left rail", after.cost());
 
-    // Compare with rebuilding once for all starts and searching once per start.
     let rebuilt = CanonicalAStarField::new(&town, depot)?;
     for start in [bridge, p(0, 2), p(3, 1)] {
         let walk = patrols.query(start)?;

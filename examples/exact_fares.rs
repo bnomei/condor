@@ -1,4 +1,4 @@
-//! Which vouchers can a courier spend exactly, without visiting a tile twice?
+//! Count loopless routes at nine exact fares: the minimum and the next eight prices.
 
 use condor::{FareCount, FareLimits, FareMenu, Grid, Point};
 

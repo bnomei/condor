@@ -1,29 +1,17 @@
-//! Mutable LDtk Path Lab for Condor's public planar solvers.
+//! Path Lab runs Condor's planar solvers and previews on LDtk 1.5.3 projects.
 //!
-//! Loads one LDtk 1.5.3 project, resolves its implicit root levels or sole
-//! explicit world, edits supported authored values in place, runs every runnable
-//! public planar solver, and plays returned routes on a heat-tinted canvas.
-//!
-//! Does not run benchmarks, write Condor sidecars, expose private candidates, or
-//! synthesize internal search-expansion frames.
+//! The TUI edits one active level and plays back returned routes. The headless
+//! runner profiles selected levels without saving changes. Both read root
+//! levels or a single explicit world through [`WorldSession`].
 
-/// Application workspace state, mode machine, and session glue.
 pub mod app;
-/// Colon-command parsing (`:w`, `:set`, `:reroll-goals`, …).
 pub mod command;
-/// Level contract / meta types stamped into committed corpus LDtk levels.
 pub mod corpus;
-/// LDtk 1.5.3 document load, validation, mutation, and Agent→Goal assignment.
 pub mod document;
-/// Route timeline playback for solved agent paths.
 pub mod playback;
-/// Project LDtk levels into grid / polygon / navmesh solver inputs.
 pub mod projection;
-/// Headless `--run` mode: level/agent selectors and compact JSON profiles.
 pub mod run;
-/// Public planar solver registry, batch runs, and compatibility gates.
 pub mod solver;
-/// Ratatui terminal UI: input routing, frame render, terminal lifecycle.
 pub mod tui;
 
 pub use app::{App, Mode, WorkspaceState};

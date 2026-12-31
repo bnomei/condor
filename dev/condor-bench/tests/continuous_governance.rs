@@ -1,8 +1,5 @@
-//! Continuous **governance** smoke without the published facade dependency path.
-//!
-//! Lightweight owner-crate probe that continuous solvers report visit stats and
-//! found outcomes. Distinct from corpus conformance (`geometry_conformance`) and
-//! full capture report writers (`continuous_capture`).
+//! Checks the `SearchVisitStats` node count for `TopologicalFractureSearch`
+//! on an obstacle-free scene without writing a capture report.
 
 #[test]
 fn continuous_governance_smoke_tracks_direct_solver_work_without_the_facade() {

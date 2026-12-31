@@ -1,4 +1,7 @@
-//! Print weighted A* behavior on a non-uniform traversal-cost grid.
+//! Compare A* and Dijkstra paths on a weighted grid in a Markdown report.
+//! Both weighted benchmark reports must contain timings for the selected
+//! scenario (default `weighted-warehouse-lanes-24x18`). Pass an output path
+//! after the scenario ID to override the default under `target/condor/inspections/`.
 
 use std::{
     env,

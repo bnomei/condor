@@ -1,3 +1,7 @@
+//! Report contracts for selected scenarios from the v2 any-angle promotion corpus.
+//! Oracle rows omit timing. Prepared rows record admission even when no Criterion
+//! estimates are available.
+
 use std::{
     collections::BTreeMap,
     env, fs,

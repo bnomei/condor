@@ -1,4 +1,5 @@
-//! Emit the interpolated replanning catalog as JSON.
+//! Export interpolated replanning targets without replaying their traces.
+//! The optional first argument sets the JSON output path.
 
 use std::{
     env,
@@ -30,7 +31,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Writes the interpolated replanning capture catalog JSON to `output_path`.
+/// Write each family's foundation and Field D* targets with their pack and evidence IDs.
 pub fn capture_catalog(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let rows = InterpolatedReplanningCaptureCatalog::catalog()
         .iter()

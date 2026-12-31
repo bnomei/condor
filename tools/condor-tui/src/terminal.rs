@@ -1,9 +1,5 @@
-//! Crossterm alternate-screen session lifecycle for Ratatui tools.
-//!
-//! Enter enables raw mode and the alternate screen (mouse capture off). Drop
-//! restores the host terminal. Path Lab may [`TerminalSession::suspend`] for an
-//! external editor and [`TerminalSession::resume`] afterward. Poll timeouts stay
-//! app-owned.
+//! Crossterm raw mode and alternate-screen management for Ratatui.
+//! Each tool owns its event loop and polling interval.
 
 use std::io::{self, Stdout};
 
@@ -14,19 +10,26 @@ use crossterm::{
 };
 use ratatui::{Terminal, backend::CrosstermBackend};
 
-/// Owned Ratatui terminal plus restore-on-drop host terminal lifecycle.
+/// Guards the stdout terminal while a full-screen UI is active.
+///
+/// Dropping the session attempts to leave the alternate screen, show the
+/// cursor, and disable raw mode. Cleanup errors are ignored. Path Lab can
+/// temporarily yield the terminal to an editor with [`Self::suspend`].
 pub struct TerminalSession {
     terminal: Terminal<CrosstermBackend<Stdout>>,
+    // These flags track cleanup obligations, not the terminal state during suspension.
     raw_mode: bool,
     alternate_screen: bool,
-    /// True after a successful suspend until resume (or Drop restore).
     suspended: bool,
 }
 
 impl TerminalSession {
-    /// Enters raw mode + alternate screen and builds a Crossterm backend terminal.
+    /// Enters raw mode and the alternate screen without enabling mouse capture.
     ///
-    /// On partial failure, completed steps are rolled back before returning Err.
+    /// # Errors
+    ///
+    /// Returns the original setup error after attempting to undo completed
+    /// steps. Failure to clear the initial screen does not prevent entry.
     pub fn enter() -> io::Result<Self> {
         enable_raw_mode()?;
         if let Err(error) = execute!(io::stdout(), EnterAlternateScreen) {
@@ -51,14 +54,19 @@ impl TerminalSession {
         Ok(session)
     }
 
-    /// Mutable access for draw / clear / show_cursor in the app loop.
+    /// Borrows the terminal for drawing while the session is active.
     pub fn terminal_mut(&mut self) -> &mut Terminal<CrosstermBackend<Stdout>> {
         &mut self.terminal
     }
 
-    /// Leaves alternate screen and raw mode so a child editor can own the TTY.
+    /// Yields the main screen and normal input mode to a child editor.
+    /// Repeated calls while suspended have no effect.
     ///
-    /// Drop still restores if the process exits before [`Self::resume`].
+    /// # Errors
+    ///
+    /// If disabling raw mode, leaving the alternate screen, or showing the
+    /// cursor fails, the session is not marked suspended. Drop it for cleanup
+    /// rather than calling [`Self::resume`].
     pub fn suspend(&mut self) -> io::Result<()> {
         if self.suspended {
             return Ok(());
@@ -66,11 +74,15 @@ impl TerminalSession {
         disable_raw_mode()?;
         execute!(self.terminal.backend_mut(), LeaveAlternateScreen, Show)?;
         self.suspended = true;
-        // Keep raw_mode/alternate_screen true so Drop can restore a hung path.
         Ok(())
     }
 
-    /// Re-enters raw mode and alternate screen after an external editor exits.
+    /// Reclaims the terminal after the editor exits. Does nothing if active.
+    ///
+    /// # Errors
+    ///
+    /// If entering raw mode, switching screens, or clearing fails, the
+    /// session stays marked suspended even if some steps succeeded.
     pub fn resume(&mut self) -> io::Result<()> {
         if !self.suspended {
             return Ok(());
@@ -84,8 +96,8 @@ impl TerminalSession {
 
     fn restore(&mut self) {
         if self.suspended {
-            // Host may already be cooked/main from suspend; best-effort re-sync
-            // before the normal leave path so Drop always ends cooked+main.
+            // A failed resume can leave either mode active. Try to re-enter
+            // both before using the same cleanup path as an active session.
             let _ = enable_raw_mode();
             let _ = execute!(io::stdout(), EnterAlternateScreen);
             self.suspended = false;

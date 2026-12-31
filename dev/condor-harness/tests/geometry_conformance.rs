@@ -1,8 +1,6 @@
-//! Continuous **geometry conformance**: polygon scenes, visibility graph, SPM, TFS.
-//!
-//! Corpus-backed correctness for polygonal free-space solvers against starter and
-//! stress packs owned by the harness. Not Criterion capture; continuous capture
-//! evidence is assembled in `condor-bench`.
+//! Compare visibility graph and topological fracture search costs and reachability
+//! with the starter and stress polygon fixtures. Shortest path map checks use
+//! only the starter scenes.
 
 #[path = "geometry_conformance/polygon_scenes.rs"]
 mod polygon_scenes;

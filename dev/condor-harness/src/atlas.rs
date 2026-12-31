@@ -1,22 +1,22 @@
-//! Moving AI Benchmarks (`.map` / `.scen`) loader for the benchmark harness.
+//! Embedded Moving AI `.map` and `.scen` assets for the `atlas` generator.
 //!
-//! Closed embedded atlas used when scenario packs select the `atlas` generator
-//! or when tools need a single map/scenario pair via `load_atlas_request`.
-//! The loader accepts only the four logical Moving AI keys retained in the
-//! scenario manifests; it never interprets filesystem paths. This is **not** the community-derived atlas
-//! (`condor_bench::community_benchmark_atlas`), which only cites upstream suites.
+//! The four `fixtures/atlas/` keys name the `tiny` and `large` map/scenario
+//! pairs embedded from `fixtures/grid/moving-ai-atlas/`. They are provenance
+//! labels, not filesystem paths. The community-derived fixtures have a separate
+//! catalog in `condor_bench::community_benchmark_atlas`.
 //!
-//! # Untrusted input bounds
+//! # Parser limits
 //!
 //! | Surface | Limit |
 //! |---------|-------|
 //! | Map width/height | `AtlasMap::MAX_MAP_DIMENSION` (65536) |
 //! | Map cells | `AtlasMap::MAX_MAP_CELLS` (16_777_216) |
-//! | Header line | 1024 bytes |
+//! | Map header line | 1024 bytes |
 //! | Map row | `width * 4 + 16` bytes |
-//! | Scenario line | 8192 bytes |
+//! | Scenario line, including the header | 8192 bytes |
 //!
-//! Oversized dimensions or overlong lines fail before buffering the full row.
+//! Dimensions are checked before grid allocation. Line limits exclude `\n`
+//! but count any trailing `\r` before it is stripped.
 
 use std::io::{BufRead, Cursor};
 
@@ -123,8 +123,8 @@ impl AtlasMap {
     ///
     /// # Errors
     ///
-    /// Returns [`ArtifactLoadError`] for I/O, decoding, header, dimension, or
-    /// grid materialization failures.
+    /// Returns [`ArtifactLoadError`] for unknown keys, malformed headers or rows,
+    /// exceeded parser limits, or grid construction failures.
     pub fn load(logical_key: &str) -> Result<Self, ArtifactLoadError> {
         atlas_asset(logical_key)
             .and_then(|bytes| Self::load_reader(Cursor::new(bytes)))
@@ -155,7 +155,7 @@ impl AtlasMap {
                     width = value.parse()?;
                 }
                 "map" => break,
-                // Includes `type` (usually octile); other keys are ignored.
+                // The map's `type` header does not select Condor's movement model.
                 _ => {}
             }
         }
@@ -217,7 +217,6 @@ impl AtlasMap {
                     '@' | 'O' | 'T' | 'W' => {
                         grid.set_cell(Point::new(x, y), Cell::Blocked)?;
                     }
-                    // Unknown glyphs are blocked (only `.`, `G`, `S` are passable).
                     _ => {
                         grid.set_cell(Point::new(x, y), Cell::Blocked)?;
                     }
@@ -249,8 +248,8 @@ impl AtlasScenario {
     ///
     /// # Errors
     ///
-    /// Returns [`ArtifactLoadError`] for I/O, decoding, bounds, or field parsing
-    /// failures in the selected scenario line.
+    /// Returns [`ArtifactLoadError`] for an unknown key, missing row, overlong
+    /// or undecodable line, or malformed fields in the selected row.
     pub fn load_line(logical_key: &str, line_index: usize) -> Result<Self, ArtifactLoadError> {
         atlas_asset(logical_key)
             .and_then(|bytes| Self::load_line_reader(Cursor::new(bytes), line_index))
@@ -309,10 +308,11 @@ impl AtlasScenario {
     }
 }
 
-/// Loads a map and scenario pair into a [`Grid`], [`SearchRequest`], and optimal-length reference.
+/// Pairs an embedded map with the endpoints and reference length from a scenario row.
 ///
-/// Combines [`AtlasMap::load`] and [`AtlasScenario::load_line`]; returns the
-/// third value for benchmark provenance, not solver input validation.
+/// The keys resolve independently. This does not check the row's map name,
+/// dimensions, or endpoint reachability. The length is provenance, not a
+/// reference cost for Condor's four-way search.
 ///
 /// # Errors
 ///

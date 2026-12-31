@@ -1,12 +1,7 @@
-//! Flow-field story corpus adapters for multi-agent same-goal amortization evidence.
+//! Same-goal scenarios for comparing one flow-field build with per-agent searches.
 //!
-//! Loads `fixtures/grid/flow-field-story.toml`, materializes deterministic grids via
-//! [`crate::grid::generators`], and re-exports the public flow-field runtime surface from
-//! `condor_grid`. Thesis rows encode expected amortization wins; anti-thesis rows guard
-//! against false positives.
-//!
-//! Do not place Criterion capture or scorecard rows here — story execution lives in tests /
-//! story gates; bench catalogs only cite coverage.
+//! The loader builds a temporary field to check that every start reaches the
+//! goal. It returns the grid and endpoints, not the precomputed field.
 
 pub use condor_grid::flow_field::*;
 
@@ -28,18 +23,16 @@ pub struct FlowFieldStoryPack {
     pub scenarios: Vec<FlowFieldScenario>,
 }
 
-/// One map + goal + agent start list for flow amortization evidence.
+/// A shared goal and the agents that query it on one generated grid.
 #[derive(Debug, Clone)]
 pub struct FlowFieldScenario {
     /// Stable scenario identifier.
     pub scenario_id: String,
-    /// Story family label (open / warehouse / rooms, etc.).
+    /// Layout family recorded in the flow-field report.
     pub family: String,
     /// Shared layout identity when multiple scenarios reuse a map.
     pub map_id: String,
-    /// Grid width.
     pub width: usize,
-    /// Grid height.
     pub height: usize,
     /// Shared goal used to build the flow field.
     pub goal: Point,
@@ -47,7 +40,7 @@ pub struct FlowFieldScenario {
     pub agent_starts: Vec<Point>,
     /// Materialized grid after applying the scenario generator.
     pub grid: Grid,
-    /// Whether this scenario is a thesis (expect amortization win) row.
+    /// The fixture's expectation of amortizing the build cost, not a timing result.
     pub thesis: bool,
 }
 
@@ -88,8 +81,9 @@ fn default_thesis_true() -> bool {
 ///
 /// # Errors
 ///
-/// Returns [`ArtifactLoadError`] when the embedded story manifest is malformed
-/// or one of its scenarios is invalid.
+/// Returns [`ArtifactLoadError`] for malformed or unsupported manifests, grid
+/// or field construction failures, empty start lists, or starts that cannot
+/// reach the goal.
 pub fn load_flow_field_story_pack() -> Result<FlowFieldStoryPack, ArtifactLoadError> {
     load_flow_field_story_pack_inner().map_err(ArtifactLoadError::flow_field)
 }

@@ -1,9 +1,8 @@
-//! Any-angle **oracle** and promotion-corpus differentials (conformance lane).
+//! Any-angle reachability, segment legality and path costs on fixtures and generated grids.
 //!
-//! Opt-in exactness evidence against the independent corner-visibility oracle:
-//! Theta*/Lazy Theta*/Anya parity, prepared any-angle graph parity, and the
-//! baseline promotion corpus. Not a Criterion capture or report-writer target;
-//! heavy oracle cases stay behind `just test-oracle` / named filters.
+//! Anya delegates to the visibility graph oracle. Prepared searches are also
+//! compared with a sampling oracle. The `v2-no-path` fixtures expect Theta* and
+//! Lazy Theta* to miss routes that the visibility graph finds.
 
 use condor_core::Point2;
 use condor_grid::{AnyAnglePathfinder, AnyAngleSearchRequest, Grid, LazyThetaStar, ThetaStar};

@@ -1,18 +1,5 @@
-//! Private candidate contract: depth-first search for static 4-connected grids.
-//!
-//! **Hypothesis:** a plain iterative DFS gives the cheapest possible "any path"
-//! answer on open maps where path quality does not matter (existence probes,
-//! maze-like corridors), undercutting BFS frontier memory.
-//!
-//! **Non-negotiable behavior:** standard invalid/found/no-path outcome, budget
-//! enforcement through [`BudgetWatch`], and no optimality claim: the returned
-//! path is *a* path, not a shortest one. Prefer [`super::bfs::Bfs`] whenever hop
-//! optimality matters.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route
-//! (`just test-fast grid_core`, `just clippy-target grid_core`); promotion
-//! requires end-to-end evidence that the non-optimal answer has a real consumer.
-//! This remains private: no feature, fixture, target, or separate harness route.
+//! Iterative depth-first search candidate for finding any cardinal path.
+//! Use [`super::bfs::Bfs`] when the path must minimize hop count.
 
 use crate::{
     grid::Grid,
@@ -20,10 +7,10 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: unweighted 4-connected depth-first search.
+/// Returns a path priced in hops, ignoring traversal costs.
 ///
-/// Cost model: unit hop count; ignores `traversal_cost`. **Not optimal** — it
-/// returns the first path discovered in fixed axis order.
+/// Neighbors enter the stack in [`Grid::neighbors4`] order. The first push
+/// fixes a cell's parent, but visits count pops through the goal.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dfs;
 

@@ -1,107 +1,10 @@
-//! Private candidate: rooted portal-interval search for exact navmesh routing.
+//! Private TRA* candidate that ranks cell corridors by sampled portal crossings.
 //!
-//! # Lifecycle (pinned)
-//!
-//! This candidate uses the existing [`crate::PreparedNavmeshBuilder`] lifecycle
-//! only: preprocess clones one validated static [`crate::Navmesh`] into an
-//! immutable prepared map, then many `search` calls share that snapshot. It is
-//! **not** an online [`crate::NavmeshPathfinder`]. Availability changes require
-//! a new static materialization and a fresh preprocess; prepared maps are never
-//! patched in place.
-//!
-//! # Hypothesis
-//!
-//! A rooted portal-interval search may remain exact on larger or more obstructed
-//! meshes where an explicit portal-corner graph becomes dense, by expanding
-//! continuous portal intervals instead of only discrete corner vertices.
-//!
-//! # Deliverable-0: successor and dominance invariants
-//!
-//! These invariants are the correctness contract for interval expansion. Search
-//! must not discard an optimal reachable interval; pruning is allowed only when
-//! dominance is proven under this model.
-//!
-//! ## Interval state
-//!
-//! An open search node is a **rooted portal interval**:
-//!
-//! - `from_cell` / `to_cell` — directed portal crossing into `to_cell`
-//! - `[lo, hi] ⊂ [0, 1]` — parametric coverage along the portal segment
-//!   `start → end` (inclusive endpoints)
-//! - `apex` — continuous entry point on that portal used as the parent for the
-//!   next Euclidean step (typically the closest point on the covered subsegment
-//!   to the previous apex, or a midpoint of the interval)
-//! - `g` — path cost from the query start to `apex` (Euclidean polyline length
-//!   along accepted apexes)
-//! - `cells` — ordered cell sequence witnessing the root-to-here corridor
-//!
-//! The start node is a synthetic root at the start cell with `g = 0`,
-//! `apex = start`, and empty portal interval (no incoming portal).
-//!
-//! ## Successor generation
-//!
-//! From a settled interval that lands in cell `C` with apex `A`:
-//!
-//! 1. Enumerate prepared neighbors `N` of `C` via the directed portal `P`.
-//! 2. Skip neighbors already present in the cell path when forming simple
-//!    corridors (no cell re-entry in the witness chain).
-//! 3. Project `A` onto `P` to form candidate entry points; each candidate yields
-//!    a successor interval on `P` with full or partial parametric coverage
-//!    `[lo, hi]`, new apex `A'`, and `g' = g + ‖A' − A‖`.
-//! 4. Every generated successor increments the successor counter (evidence that
-//!    interval expansion ran; not a thin Pathfinder wrap).
-//!
-//! Successors must preserve reachability: if a continuous path from `A` through
-//! free space can cross any open subsegment of `P`, that subsegment must appear
-//! in some generated successor (or a covering superseding interval).
-//!
-//! ## Dominance pruning
-//!
-//! Let `I` and `J` be intervals on the **same directed portal** `(from, to)`.
-//!
-//! `I` **dominates** `J` when all of the following hold:
-//!
-//! 1. Coverage: `I.lo ≤ J.lo` and `I.hi ≥ J.hi` (I covers J's portal range).
-//! 2. Cost: `I.g ≤ J.g + ε` (I is not more expensive to its apex).
-//! 3. Apex consistency: the apex of `I` can serve as a parent for any point in
-//!    `J`'s coverage without increasing `g` beyond `J.g` under the Euclidean
-//!    step model used by successor generation (for equal coverage, lower `g`
-//!    alone is sufficient).
-//!
-//! When `I` dominates `J`, `J` is pruned and must not be expanded. Pruning must
-//! **never** discard an interval that is the unique carrier of an optimal
-//! reachable apex on any open subsegment of the portal.
-//!
-//! Symmetric incomparability: if neither covers the other, or the lower-cost
-//! interval has strictly smaller coverage, **both** are retained.
-//!
-//! ## Goal settlement and witness
-//!
-//! When an interval's `to_cell` is a goal-containing cell (or the root cell when
-//! start and goal share a cell), the search may settle. The cell sequence from
-//! the winning interval is materialized into a [`crate::navmesh::corridor::NavmeshCorridor`],
-//! funnel string-pulled, and accepted only when
-//! [`Navmesh::path_is_walkable`](crate::Navmesh::path_is_walkable) holds on the
-//! returned polyline. Invalid endpoints remain typed errors; disconnected cell
-//! graphs remain valid no-path outcomes.
-//!
-//! # Non-negotiable constraints
-//!
-//! - Successor generation and dominance pruning obey the invariants above.
-//! - Preserve endpoint validation, valid no-path classification, and a fully
-//!   walkable start-to-goal witness.
-//! - Prepared maps remain immutable; availability updates require a new static
-//!   materialization and preprocess step.
-//!
-//! # Evidence and promotion
-//!
-//! Use `just test-navmesh-lib` and `just clippy-navmesh-lib` while working.
-//! Before promotion, require navmesh conformance (`just test-navmesh-conformance`),
-//! oracle differential parity (`just test-navmesh-oracles` or one declared
-//! `just test-navmesh-oracle <test>` case), and a measured scalability advantage
-//! on declared stress families through `just bench-navmesh-prepared` when using
-//! the prepared lifecycle. This candidate must first be integrated into that
-//! existing benchmark lane; it does not create its own.
+//! Each directed cell pair uses its first opening in mesh order. Full and half
+//! intervals label samples for pruning, not continuous visibility from the start.
+//! Queue costs stop at the sampled crossing, excluding the final leg to the
+//! goal. The first label popped for the goal cell supplies only the cell sequence
+//! for a midpoint funnel, not a shortest-path guarantee.
 
 use std::collections::{BTreeMap, BinaryHeap};
 
@@ -115,10 +18,7 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
-/// Prepared portal-interval search builder (private candidate).
-///
-/// Pins the multi-query lifecycle to [`PreparedNavmeshBuilder`]: preprocess once
-/// on a static mesh, then search many times against the immutable snapshot.
+/// Reuses TRA* adjacency for portal-interval expansion.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarPortalIntervalSearchBuilder;
 
@@ -126,7 +26,6 @@ impl TRAStarPortalIntervalSearchBuilder {
     /// Stable portfolio id for the rooted portal-interval candidate.
     pub const CANDIDATE_ID: &str = "exact-navmesh-routing/C002-portal-interval-search";
 
-    /// Returns a builder instance (same as [`Default`]).
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -146,49 +45,40 @@ impl PreparedNavmeshBuilder for TRAStarPortalIntervalSearchBuilder {
     }
 }
 
-/// Immutable prepared map that expands rooted portal intervals at search time.
-///
-/// Preprocess clones adjacency via base TRA*. Query runs interval successor
-/// generation and dominance pruning, then corridor materialization + funnel for
-/// a walkable Euclidean witness.
+/// Prepared mesh snapshot. The interval queue and pruning tables belong to one query.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarPortalIntervalSearch {
     prepared: PreparedTRAStar,
 }
 
-/// Counters proving interval expansion (not a Pathfinder-only thin wrap).
+/// Interval generation and pruning counts for one search.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct IntervalSearchEvidence {
-    /// Successor intervals generated during expansion.
+    /// Successors generated before pruning, including penalized samples.
     pub successors_generated: usize,
-    /// Intervals discarded because a covering, no-worse interval already existed.
+    /// Rejected successors plus labels displaced from the pruning table.
     pub dominated_pruned: usize,
-    /// Distinct directed portals that received at least one interval label.
+    /// Distinct directed cell pairs that received an interval label.
     pub portals_labeled: usize,
 }
 
 impl PreparedTRAStarPortalIntervalSearch {
-    /// Returns a [`TRAStarPortalIntervalSearchBuilder`] for preprocess entry.
     #[must_use]
     pub fn builder() -> TRAStarPortalIntervalSearchBuilder {
         TRAStarPortalIntervalSearchBuilder
     }
 
-    /// Underlying base TRA* prepared surface.
     #[must_use]
     pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
         &self.prepared
     }
 
-    /// Routes with rooted portal-interval expansion, then funnel string-pull.
+    /// Refines one corridor without retrying if its midpoint route fails validation.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
         self.search_with_evidence(query).0
     }
 
-    /// Same as [`Self::search`], but also returns interval bookkeeping evidence.
-    ///
-    /// Tests use this surface so dominance / successor work is observable and not
-    /// elided by a Pathfinder-only wrap around TRA*.
+    /// Returns the counters even when the search runs out of budget.
     pub fn search_with_evidence(
         &self,
         query: NavmeshQuery,
@@ -297,9 +187,7 @@ impl PreparedTRAStarPortalIntervalSearch {
         budget: condor_core::SearchBudget,
         evidence: &mut IntervalSearchEvidence,
     ) -> Result<(Option<Vec<usize>>, usize), crate::NavmeshSearchError> {
-        // Open set ordered by g (min-heap via Reverse-like Ord on IntervalNode).
         let mut open = BinaryHeap::new();
-        // Best non-dominated intervals per directed portal.
         let mut best_on_portal: BTreeMap<(usize, usize), Vec<PortalInterval>> = BTreeMap::new();
         let mut visited_nodes = 0usize;
         let watch = condor_core::BudgetWatch::start(budget);
@@ -317,7 +205,7 @@ impl PreparedTRAStarPortalIntervalSearch {
 
         while let Some(node) = open.pop() {
             visited_nodes += 1;
-            // Goal settlement precedes budget (family Pathfinder/Navmesh order).
+            // As in corridor BFS, the goal counts as a visit but needs no expansion.
             if node.cell == goal_cell {
                 return Ok((Some(node.cells), visited_nodes));
             }
@@ -341,8 +229,6 @@ impl PreparedTRAStarPortalIntervalSearch {
                     continue;
                 };
 
-                // Generate multiple interval candidates so dominance is exercised
-                // under Deliverable-0 (coverage + cost), not only one midpoint hop.
                 let candidates =
                     successor_intervals(node.cell, neighbor, portal, node.apex, node.g);
                 for mut candidate in candidates {
@@ -364,7 +250,7 @@ impl PreparedTRAStarPortalIntervalSearch {
                         continue;
                     }
 
-                    // Drop any intervals this candidate dominates.
+                    // Removing a label here does not cancel its queued expansion.
                     let before = bucket.len();
                     bucket.retain(|existing| !candidate.dominates(existing));
                     evidence.dominated_pruned += before - bucket.len();
@@ -409,7 +295,7 @@ impl PreparedNavmesh for PreparedTRAStarPortalIntervalSearch {
     }
 }
 
-/// Rooted portal interval (Deliverable-0 state).
+/// One sampled apex with a normalized portal range `[lo, hi]` and queue cost `g`.
 #[derive(Debug, Clone, PartialEq)]
 struct PortalInterval {
     from_cell: usize,
@@ -422,7 +308,7 @@ struct PortalInterval {
 }
 
 impl PortalInterval {
-    /// Dominance under Deliverable-0: same directed portal, covers range, g no worse.
+    /// Compares coverage and cost within epsilon for the same directed cell pair.
     fn dominates(&self, other: &Self) -> bool {
         if self.from_cell != other.from_cell || self.to_cell != other.to_cell {
             return false;
@@ -431,9 +317,8 @@ impl PortalInterval {
         if !covers || self.g > other.g + EPSILON {
             return false;
         }
-        // Apex consistency (Deliverable-0): full [0,1] covers may dominate any
-        // covered subinterval by g alone; partial covers only dominate when the
-        // apex is the same turn root (near-equal apex).
+        // Only partial ranges require matching apexes. Full ranges can prune
+        // a different sample even though its next step might be shorter.
         let full_self = self.lo <= EPSILON && self.hi + EPSILON >= 1.0;
         if full_self {
             return true;
@@ -463,7 +348,7 @@ impl PartialOrd for IntervalNode {
 
 impl Ord for IntervalNode {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        // Min-heap by g: reverse total order on cost, then cell for determinism.
+        // Pop lower costs first, then larger destination and source indices.
         other
             .g
             .partial_cmp(&self.g)
@@ -480,7 +365,7 @@ fn successor_intervals(
     apex: Point2,
     parent_g: f64,
 ) -> Vec<PortalInterval> {
-    // Full portal coverage via midpoint (primary exact-style seed).
+    // The midpoint represents the whole opening; each corner represents its half.
     let mid = portal_midpoint(&portal);
     let mut out = vec![PortalInterval {
         from_cell,
@@ -492,8 +377,6 @@ fn successor_intervals(
         cells: Vec::new(),
     }];
 
-    // Partial coverages via corners: comparable under dominance when a full
-    // cheaper/equal-g cover exists, or retained when incomparable.
     let start = portal.start;
     let end = portal.end;
     out.push(PortalInterval {
@@ -515,9 +398,8 @@ fn successor_intervals(
         cells: Vec::new(),
     });
 
-    // Intentionally worse full-coverage interval (higher g via a detoured apex).
-    // Must be dominated by the primary full-coverage midpoint successor when the
-    // midpoint g is better — exercises dominated_pruned under Deliverable-0.
+    // A second full-range sample carries a unit penalty to exercise pruning.
+    // It can still beat the midpoint if it saves more than one unit of travel.
     let detour = Point2::new(
         mid.x + (end.x - start.x) * 0.1,
         mid.y + (end.y - start.y) * 0.1,
@@ -705,7 +587,6 @@ mod tests {
         let path = outcome.path().expect("path");
         assert!(mesh.path_is_walkable(path.points()));
 
-        // Non-negotiable: real interval bookkeeping, not Pathfinder-thin wrap.
         assert!(
             evidence.successors_generated > 0,
             "successors must be generated: {evidence:?}"

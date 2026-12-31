@@ -1,19 +1,9 @@
-//! Any-angle corpus adapters, correctness witnesses, and oracle-grounded baseline harness.
+//! Any-angle benchmark grids, correctness fixtures, and solver comparisons.
 //!
-//! Loads embedded TOML packs into `AnyAngleBenchmarkPack` / `AnyAngleCorrectnessPack`,
-//! re-exports the public any-angle runtime surface from `condor_grid`, and exposes the
-//! baseline-harness exactness evaluators used by promotion and offline gates.
-//!
-//! # Artifact contracts
-//!
-//! - Benchmark packs: `format_version == 1`, materialized grids + `AnyAngleSearchRequest`.
-//! - Correctness pack: oracle levels (`AnyAngleOracleLevel`) plus optional witness paths
-//!   checked by the independent corner-visibility oracle, not production LOS alone.
-//! - Canonical v2 baseline pack id is owned by capture metadata
-//!   (`any-angle-promotion-corpus`); loaders here materialize fixtures only.
-//!
-//! Do not put Criterion estimate resolution or report JSON here — that is
-//! `condor_bench::capture` / `capture_benchmark_report`.
+//! Both pack formats use `format_version = 1`. Benchmark loaders construct
+//! grids and requests without running a search. Correctness loaders check
+//! reachability and cost against the corner-visibility graph oracle and, for
+//! [`AnyAngleOracleLevel::ExactPathAndCost`], compare the witness points too.
 
 mod baseline_harness;
 
@@ -29,7 +19,7 @@ use serde::Deserialize;
 
 use condor_grid::ThetaStar;
 
-/// Embedded any-angle benchmark pack with prebuilt grids and requests.
+/// Any-angle benchmark grids and requests in manifest order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyAngleBenchmarkPack {
     pub pack_id: String,
@@ -51,9 +41,9 @@ pub struct AnyAngleBenchmarkScenario {
     pub request: AnyAngleSearchRequest,
     /// Generator kind when the grid was produced procedurally (`None` for literal layouts).
     pub generator_kind: Option<String>,
-    /// Reproducible generator seed when applicable.
+    /// Recorded seed, defaulting to zero for generators that omit it.
     pub generator_seed: Option<u64>,
-    /// Generator schema version when applicable.
+    /// Generator version recorded for provenance, not used to select the generator.
     pub generator_version: Option<u32>,
     /// Blocked cells after materialization (literal + generated).
     pub blocked_cell_count: usize,
@@ -67,7 +57,10 @@ impl AnyAngleBenchmarkScenario {
     }
 }
 
-/// Loads the v2 any-angle baseline corpus (canonical same-corpus comparison pack).
+/// Loads the v2 baseline pack `any-angle-promotion-corpus`.
+///
+/// In the `v2-no-path` slice, tests expect Theta* and Lazy Theta* to miss
+/// paths that the visibility graph oracle finds.
 ///
 /// # Errors
 ///
@@ -96,12 +89,13 @@ pub fn load_any_angle_hand_authored_benchmark() -> Result<AnyAngleBenchmarkPack,
 
 /// Materializes an any-angle benchmark pack from a TOML manifest string.
 ///
-/// Shared parser for embedded fixtures and for bench-owned generated corpora that
-/// pass their `include_str!` bytes through the harness generator path.
+/// Embedded fixtures and generated corpora from `condor-bench` use the same
+/// layout rules. Generator obstacles are added to the literal blocked cells.
 ///
 /// # Errors
 ///
-/// Returns [`ArtifactDataError`] on unsupported version, bad generators, or grid build failure.
+/// Returns [`ArtifactDataError`] for malformed TOML, an unsupported pack
+/// version, invalid generator settings, or grid construction failures.
 pub fn load_any_angle_benchmark_pack_from_str(
     manifest: &str,
 ) -> Result<AnyAngleBenchmarkPack, ArtifactDataError> {
@@ -208,29 +202,34 @@ pub struct AnyAngleCorrectnessScenario {
     pub height: usize,
     pub grid: Grid,
     pub request: AnyAngleSearchRequest,
+    /// Expected reachability according to the visibility graph oracle.
     pub expected_found: bool,
+    /// If set, Theta* must report no path despite the oracle finding one.
     pub production_no_path: bool,
+    /// Required for every reachable case, including the reachability level.
     pub expected_cost: Option<f64>,
+    /// A supplied witness must join the request endpoints legally at the declared cost.
     pub witness_path: Option<Vec<Point2>>,
 }
 
-/// Oracle assertion level for any-angle correctness fixtures.
+/// Comparison requested by a fixture. At every level the loader checks the
+/// cost of reachable cases within the oracle's floating-point tolerance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnyAngleOracleLevel {
-    /// Exact path shape and exact cost.
+    /// A reachable case must supply the oracle's exact point sequence.
     ExactPathAndCost,
-    /// Exact optimal cost; path shape may vary.
+    /// Equal-cost paths may use a different point sequence.
     ExactCost,
-    /// Reachability / no-path only.
+    /// Tests may restrict their comparison to whether a path exists.
     Reachability,
 }
 
-/// Loads the embedded any-angle correctness pack.
+/// Loads `any-angle-correctness-corpus` and checks its expectations against the oracle.
 ///
 /// # Errors
 ///
-/// Returns [`ArtifactLoadError`] when the manifest is malformed or a witness
-/// fails independent validation.
+/// Returns [`ArtifactLoadError`] for malformed fixtures, invalid witnesses,
+/// failed oracle checks, or a Theta* result that contradicts `production_no_path`.
 pub fn load_any_angle_correctness_pack() -> Result<AnyAngleCorrectnessPack, ArtifactLoadError> {
     load_any_angle_correctness_pack_from_str(include_str!(
         "../fixtures/any-angle/correctness-corpus.toml"
@@ -238,27 +237,28 @@ pub fn load_any_angle_correctness_pack() -> Result<AnyAngleCorrectnessPack, Arti
     .map_err(ArtifactLoadError::any_angle)
 }
 
-/// Validates a correctness-pack manifest string (offline capture readback).
+/// Checks a correctness manifest against the same oracle as the embedded pack.
 ///
 /// # Errors
 ///
-/// Returns [`ArtifactLoadError`] when the manifest violates the v0 contract or
-/// fails independent oracle verification.
+/// Returns [`ArtifactLoadError`] under the same conditions as
+/// [`load_any_angle_correctness_pack`].
 pub fn validate_any_angle_correctness_pack_manifest(
     manifest: &str,
 ) -> Result<AnyAngleCorrectnessPack, ArtifactLoadError> {
     load_any_angle_correctness_pack_from_str(manifest).map_err(ArtifactLoadError::any_angle)
 }
 
-/// Validates manifest witnesses and structural fields without re-running the oracle.
+/// Checks witness consistency before offline capture regenerates oracle data.
 ///
-/// Offline capture uses this before `--write` so corrupt or regressed witness
-/// data cannot be silently replaced by fresh oracle output.
+/// This checks endpoints, segment legality, and length for supplied witnesses.
+/// It does not search for a path, establish optimality, or verify Theta* misses.
 ///
 /// # Errors
 ///
-/// Returns [`ArtifactLoadError`] when the manifest is malformed or a witness
-/// fails independent validation.
+/// Returns [`ArtifactLoadError`] for malformed fixtures or invalid witnesses.
+/// No-path cases must omit costs and nonempty witnesses and cannot set
+/// `production_no_path` to true.
 pub fn validate_any_angle_correctness_pack_witnesses(
     manifest: &str,
 ) -> Result<(), ArtifactLoadError> {

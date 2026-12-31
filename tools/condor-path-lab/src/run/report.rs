@@ -1,8 +1,7 @@
-//! Compact JSON profile projection for headless `--run`.
+//! JSON profiles for headless solvers and previews.
 //!
-//! Maps solver [`RunReport`]s into a stable stdout document ([`PROFILE_SCHEMA`])
-//! with per-level and per-agent stats but **no route polylines**. Intended for
-//! CI and scripting; diagnostics stay on stderr via the run driver.
+//! Agent rows summarize routes by step count. Level previews can also include
+//! decision-specific data such as encoded walks, exact prices, and edit rounds.
 
 use serde::Serialize;
 
@@ -16,7 +15,7 @@ pub const PROFILE_SCHEMA: &str = "condor-path-lab-run/v1";
 pub struct RunDocument {
     /// Stable schema id ([`PROFILE_SCHEMA`]).
     pub schema: &'static str,
-    /// Resolved project path string as loaded.
+    /// Project file name, falling back to the display path if unavailable as UTF-8.
     pub project: String,
     /// Registry solver id or the id of the requested preview.
     pub solver: String,
@@ -37,7 +36,7 @@ pub struct LevelProfile {
     pub index: usize,
     /// Batch outcome slug: `all_found`, `mixed`, `all_failed`, `skipped`, `incompatible`.
     pub outcome: String,
-    /// First error/incompatibility reason when the level did not fully succeed.
+    /// Skip or incompatibility reason, or the first available outcome diagnostic.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// Set when a requested expansion budget could not be applied.
@@ -45,7 +44,7 @@ pub struct LevelProfile {
     pub budget_disclosure: Option<String>,
     /// Wall-clock solve time for this level in milliseconds.
     pub solve_ms: f64,
-    /// Per-agent compact stats for selected agents.
+    /// Reported Agents in iid order. A departure preview includes fixed traffic.
     pub agents: Vec<AgentProfile>,
     /// Editor decision. Exact prices are decimal strings under `preview`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -63,16 +62,17 @@ pub struct LevelProfile {
 pub struct AgentProfile {
     /// Full LDtk entity iid.
     pub iid: String,
-    /// Outcome slug: `found`, `partial`, `fallback`, `no_path`, `error`, ….
+    /// Solver or preview status. `assigned` and `report` do not imply a route.
     pub status: String,
-    /// Waypoint count minus one (rank one for Yen); null without a route.
+    /// Returned route segments, including explicit waits but not playback holds.
+    /// Uses rank one for Yen and is null without a route.
     pub steps: Option<usize>,
-    /// Solver cost when known.
+    /// Solver cost as `f64`. Previews leave this null and report prices separately.
     pub cost: Option<f64>,
     /// Expansion/visit count when the solver reported one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visits: Option<usize>,
-    /// Error detail when status is a failure class.
+    /// Solver error, partial-path reason, or fallback reason when supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -82,21 +82,21 @@ pub struct AgentProfile {
 pub struct RunSummary {
     /// Number of level rows absorbed (including skipped/incompatible).
     pub levels: usize,
-    /// Levels where every selected agent found a route.
+    /// Successful batches, including previews that return reports rather than routes.
     pub all_found: usize,
-    /// Levels with a mix of found and failed agents.
+    /// Mixed batches, including partial plans.
     pub mixed: usize,
-    /// Levels where every selected agent failed.
+    /// Failed batches, distinct from skips and incompatibilities.
     pub all_failed: usize,
-    /// Levels skipped by the driver (empty selection, etc.).
+    /// Levels skipped before dispatch, for example when an Agent filter misses.
     pub skipped: usize,
-    /// Levels rejected by solver/surface compatibility.
+    /// Levels rejected by solver compatibility or preview dispatch.
     pub incompatible: usize,
     /// Agents with status `found`.
     pub agents_found: usize,
-    /// Agents with status `no_path`, `error` or `exhausted`.
+    /// Agents with status `no_path`, `no_rescue`, `error`, or `exhausted`.
     pub agents_failed: usize,
-    /// Agents with any other status (partial, fallback, …).
+    /// Other statuses, including `partial`, `fallback`, `assigned`, and `report`.
     pub agents_other: usize,
 }
 
@@ -121,7 +121,8 @@ impl RunSummary {
         }
     }
 
-    /// True when every non-skipped level fully solved.
+    /// Strict mode accepts a nonempty set of `all_found` or `skipped` rows,
+    /// including an entirely skipped selection. Agent counters do not decide it.
     pub fn all_selected_solved(&self) -> bool {
         self.levels > 0
             && self.mixed == 0
@@ -131,7 +132,8 @@ impl RunSummary {
     }
 }
 
-/// Project a successful solver report into a level profile row.
+/// Summarizes a run report, omitting the `*` batch entry from Agent rows.
+/// For a single Agent, the selected preview round supplies its visit count.
 pub fn profile_from_report(
     report: &RunReport,
     level_identifier: &str,
@@ -188,7 +190,7 @@ pub fn skipped_level(
     }
 }
 
-/// Level row when the solver is incompatible with the surface.
+/// Records a solver compatibility or preview request error without Agent rows.
 pub fn incompatible_level(
     level_identifier: &str,
     level_iid: &str,

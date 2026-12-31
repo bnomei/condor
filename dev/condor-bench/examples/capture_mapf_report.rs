@@ -1,4 +1,6 @@
-//! Capture multi-agent pathfinding (MAPF) starter-planner fixture evidence.
+//! Write multi-agent pathfinding (MAPF) validation results to stdout as JSON.
+//! The report covers every fixture plan and includes starter planner results
+//! only for the `planner` slice.
 
 use std::error::Error;
 

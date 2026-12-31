@@ -1,19 +1,7 @@
-//! Private candidate contract: fringe search for static weighted 4-connected grids.
+//! Fringe search candidate for weighted four-connected grids.
 //!
-//! **Hypothesis:** the now/later fringe-list iteration replaces the binary-heap
-//! frontier of A* with cheap list rotation, which can win on grids where heap
-//! churn dominates and the Manhattan bound is tight.
-//!
-//! **Non-negotiable behavior:** the same weighted cost model as
-//! [`super::astar::AStar`] (sum of entered-cell `traversal_cost`, Manhattan
-//! heuristic), identical optimal costs, standard invalid/found/no-path outcome,
-//! and budget enforcement through [`BudgetWatch`].
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route
-//! (`just test-fast grid_core`, `just clippy-target grid_core`); promotion
-//! requires end-to-end evidence against the A* baseline through
-//! `just bench-grid-core`. This remains private: no feature, fixture, target,
-//! or separate harness route.
+//! Each pass defers cells whose cost plus Manhattan distance exceeds the
+//! current threshold. The smallest deferred estimate sets the next threshold.
 
 use std::collections::VecDeque;
 
@@ -24,11 +12,11 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: weighted fringe search.
+/// Uses the entry costs of [`super::astar::AStar`] with a deque instead of
+/// a priority queue. Deque order determines which eligible cells run first.
 ///
-/// Cost model: sums per-cell `traversal_cost` on 4-connected edges with a
-/// Manhattan heuristic, matching [`super::astar::AStar`]. Optimal; iterates a
-/// fringe list under a rising `f`-limit instead of maintaining a heap.
+/// Deferrals do not count as visits. Each visit in the loop checks the
+/// cumulative budget before testing for the goal.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FringeSearch;
 
@@ -85,7 +73,6 @@ impl Pathfinder for FringeSearch {
                 let f_cost = cost_so_far.saturating_add(manhattan_distance(current, request.goal));
 
                 if f_cost > flimit {
-                    // Defer past-limit nodes to the next threshold round.
                     next_flimit = Some(next_flimit.map_or(f_cost, |best: usize| best.min(f_cost)));
                     fringe.push_back(current_index);
                     in_fringe[current_index] = true;
@@ -121,6 +108,8 @@ impl Pathfinder for FringeSearch {
 
                     best_costs[neighbor_index] = Some(next_cost);
                     parents[neighbor_index] = Some(current_index);
+                    // An improved queued cell keeps its position, even if
+                    // it has already been deferred to the next pass.
                     if !in_fringe[neighbor_index] {
                         fringe.push_front(neighbor_index);
                         in_fringe[neighbor_index] = true;

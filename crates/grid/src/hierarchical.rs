@@ -1,10 +1,8 @@
-//! Hierarchical build-once/query-many contracts for cluster abstraction and refinement.
+//! Cluster abstraction and path refinement for repeated searches on a static grid.
 //!
-//! A [`HierarchicalGridBuilder`] snapshots a static grid into an abstract map; its
-//! [`PreparedHierarchicalGrid`] answers repeated [`SearchRequest`]s with the normal
-//! [`SearchResult`] contract. [`crate::HPAStarBuilder`] is the current implementation
-//! and requires uniform traversal cost. Prefer [`crate::preprocessed_grid`] for
-//! algorithm-neutral prepared maps that do not require hierarchical abstraction.
+//! [`crate::HPAStarBuilder`] requires unit entry costs and implements both
+//! [`HierarchicalGridBuilder`] and [`crate::PreprocessedGridBuilder`]. Both
+//! produce the same map. The latter also works with non-hierarchical builders.
 
 use crate::{
     grid::Grid,
@@ -12,11 +10,10 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Preprocesses a static grid into a hierarchical search structure.
+/// Builds a reusable graph of connections between grid clusters.
 ///
-/// Implementations define how the grid is clustered and which abstract graph is
-/// stored. Prep cost is paid once; query cost depends on cluster size and abstract
-/// connectivity, not on re-scanning the full grid for every request.
+/// The builder determines the cluster layout and which crossings to retain.
+/// Rebuild after an edit to include it in subsequent searches.
 pub trait HierarchicalGridBuilder {
     /// Immutable hierarchical map produced by this builder.
     type Map: PreparedHierarchicalGrid;
@@ -28,35 +25,34 @@ pub trait HierarchicalGridBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`HierarchicalGridBuildError`] when cluster parameters are invalid,
-    /// the grid has too many cells for the builder, or it violates the builder's
-    /// cost model (for example non-uniform `traversal_cost` for HPA*).
+    /// Returns [`HierarchicalGridBuildError`] if the grid exceeds the builder's
+    /// size limit or violates its cost model. HPA* checks the padded size before
+    /// checking walkable cells for non-unit entry costs.
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, HierarchicalGridBuildError>;
 }
 
 /// Immutable hierarchical map that answers point-to-point grid searches.
 ///
-/// Search uses the builder's abstract graph plus local refinement; the owned
-/// grid snapshot (when present) is not mutated across queries.
+/// Searches refine the selected abstract edges into individual grid steps.
 pub trait PreparedHierarchicalGrid {
     /// Stable map identity (usually the builder name).
     fn name(&self) -> &'static str;
 
-    /// Point-to-point search on the prepared hierarchical structure.
+    /// Searches the snapshot using the request's endpoints and budget.
     ///
-    /// Returns the same [`SearchResult`] shape as online grid pathfinders
-    /// (validation errors, found path, or no-path with stats).
+    /// Invalid endpoints and exhausted budgets are errors, not no-path results.
+    /// The concrete map defines how abstract visits and expansions are counted.
     fn search(&self, request: SearchRequest) -> SearchResult;
 }
 
-/// Hierarchical preprocess failed (cluster size or non-uniform costs).
+/// Invalid cluster settings, unsupported grid dimensions or non-unit entry costs.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum HierarchicalGridBuildError {
     /// Cluster width/height must be positive for HPA*-style builders.
     #[error("HPA* cluster size must be greater than zero")]
     InvalidClusterSize,
-    /// Hierarchical abstracts currently require unit `traversal_cost` on every walkable cell.
+    /// First walkable cell in row-major order whose entry cost is not one.
     #[error("HPA* supports only uniform-cost grids; cell {point:?} has traversal cost {cost}")]
     NonUniformCost { point: Point, cost: usize },
     /// The grid plus a one-cell border must have fewer than 2^31 cells.

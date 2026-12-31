@@ -1,4 +1,6 @@
-//! Capture dynamic navmesh update-trace and query-expectation evidence.
+//! Replay cell and portal updates from the dynamic navmesh trace pack.
+//! For each update, the JSON report pairs expected and observed query results
+//! on the raw and rebuilt prepared meshes with the rebuild status.
 
 use std::{
     error::Error,

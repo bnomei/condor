@@ -1,13 +1,10 @@
-//! Bench-owned presentation projection for the public solver portfolio.
+//! Solver recommendations by use case for Condor Lab.
 //!
-//! Static rows for Condor Lab and other developer catalogs: use-case, solver, status,
-//! integration surface, rationale, next step. Deliberately mirrors human-facing fields
-//! without importing the published facade or re-exporting its domain types — the facade
-//! remains the owner of the public `SolverPortfolio` contract.
-//!
-//! Export-only / browse-only: does not run solvers or read capture artifacts.
+//! These display rows are maintained separately from the public
+//! `condor::SolverPortfolio`, which supplies the `capture_solver_portfolio_catalog`
+//! JSON export. Lab reads these constants, not the export or benchmark timings.
 
-/// One read-only row rendered in developer catalog consumers.
+/// A solver or builder recommendation and the API used to integrate it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SolverPortfolioPresentationRow {
     use_case: &'static str,
@@ -43,13 +40,13 @@ impl SolverPortfolioPresentationRow {
         self.integration_surface
     }
 
-    /// Short human-facing why-this-row explanation for Lab/catalog display.
+    /// Reason for the recommendation.
     #[must_use]
     pub const fn rationale(self) -> &'static str {
         self.rationale
     }
 
-    /// Suggested next action string for developer-facing catalogs.
+    /// Suggested first call or usage guidance.
     #[must_use]
     pub const fn next_step(self) -> &'static str {
         self.next_step
@@ -123,12 +120,12 @@ const ROWS: [SolverPortfolioPresentationRow; 8] = [
     },
 ];
 
-/// Read-only developer projection for catalog consumers.
+/// Static recommendations in the same use-case order as the facade portfolio.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SolverPortfolioCatalog;
 
 impl SolverPortfolioCatalog {
-    /// Returns the static developer presentation rows in product catalog order.
+    /// Returns one display row per listed use case.
     #[must_use]
     pub const fn rows() -> &'static [SolverPortfolioPresentationRow] {
         &ROWS

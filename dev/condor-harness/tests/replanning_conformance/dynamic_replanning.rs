@@ -52,6 +52,7 @@ where
 
             let result = replanner.replan().expect("test request should be valid");
             if let Some(expected) = step.expected_cost {
+                // In discrete-traces.toml, zero means the update disconnected the endpoints.
                 if expected == 0 {
                     assert!(
                         !result.is_found(),

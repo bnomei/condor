@@ -1,8 +1,4 @@
-//! Small caller-owned static grid search.
-//!
-//! This is the consumer-facing import shape after declaring the
-//! `condor-for-games` package as the `condor` dependency with the `grid`
-//! feature.
+//! Find a four-way route around a blocked cell with A* on a unit-cost grid.
 
 use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
 

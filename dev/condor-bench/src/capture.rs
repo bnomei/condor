@@ -1,28 +1,8 @@
-//! Criterion `estimates.json` coverage resolver for benchmark capture.
+//! Match benchmark IDs to Criterion estimates on disk before assembling a report.
 //!
-//! Given a list of benchmark ids, maps each id to exactly one
-//! `target/criterion/<dir>/new/estimates.json` under `criterion_root`. Capture
-//! tooling uses this to assemble report rows after `cargo bench` without
-//! hard-coding Criterion's on-disk directory mangling.
-//!
-//! # Filesystem boundary
-//!
-//! Reads only under `criterion_root`. Does not run `cargo bench` or write report files
-//! (report assembly is [`crate::capture_benchmark_report`]). Also builds
-//! `capture_environment` probe metadata (git revision, toolchain hints).
-//!
-//! # Identity contract
-//!
-//! Resolution order per `benchmark_id`:
-//!
-//! 1. Exact directory: `benchmark_id` with `/` replaced by `_`, provided its
-//!    `new/benchmark.json` `full_id` equals `benchmark_id`.
-//! 2. Scan each Criterion group dir: if `new/estimates.json` exists and
-//!    `new/benchmark.json` has `full_id` equal to `benchmark_id`, use that path
-//!    (covers Criterion's truncated / `_N`-disambiguated directory names).
-//!
-//! Errors when coverage is incomplete, multiple candidates match, or two ids
-//! resolve to the same `estimates.json` path.
+//! Criterion can truncate or disambiguate directory names. The resolver checks
+//! that `new/estimates.json` exists and reads `full_id` from the adjacent
+//! `benchmark.json`. It does not parse the estimates or check when they were made.
 
 use std::{
     collections::BTreeMap,
@@ -35,7 +15,11 @@ use serde::Deserialize;
 
 use crate::any_angle_report::CaptureEnvironment;
 
-/// Collects capture-time environment metadata with explicit omission when unknown.
+/// Records the capture host, not necessarily the host that ran Criterion.
+///
+/// Probes Git HEAD, the rustc version and host triple, and the CPU model
+/// (`/proc/cpuinfo` on Linux, `sysctl` on macOS). The optional candidate
+/// revision comes from `CONDOR_CANDIDATE_GIT_REVISION`. Failed probes yield `None`.
 #[must_use]
 pub fn capture_environment(corpus_version: &str) -> CaptureEnvironment {
     let baseline_git_revision = git_revision();
@@ -126,7 +110,7 @@ pub struct MissingCriterionArtifact {
     pub expected_path: PathBuf,
 }
 
-/// Coverage resolution failure with enough context to rerun the right benches.
+/// Failure to identify a distinct estimates path for each requested benchmark.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum CriterionCoverageError {
@@ -207,8 +191,10 @@ fn render_duplicate(estimates_path: &Path, benchmark_ids: &[String]) -> String {
 
 /// Resolves `benchmark_ids` to Criterion estimate paths in input order.
 ///
-/// `algorithm` is used only for multi-missing rerun hints (e.g. `cargo bench
-/// --bench baseline '<algorithm>/'`).
+/// Checks the directory formed by replacing `/` with `_` in each ID, then
+/// scans the other immediate subdirectories of `criterion_root`. A second
+/// matching `full_id` with estimates makes the result ambiguous.
+/// `algorithm` supplies the rerun hint when multiple estimates are missing.
 ///
 /// # Errors
 ///
@@ -302,8 +288,7 @@ fn resolve_estimates_path(
         }
     }
 
-    // Criterion truncates long directory names (mid-token and with `_N` disambiguators).
-    // Scan `new/benchmark.json` full_id so truncated dirs still resolve.
+    // An exact match must not hide a second copy under a truncated or `_N` name.
     let entries =
         fs::read_dir(criterion_root).map_err(|error| CriterionCoverageError::ReadDir {
             criterion_root: criterion_root.to_path_buf(),

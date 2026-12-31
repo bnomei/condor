@@ -1,4 +1,4 @@
-//! Offer one route around each side of the warehouse shelves.
+//! Group cheapest walks by equal-cost corner swaps. This warehouse has one class per aisle.
 
 use condor::{Cell, Point, RouteClasses};
 
@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // Close the lower aisle. The old rank zero no longer describes the trip.
+    // A rank identifies a route only on the map used to build the index.
     warehouse.set_cell(Point::new(4, 2), Cell::Blocked)?;
     let revised = RouteClasses::build(&warehouse, dock)?;
     if let Some(walk) = revised.select(cart, 0)? {

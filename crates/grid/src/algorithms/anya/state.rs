@@ -1,8 +1,7 @@
-//! Interval state arena, f-key heap ordering, and generation-based stale detection.
+//! Predecessor storage and heap ordering for the Anya interval candidate.
 //!
-//! [`StateArena`] allocates dense [`StateId`]s; [`HeapEntry`] freezes float interval
-//! geometry to integer tie-break fields so max-heap pops remain deterministic across
-//! rebuilds. Stale pops are rejected when the arena generation for an id advances.
+//! An improved interval gets a new [`StateId`]. Earlier states remain available
+//! for reconstruction, and their queued entries keep their original generation.
 
 use std::cmp::Ordering;
 
@@ -14,7 +13,7 @@ use super::geometry::{IntervalKind, compare_f64_total};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StateId(pub u32);
 
-/// One row-interval search state.
+/// A row span and its root. `root_g` excludes travel from the root to the span.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct IntervalState {
     pub row: i32,
@@ -27,10 +26,8 @@ pub(crate) struct IntervalState {
     pub generation: u32,
 }
 
-/// Open-set entry for interval Anya: f-key plus deterministic tie-break coordinates.
-///
-/// Ordered so a max-heap pops the lowest key first; integer fields freeze float
-/// interval geometry for stable comparisons across rebuilds.
+/// The lowest key pops first. Ties prefer larger row, span endpoints and root
+/// coordinates after rounding, then cones over flat spans and smaller IDs.
 #[derive(Debug, Clone, Copy)]
 pub struct HeapEntry {
     pub state_id: StateId,
@@ -53,7 +50,6 @@ impl Eq for HeapEntry {}
 
 impl Ord for HeapEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        // `BinaryHeap` is a max-heap; reverse the key so lowest f-values pop first.
         compare_f64_total(other.key, self.key)
             .then_with(|| self.row.cmp(&other.row))
             .then_with(|| self.left.cmp(&other.left))
@@ -71,7 +67,7 @@ impl PartialOrd for HeapEntry {
     }
 }
 
-/// Predecessor arena and generation tracking for stale-pop rejection.
+/// Append-only states and their generation stamps for one inspection.
 #[derive(Debug, Default)]
 pub struct StateArena {
     states: Vec<IntervalState>,
@@ -87,20 +83,10 @@ impl StateArena {
         id
     }
 
-    /// Returns the state stored at `id`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `id` was not produced by this arena.
     pub fn get(&self, id: StateId) -> &IntervalState {
         &self.states[id.0 as usize]
     }
 
-    /// Generation stamp stored when `id` was allocated (stale-pop filter input).
-    ///
-    /// # Panics
-    ///
-    /// Panics if `id` was not produced by this arena.
     pub fn generation(&self, id: StateId) -> u32 {
         self.generations[id.0 as usize]
     }
@@ -112,7 +98,6 @@ impl StateArena {
     }
 }
 
-/// Builds a heap entry from interval geometry with integerized coordinates.
 pub fn heap_entry_for(state_id: StateId, state: &IntervalState, key: f64) -> HeapEntry {
     HeapEntry {
         state_id,

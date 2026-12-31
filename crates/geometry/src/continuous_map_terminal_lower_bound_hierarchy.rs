@@ -1,41 +1,8 @@
-//! Private candidate: lower-bound terminal hierarchy for fixed-source maps.
+//! Private fixed-source map with distance shells for inspecting lower bounds.
 //!
-//! # Current implementation (scaffold)
-//!
-//! Wraps [`crate::shortest_path_map::ContinuousShortestPathMap`] with direct
-//! source→goal LOS short-circuit and fixed geometric distance shells used only
-//! for admissible lower-bound inspection. Shells are **not** yet wired into
-//! terminal pruning or ordered multi-terminal scan — exact answers fall through
-//! to the baseline map.
-//!
-//! # Invariants
-//!
-//! - Terminal-region lower bounds are **admissible** under the same Euclidean
-//!   and walkability predicates as [`crate::shortest_path_map`]: a pruned
-//!   terminal must not hide the exact optimum. Uncertainty retains the terminal
-//!   or falls through to the full exact scan.
-//! - Immutable scene/source identity, endpoint validation, no-path, and path
-//!   witness behavior remain identical to
-//!   [`crate::shortest_path_map::ContinuousShortestPathMap`].
-//! - Every accepted terminal still needs an exact source-to-terminal distance
-//!   plus a walkable terminal-to-goal segment; bounds only order/reject
-//!   uncompetitive terminals after an exact best is known.
-//!
-//! # Hypothesis and contract
-//!
-//! A hierarchy of admissible lower bounds over source-rooted terminal regions
-//! can reject uncompetitive terminals before exact visibility work, improving
-//! repeated fixed-source queries without changing map semantics. This is an
-//! internal acceleration of the established fixed-source map, not a separate
-//! approximate map.
-//!
-//! # Evidence and promotion
-//!
-//! Use `just test-fast continuous` and `just clippy-target continuous` while
-//! implementing. Promotion requires `just test-geometry-conformance` and
-//! reproducible repeated-query evidence through `just bench-continuous-core`;
-//! use `just bench-continuous-stress` for stress claims. This candidate creates
-//! no feature, fixture, target, or separate harness route.
+//! Shells describe distance from the source, not groups of terminals. They
+//! neither order nor prune the search. The wrapper returns a walkable direct
+//! leg immediately and delegates blocked legs to [`PreparedContinuousShortestPathMap`].
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
 use crate::polygonal::{Point2, PolygonScene};
@@ -46,18 +13,12 @@ use crate::shortest_path_map::{
 
 const EPSILON: f64 = 1e-9;
 
-/// Builder: admissible terminal-region lower bounds over a source-rooted map.
-///
-/// Preprocess wraps [`ContinuousShortestPathMap`] and attaches Euclidean shell
-/// radii for hierarchical lower bounds. Query still obtains the exact optimum
-/// from the prepared map; shells supply admissible region labels so a future
-/// ordered scan can prune only when
-/// `dist[source→t] + |t−goal| ≥ best_exact` (never when uncertain).
+/// Adds scene-independent shell radii to a [`ContinuousShortestPathMap`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ContinuousMapTerminalLowerBoundHierarchyBuilder;
 
 impl ContinuousMapTerminalLowerBoundHierarchyBuilder {
-    /// Stable portfolio identity for fixed-source terminal pruning.
+    /// Stable portfolio identity for the fixed-source shell candidate.
     pub const CANDIDATE_ID: &str = "repeated-polygonal-fixed-source/terminal-lower-bound-hierarchy";
 }
 
@@ -83,27 +44,26 @@ impl PolygonShortestPathMapBuilder for ContinuousMapTerminalLowerBoundHierarchyB
     }
 }
 
-/// Prepared map with hierarchical admissible shells over source-rooted terminals.
+/// Keeps a separate scene snapshot for goal validation and direct visibility.
 #[derive(Debug, Clone)]
 pub struct PreparedTerminalLowerBoundHierarchyMap {
     scene: PolygonScene,
     inner: PreparedContinuousShortestPathMap,
-    /// Admissible shell radii around the source (strictly increasing).
+    /// Increasing radii let the lower-bound scan stop at the first failed test.
     shells: Vec<f64>,
 }
 
 impl PreparedTerminalLowerBoundHierarchyMap {
-    /// Number of hierarchical shell levels retained with this prepared map.
+    /// Number of radii available to the lower-bound scan.
     #[must_use]
     pub fn shell_count(&self) -> usize {
         self.shells.len()
     }
 
-    /// Admissible Euclidean lower bound from source to `goal` via shell strata.
+    /// Coarse lower bound on the computed source-to-goal distance.
     ///
-    /// Returns the largest shell radius strictly less than `|source−goal|`, or
-    /// `0.0` when the goal lies inside the innermost shell. Always ≤ the true
-    /// Euclidean distance (hence admissible for free-space path cost).
+    /// Returns the largest radius satisfying `radius + 1e-9 < distance`,
+    /// or zero if none qualifies. This does not test visibility.
     #[must_use]
     pub fn admissible_source_lower_bound(&self, goal: Point2) -> f64 {
         let euclidean = self.inner.source().distance_to(goal);
@@ -144,8 +104,7 @@ impl PolygonShortestPathMap for PreparedTerminalLowerBoundHierarchyMap {
             return Err(crate::continuous::PolygonSearchError::InvalidGoal { point: goal });
         }
 
-        // Hierarchy is consulted for admissible bounds; when the direct segment
-        // is free its Euclidean cost is optimal and no terminal scan is needed.
+        // Only the debug assertion on a direct path uses the shell bound.
         let _region_lb = self.admissible_source_lower_bound(goal);
         if self.scene.segment_is_walkable(source, goal) {
             let cost = source.distance_to(goal);
@@ -157,19 +116,10 @@ impl PolygonShortestPathMap for PreparedTerminalLowerBoundHierarchyMap {
             );
         }
 
-        // Exact multi-terminal scan: hierarchy must not hide the optimum, so
-        // the published answer is the established map's exact query. Shell LBs
-        // remain available for ordered re-scans that only prune after a best
-        // exact cost is known (LB ≥ best ⇒ uncompetitive).
         self.inner.query(goal)
     }
 }
 
-/// Build increasing Euclidean shell radii for region labeling.
-///
-/// Shells are scene-independent and therefore admissible as coarse lower-bound
-/// strata: a goal outside shell `k` has Euclidean distance at least
-/// `shells[k]` from the source.
 fn build_distance_shells() -> Vec<f64> {
     vec![1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0]
 }

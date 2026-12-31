@@ -1,4 +1,6 @@
-//! Capture flow-field multi-agent amortization evidence.
+//! Compare a shared flow field with independent A* searches in each story
+//! scenario. All agents have the same goal; the capture does not check for
+//! collisions between agents.
 //!
 //! ```sh
 //! cargo run --example capture_flow_field_report
@@ -54,6 +56,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Write JSON totals for field construction, path sampling and online A*.
+/// The cost agreement flag also requires matching reachability at every start.
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let pack = load_flow_field_story_pack()?;
     let builder = FlowFieldBuilder::new();

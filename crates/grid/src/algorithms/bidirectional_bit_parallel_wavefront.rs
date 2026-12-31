@@ -1,28 +1,7 @@
-//! Private candidate: bidirectional BFS with packed reachability bitsets.
+//! Bidirectional BFS candidate with one reachability bitset per endpoint.
 //!
-//! **Hypothesis (aspirational):** packed frontier expansion from both endpoints
-//! can reduce unit-cost four-connected search work on wide static grids while
-//! retaining the canonical shortest-path answer.
-//!
-//! **Current implementation:** layered bidirectional BFS (same control flow as
-//! [`super::bidirectional_bfs::BidirectionalBfs`]) with `u64` reachability
-//! bitsets as a membership mirror of distance labels. Expansion still uses only
-//! [`Grid::neighbors4`] — not word-shift wavefront operators. Performance claims
-//! for true bit-parallel expansion are not established.
-//!
-//! **Non-negotiable behavior:** frontier meeting, parent reconstruction, and
-//! disconnected grids must retain BFS-equivalent cost, witness, no-path, and
-//! deterministic behavior. Reach bitsets and distance labels must never invent
-//! diagonal adjacency, bit-leak edges, or a partial meeting as a path.
-//!
-//! **Failure memory:** relaxed cardinal JPS branch skipping previously accepted
-//! an invalid route of cost `472` where the exact answer was `400`. This
-//! candidate must not inherit relaxed pruning or skip rules without a proof of
-//! complete cardinal successor coverage.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route while implementing;
-//! exact owner conformance and later bench evidence. Remains private: no
-//! feature, fixture, target, or separate harness route.
+//! Bits record discovery, not adjacency. Each side expands a queue layer
+//! through [`Grid::neighbors4`], not by shifting packed words.
 
 use std::collections::VecDeque;
 
@@ -32,13 +11,11 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: packed bidirectional unit-cost wavefront.
+/// Searches by hop count, ignoring traversal costs.
 ///
-/// Cost model: unit hop count (ignores `traversal_cost`), matching
-/// [`super::bfs::Bfs`] / [`super::bidirectional_bfs::BidirectionalBfs`].
-/// Reachability is stored in packed `u64` words; expansions still walk only
-/// four-connected neighbors so diagonal adjacency and bit leakage cannot invent
-/// a path.
+/// The first layer with a meeting chooses the lowest combined distance,
+/// then the lowest row-major index. Visits count distinct cells popped on
+/// either side. The meeting test precedes the layer's budget check.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BidirectionalBitParallelWavefront;
 
@@ -123,8 +100,8 @@ impl Pathfinder for BidirectionalBitParallelWavefront {
             };
 
             if let Some(meeting_index) = meeting {
-                // Only accept a meeting when both sides have settled the cell
-                // with complete parent chains (never a partial frontier touch).
+                // Discovery fixes each parent chain. A meeting cell need not
+                // have been popped from either queue.
                 if distances_from_start[meeting_index].is_some()
                     && distances_from_goal[meeting_index].is_some()
                 {
@@ -200,8 +177,6 @@ fn expand_frontier(
         }
 
         let current = grid.point_from_index(current_index);
-        // Expand only through explicit four-connected neighbors. Never invent
-        // diagonal adjacency from packed word shifts.
         for neighbor in grid.neighbors4(current) {
             let neighbor_index = grid
                 .index_of(neighbor)
@@ -357,8 +332,6 @@ mod tests {
 
     #[test]
     fn rejects_diagonal_adjacency_and_bit_leakage() {
-        // Only diagonal walkable cells between start and goal: four-connected
-        // search must report no path (packing must not bridge diagonals).
         let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for point in [
             Point::new(1, 0),
@@ -384,7 +357,6 @@ mod tests {
 
     #[test]
     fn partial_meeting_is_not_a_path() {
-        // Disconnected components: start-side packing must not fabricate a meet.
         let mut grid = Grid::new(4, 1).expect("grid dimensions are valid");
         grid.set_cell(Point::new(1, 0), Cell::Blocked)
             .expect("valid grid edit");
@@ -402,8 +374,6 @@ mod tests {
 
     #[test]
     fn connected_path_steps_are_four_connected_neighbors() {
-        // Connected open field — search must run (not early is_reachable bail)
-        // and every consecutive step must be a real neighbors4 edge.
         let grid = Grid::new(8, 8).expect("grid dimensions are valid");
         let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 7));
         let candidate = BidirectionalBitParallelWavefront
@@ -429,9 +399,8 @@ mod tests {
 
     #[test]
     fn word_boundary_indices_do_not_invent_row_wrap_edges() {
-        // Width 65 so indices 63 and 64 sit on a u64 word seam but are not
-        // 4-neighbors on a row wrap. Path from (63,0) to (0,1) must not jump via
-        // bit adjacency; only true neighbors4 may appear.
+        // Indices 63 and 64 are neighbors across a word boundary. Indices
+        // 64 and 65 share a word but lie at opposite ends of different rows.
         let grid = Grid::new(65, 2).expect("grid dimensions are valid");
         let request = SearchRequest::new(Point::new(63, 0), Point::new(0, 1));
         let candidate = BidirectionalBitParallelWavefront
@@ -448,7 +417,6 @@ mod tests {
                 "word-boundary packing must not create {a:?}->{b:?}"
             );
         }
-        // Cost must still match BFS hop count.
         let bfs = Bfs.search(&grid, request).expect("walkable");
         assert_eq!(candidate.cost(), bfs.cost());
     }

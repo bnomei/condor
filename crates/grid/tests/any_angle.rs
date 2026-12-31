@@ -1,4 +1,4 @@
-//! Fixture-free owner smoke for the mature any-angle runtime surface.
+//! Theta* agreement on open grids and waypoint shortcut legality, ties and validation.
 
 use condor_grid::{
     AnyAnglePathfinder, AnyAngleSearchRequest, Cell, Grid, LazyThetaStar, Point, Point2,

@@ -1,4 +1,4 @@
-//! Exact one-shot and repeated searches on a caller-owned navmesh with Polyanya.
+//! Compare one-shot Polyanya search with a prepared mesh reused for the return trip.
 
 use condor::{
     Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2, Polyanya,

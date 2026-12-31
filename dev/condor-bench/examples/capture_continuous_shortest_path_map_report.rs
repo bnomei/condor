@@ -1,4 +1,6 @@
-//! Capture ContinuousShortestPathMap preprocess-once / multi-query evidence.
+//! Write JSON timings for `ContinuousShortestPathMap` preprocessing and
+//! fixed-source queries. The default pack uses one map per starter scene;
+//! `stress` reuses a single map for the exact `repeated-query-static` scenes.
 //!
 //! Usage:
 //! ```sh
@@ -33,6 +35,7 @@ const STARTER_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
 const STRESS_MANIFEST_PATH: &str = "fixtures/polygon_scene_stress_pack_v0.toml";
 const EPSILON: f64 = 1e-9;
 
+/// Polygon scene pack and grouping policy for fixed-source queries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackSelection {
     Starter,
@@ -122,12 +125,13 @@ fn parse_args() -> Result<(PackSelection, PathBuf), Box<dyn Error>> {
     }
 }
 
-/// Capture starter pack (default public artifact).
+/// Write the starter report using fixture goals and witness waypoints.
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     capture_report_for(PackSelection::Starter, output_path)
 }
 
-/// Capture a selected pack.
+/// Write the selected report only if every query agrees with `VisibilityGraph`
+/// on reachability and path cost (absolute tolerance `1e-9`).
 pub fn capture_report_for(
     selection: PackSelection,
     output_path: &Path,
@@ -176,8 +180,6 @@ pub fn capture_report_for(
     Ok(())
 }
 
-/// Group stress `repeated-query-static` scenes that share a source into one
-/// preprocess-once multi-goal SPM capture.
 fn capture_stress_repeated_query_groups(
     pack: &PolygonScenePack,
 ) -> Result<Vec<ContinuousShortestPathMapSceneReport>, Box<dyn Error>> {
@@ -191,7 +193,7 @@ fn capture_stress_repeated_query_groups(
         return Err("stress pack has no exact repeated-query-static scenes".into());
     }
 
-    // All Condor repeated-query-static scenes share one source and geometry set.
+    // Map reuse requires identical geometry across fixtures; only the source is checked here.
     let source = repeated[0].request.start;
     if !repeated
         .iter()

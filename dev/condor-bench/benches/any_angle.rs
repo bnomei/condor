@@ -1,4 +1,7 @@
-//! Criterion lane: online any-angle solvers (Theta*, Lazy Theta*, Anya).
+//! Online Theta*, Lazy Theta* and Anya searches on hand-authored grids.
+//! Only Anya also runs on generated grids (`any-angle-v1` filter). Each
+//! iteration runs one public search on a loaded grid and reads the cost and
+//! visit count. Anya uses the visibility graph, not `inspect`'s interval search.
 
 use std::hint::black_box;
 

@@ -1,9 +1,9 @@
-//! `replanning-grid/edit-band`: many independent builder previews of one trip.
-//! Two outward cost fields certify the ends of a route. Search only the
-//! uncertain progress interval and any cells outside the old component.
-//! Bounds through each opened or cheaper cell keep distant edits narrow.
-//! Return any cheapest complete four-way route, never a quote or a partial path.
-//! Positive entry tolls, free start, no budgets, canonical ties or persistent edits.
+//! `replanning-grid/edit-band`: independent route previews for one fixed trip.
+//!
+//! Progress is the base cost from the start minus the base cost from the goal.
+//! The repair reuses route prefixes and suffixes outside the band affected by
+//! edits. Newly reachable cells have no base costs, so the search can extend
+//! beyond the original component even when the band is narrow.
 
 use std::{
     cmp::Reverse,
@@ -39,11 +39,15 @@ pub enum EditBandError {
 
 /// Independent four-way previews of one trip on a borrowed base grid.
 ///
-/// Each call reuses scratch space but starts from the same base, even after
-/// an error. Previews take no budget and return no visit counts.
-/// Repeated short edits, such as painting a road, can reuse the prepared
-/// costs. Long write lists can require a fresh search, and opening a large
-/// disconnected region can require exploring it from scratch.
+/// Each preview starts from the same base, even after an error. Previews
+/// take no budget and return no visit counts.
+///
+/// Coincident endpoints need no search. For distinct endpoints, a preview
+/// reuses base costs if the base connects the endpoints, the batch contains
+/// at most 16 writes and `cell_count * max_toll <= i32::MAX / 16`. Otherwise
+/// it searches an edited copy. Repeated writes count separately. `max_toll`
+/// is the largest toll assigned in the base grid's history or proposed in
+/// this batch, including overwritten values.
 pub struct EditBand<'a> {
     base: &'a Grid,
     trip: SearchRequest,
@@ -126,6 +130,7 @@ impl<'a> EditBand<'a> {
         {
             return Ok(index.preview(base, writes));
         }
+        // A disconnected base has no reusable trip, but an opening can connect it.
         let mut grid = base.clone();
         for &(p, toll) in writes {
             if let Some(w) = toll {
@@ -135,6 +140,7 @@ impl<'a> EditBand<'a> {
                 grid.set_cell(p, Cell::Blocked).unwrap();
             }
         }
+        // Use ordinary Dijkstra only when the bound fits its usize path cost.
         if max <= usize::MAX / grid.cell_count() {
             let result = Dijkstra
                 .search(&grid, self.trip)
@@ -147,8 +153,9 @@ impl<'a> EditBand<'a> {
     }
 }
 
-/// A connected trip can exceed Path's usize. Still emit its full witness.
-/// All arrivals at a cell pay the same toll, so the first offer is the least.
+/// Reconstructs a route with `u128` costs when the `usize` bound fails.
+/// The heap pops predecessors by cost and all pay the same toll to enter a
+/// given cell, so the first offer to that cell is cheapest.
 fn wide(grid: &Grid, trip: SearchRequest) -> Option<EditBandRoute> {
     let [root, goal] = [trip.start, trip.goal].map(|p| grid.index_of(p).unwrap());
     let mut labels = vec![(u128::MAX, UNSEEN); grid.cell_count()];
@@ -180,8 +187,8 @@ fn wide(grid: &Grid, trip: SearchRequest) -> Option<EditBandRoute> {
 struct Node {
     // The price in this proposal. Zero is closed.
     toll: i32,
-    // Complete old costs outward from the start and from the goal, whose own
-    // tolls are free. Off the old component, INF if closed and UNMET if open.
+    // Outward base costs from the start and goal, each with a free root.
+    // The goal field is lazy. INF marks base walls, UNMET unreached open cells.
     cost: [i32; 2],
     // Queue link of a flood, then the search label. NONE between proposals.
     label: u32,
@@ -194,12 +201,11 @@ struct Index {
     goal: usize,
     // Connected cells by progress. Empty until a proposal needs some.
     order: Vec<u32>,
-    // Whether tolls mostly differ from cell to cell, so that a flood meets its
-    // next cells in an order that is hard to guess.
+    // More sampled open pairs have unequal tolls than equal tolls.
     rough: bool,
-    // Cells up to each progress from the start's on, unless the range is wide.
+    // Cumulative counts by progress relative to the start, empty for wide ranges.
     ends: Vec<u32>,
-    // Whether cells of equal progress stand in their lasting order.
+    // Whether a full sort has fixed the traversal order within tied groups.
     settled: bool,
     // The cheapest old trip.
     old: Vec<Point>,
@@ -215,15 +221,15 @@ struct Zone {
     lo: i32,
     hi: i32,
     doors: Vec<Door>,
-    // Bounds on any trip through a door from another old cell, by its start
-    // cost and goal price: max(.0 - start, goal - .1, .2). Only the useful ones.
+    // Nondominated bounds via doors from a base cell with known start cost
+    // and goal price: max(.0 - start, goal - .1, .2).
     guides: Vec<(i32, i32, i32)>,
     // Bit cell % STEPS is set for every door.
     marks: usize,
 }
 
-/// An opened contact or discounted old cell. No walk between two of them can
-/// undercut the old costs, so a few bounds per door guide the whole search.
+/// An opening adjacent to the base component or a discount within it.
+/// The repair bounds the remaining cost via each possible next door.
 struct Door {
     cell: usize,
     at: Point,
@@ -239,8 +245,8 @@ struct Door {
 }
 
 impl Door {
-    /// Bound a trip on through this door to the goal, from an old cell by its
-    /// start cost and goal price or from an island by its position.
+    /// Lower bound via this door using base costs inside the component
+    /// and Manhattan distance on an island.
     fn via(&self, (s, g): (i32, i32), island: Option<Point>) -> i32 {
         let walk = if let Some(p) = island {
             (self.at.x.abs_diff(p.x) + self.at.y.abs_diff(p.y)) as i32 - 1
@@ -283,7 +289,8 @@ impl Index {
             nodes.push(shut);
         }
         nodes.resize(nodes.len() + stride, shut);
-        // A sample of neighbors will do. It only picks the faster of two loops.
+        // The sample only selects immediate or batched queue linking in
+        // `flood_near`. Both variants assign costs on first discovery.
         let mut sample = [0; 2];
         for pair in nodes.windows(2).step_by(31) {
             let [a, b] = [pair[0].toll, pair[1].toll];
@@ -318,9 +325,8 @@ impl Index {
         Some(index)
     }
 
-    /// List connected cells by progress. Sorting decides which of several equal
-    /// cells comes first, but few routes can tell. Count them into place until
-    /// one can.
+    /// Groups connected cells by progress. Use counting buckets for a narrow
+    /// range until a route tie requires the sorted order within a group.
     fn gather(&mut self, settle: bool) {
         // Both triangle inequalities put every cell between the endpoints.
         let first = self.nodes[self.start].progress();
@@ -339,7 +345,6 @@ impl Index {
             }
             order.sort_unstable_by_key(|p| p.0);
             self.order = order.into_iter().map(|p| p.1).collect();
-            // Collecting reuses the pairs' buffer.
             self.order.shrink_to_fit();
             return;
         }
@@ -466,7 +471,7 @@ impl Index {
                     }
                 }
             }
-            // Collect the unmet cells before linking any, without a branch on each.
+            // Mark each cell immediately so two parents in a batch cannot queue it twice.
             while u != NONE {
                 let mut n = 0;
                 while u != NONE && n <= met.len() - 4 {
@@ -490,9 +495,9 @@ impl Index {
         }
     }
 
-    /// Append a cell's old path to the root of a flood. Cells settle by (cost,
-    /// index), and every offer to a cell adds the same toll. So the parent is
-    /// the first neighbor by index at the right cost.
+    /// Traces a base path back to the flood root. Choose the first neighbor
+    /// in index order with the required predecessor cost, regardless of the
+    /// order in which the flood processed tied cells.
     fn trace<const K: usize>(&self, mut cell: usize, steps: &mut Vec<Point>) {
         let mut p = self.point(cell);
         loop {
@@ -517,7 +522,8 @@ impl Index {
 
     fn preview(&mut self, base: &Grid, writes: &[Write]) -> Option<EditBandRoute> {
         if self.nodes[self.start].cost[1] == UNMET {
-            // Edits that touch no connected cell leave the old trip as it is.
+            // A batch touching neither the start component nor its neighbors
+            // leaves the trip unchanged, so the goal flood can stay deferred.
             let connected = |cell: usize| self.nodes[cell].connected();
             if !writes.iter().any(|&(p, _)| {
                 let cell = self.cell(p);
@@ -601,8 +607,8 @@ impl Index {
             }
             if node.connected() {
                 mark(node);
-                // Start costs increase along the old trip, whose cells all lie on
-                // some cheapest one.
+                // Equal total cost puts this cell on some cheapest route.
+                // Increasing start costs locate it on the stored route, if present.
                 if price != INF && s + g - old + self.goal_toll == nodes[self.goal].cost[0] {
                     let i = (self.old).partition_point(|&p| nodes[self.cell(p)].cost[0] < s);
                     if self.old[i] == at {
@@ -778,8 +784,8 @@ impl Index {
         (best != INF).then(|| (best, route.unwrap_or_else(|| self.old.clone())))
     }
 
-    /// Look at more cells around the goal. Answer whether they shut it in, once
-    /// none are left or the search has reached one.
+    /// Probes from the goal until its component is exhausted (`true`) or
+    /// meets the start or a search label (`false`). `None` resumes next time.
     fn shut_in(&self, seen: &mut Vec<usize>, stack: &mut Vec<u32>) -> Option<bool> {
         if seen.is_empty() {
             seen.resize(self.nodes.len() / STEPS + 1, 0);
@@ -842,7 +848,7 @@ impl Index {
 }
 
 impl Node {
-    /// Whether the start flood came here, so both costs are known.
+    /// Membership in the base start component, even before the goal flood.
     fn connected(&self) -> bool {
         (self.cost[0] as u32) < INF as u32
     }
@@ -868,8 +874,7 @@ struct Queue {
     // Links to use again.
     spare: u32,
     far: BinaryHeap<Reverse<(i32, u32)>>,
-    // Cells met at the floor. First in, first out mostly offers a cell its
-    // least cost first, which saves another push.
+    // FIFO for new quotes at or below the current floor.
     level: VecDeque<u32>,
 }
 
@@ -899,7 +904,7 @@ impl Queue {
         }
     }
 
-    /// Take a cell with the least price and raise the floor to it.
+    /// Drains the current level before raising the floor to the next quote.
     fn pop(&mut self) -> Option<u32> {
         if let Some(cell) = self.level.pop_front() {
             return Some(cell);
@@ -931,12 +936,12 @@ impl Queue {
 struct Search<'a> {
     index: &'a mut Index,
     zone: Zone,
-    // Labeled middle cells. A label holds cost << 3 | (4 if the parent is
-    // middle) | the side of the parent. Comparing them picks the first offer.
+    // Middle cells whose labels need clearing. Bits 0–1 point to the parent,
+    // bit 2 marks a middle parent, and higher bits hold the cost.
     touched: Vec<u32>,
     queue: Queue,
     bound: i32,
-    // Complete price, then the middle label and cell that offered it first.
+    // Complete price, then predecessor cost and cell. Prefixes use (-1, 0).
     best: (i32, i32, usize),
     exit: Option<(usize, usize)>,
     // Whether the order of equal prefix cells picked the exit.
@@ -984,7 +989,7 @@ impl Search<'_> {
         }
     }
 
-    /// Pick the exit again among equal prefix cells, now in their lasting order.
+    /// Resolves a tied exit using the full sort's order at the same progress.
     fn settle(&mut self) {
         let Some((first, _)) = self.exit.take() else {
             return;
@@ -1000,8 +1005,8 @@ impl Search<'_> {
         }
     }
 
-    /// Offer a settled cell to its neighbors. Offers from the prefix come
-    /// first, in order, then the LATE ones of the middle by (cost, cell).
+    /// For equal-price exits, prefix offers win in traversal order, then
+    /// middle (`LATE`) offers compare by cost and cell index.
     fn expand<const LATE: bool>(&mut self, u: usize, d: i32) {
         let [up, left, right, down] = around(self.index.stride, u);
         // Ties at the same crossing keep this order.
@@ -1015,7 +1020,7 @@ impl Search<'_> {
     fn offer<const LATE: bool>(&mut self, u: usize, d: i32, v: usize, back: u32) {
         let index = &mut *self.index;
         let node = index.nodes[v];
-        // Only middle cells carry labels. Most repeat visits end here.
+        // Only middle cells carry labels.
         let cost = (d + node.toll) as u32;
         let offer = cost << 3 | if LATE { 4 } else { 0 } | back;
         if node.toll == 0 || offer >= node.label {

@@ -1,4 +1,4 @@
-//! Balance seven parcels across three equally cheap crossings.
+//! Minimize peak traffic across three crossings without raising any parcel's fare.
 
 use std::collections::BTreeMap;
 
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         orders.len()
     );
 
-    // A bad start refuses the whole next batch. Fix the order and retry.
+    // An invalid start rejects the whole batch, but the planner remains reusable.
     orders.insert(48, Point::new(3, 1));
     assert_eq!(
         planner.dispatch(&orders),

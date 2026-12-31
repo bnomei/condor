@@ -122,10 +122,11 @@ impl BoundsTree {
         })
     }
 
-    /// Visits candidate rows for the segment in tree order until `visit` breaks. Every
-    /// box within `pad` of the segment on both axes is visited; near misses can be too.
-    /// A box is skipped if it misses the segment's bounds or lies on one side of its
-    /// line. A non-finite `pad` visits every box.
+    /// Visits candidate rows in tree order until `visit` breaks.
+    ///
+    /// Supply nonnegative padding in scene units on each axis. The bounds and
+    /// line tests can admit near misses; the caller must still check the actual
+    /// geometry. Non-finite padding disables both filters.
     #[inline]
     pub fn for_each_overlapping_segment<B>(
         &self,
@@ -156,8 +157,8 @@ impl BoundsTree {
             + pad.abs();
         let abs_dx = dx.abs();
         let abs_dy = dy.abs();
-        // Exceeds the rounding of the cross products below, so the line test never
-        // drops a touching box. `c0` moves the start point into the thresholds.
+        // Scale the cross-product tolerance with segment length and coordinate
+        // magnitude. `c0` moves the start point into the thresholds.
         let tol = 1e-9 + 64.0 * f64::EPSILON * (abs_dx + abs_dy) * (root_scale + 1.0);
         let c0 = dy * start.x - dx * start.y;
         let hi_thresh = tol - c0;
@@ -205,8 +206,8 @@ impl BoundsTree {
         std::ops::ControlFlow::Continue(())
     }
 
-    /// Iterator form of [`Self::for_each_overlapping_segment`], with the same
-    /// guarantee. Rounding can admit different near misses.
+    /// Iterator form of [`Self::for_each_overlapping_segment`]. Subtracting the
+    /// start before multiplication can admit different near misses due to rounding.
     pub fn overlapping_segment(
         &self,
         start: Point2,

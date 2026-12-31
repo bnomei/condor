@@ -1,4 +1,4 @@
-//! Fixture-free direct grid-owner smoke and weighted-cost contract checks.
+//! Integration checks for route costs, ties, search limits and edits on small grids.
 
 use condor_grid::{
     AStar, AllOptimalPaths, Grid, GridSearchError, OptimalPathCount, Pathfinder, Point,

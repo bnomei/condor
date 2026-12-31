@@ -1,4 +1,4 @@
-//! Modal-first keyboard routing for Path Lab panes and overlays.
+//! Path Lab key dispatch. Overlays consume input before pane and mode bindings.
 
 use condor_tui::{KeyBinding, Tone};
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -11,7 +11,8 @@ use super::bindings::{
 use super::browser::{picker_items, rows};
 use super::state::{Overlay, PathFocus, PickerKind, SearchState};
 
-/// Applies one key event. Returns true only when the TUI should quit.
+/// Routes key presses and repeats, ignoring releases. Returns `true` only
+/// when the app accepts a quit request.
 pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
     if !matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) {
         return false;
@@ -36,10 +37,11 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
         .copied()
         .unwrap_or(PathFocus::Canvas);
     if let Some(preview) = app.solver.last_report.as_ref().and_then(|r| r.preview()) {
+        // Preview ticket keys take precedence over the timeline's step aliases.
         if let Some(command) = KeyBinding::command_for(CHOICES, key) {
             return dispatch(app, command);
         }
-        // Compact terminals hide the canvas when the timeline has focus.
+        // Playing from the canvas keeps it visible in compact layouts.
         if focus == PathFocus::Canvas
             && matches!(
                 preview.decision,
@@ -452,6 +454,8 @@ fn sync_browser_selection(app: &mut App, delta: isize) {
     });
     app.workspace.browser.nav.select(visible.len(), current);
     app.workspace.browser.nav.move_by(visible.len(), delta);
+    // A filter refresh (zero delta) keeps the selected id even if the
+    // highlight has to move to a different visible row.
     if delta != 0 || app.workspace.browser.selected.is_none() || stable_index.is_some() {
         app.workspace.browser.selected = visible
             .get(app.workspace.browser.nav.selected())

@@ -1,18 +1,15 @@
-//! Shared JSON benchmark-report loaders and comparators for bench tools.
+//! Read JSON benchmark reports and check whether their scenario results agree.
 //!
-//! Read-side twin of capture writers: deserialize report artifacts from disk and validate
-//! that two reports (or a multi-algorithm portfolio) share pack/scenario shape and
-//! consistent path results. Used by compare/summarize examples — not by Criterion itself.
-//!
-//! Do not write reports from this module; keep writer ownership in
-//! [`crate::capture_benchmark_report`].
+//! The comparison tools use the values stored in each report. They do not
+//! reload fixtures or Criterion estimates, rerun searches, or check that the
+//! measurements came from the same host.
 
 use std::{collections::BTreeSet, error::Error, fs, path::Path};
 
 use crate::any_angle_report::AnyAngleV2ScenarioMetadata;
 use serde::Deserialize;
 
-/// Deserialized Criterion/capture benchmark report artifact.
+/// Comparison view of one algorithm's results over a scenario pack.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct BenchmarkReport {
@@ -23,6 +20,7 @@ pub struct BenchmarkReport {
     pub algorithm: String,
     pub pack_id: String,
     pub manifest_path: String,
+    /// Time of report assembly, not the timestamp of the Criterion run.
     pub captured_at_epoch_seconds: u64,
     #[serde(default)]
     pub evidence_role: Option<String>,
@@ -50,7 +48,7 @@ pub struct CaptureEnvironment {
     pub corpus_version: String,
 }
 
-/// Per-scenario row inside a [`BenchmarkReport`].
+/// Search outcome and optional timing for one scenario in a [`BenchmarkReport`].
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct ScenarioReport {
@@ -69,6 +67,7 @@ pub struct ScenarioReport {
     pub scenario_metadata: Option<AnyAngleV2ScenarioMetadata>,
     pub result_found: bool,
     pub path_cost: Option<f64>,
+    /// Solver-specific work count, interpreted using `visited_nodes_label`.
     pub visited_nodes: usize,
     #[serde(default)]
     pub visited_nodes_label: String,
@@ -76,6 +75,8 @@ pub struct ScenarioReport {
     pub path_point_count: Option<usize>,
     #[serde(default)]
     pub solver_role: String,
+    /// Defaults to `true` when omitted. Check `timing_ns` separately for
+    /// availability; this flag does not distinguish seeded estimates.
     #[serde(default = "default_timing_measured")]
     pub timing_measured: bool,
     #[serde(default)]
@@ -86,14 +87,19 @@ const fn default_timing_measured() -> bool {
     true
 }
 
-/// Criterion slope point estimate in nanoseconds for one scenario timing sample.
+/// Per-iteration estimate in nanoseconds, not an individual timing sample.
+/// The capture writer uses the median when Criterion supplies no slope.
 #[derive(Debug, Clone, Deserialize)]
 pub struct TimingNs {
     pub slope_point_estimate: f64,
 }
 
 impl ScenarioReport {
-    /// Criterion slope estimate in ns; panics if timing was not measured.
+    /// Returns the estimate stored in the report's slope field, in nanoseconds.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `timing_ns` is absent, as in an untimed oracle report.
     #[must_use]
     pub fn slope_point_estimate_ns(&self) -> f64 {
         self.timing_ns
@@ -103,7 +109,7 @@ impl ScenarioReport {
     }
 }
 
-/// Loads and deserializes a JSON benchmark report from disk.
+/// Reads one report from disk, returning the path with any read or JSON error.
 pub fn load_report(path: &Path) -> Result<BenchmarkReport, Box<dyn Error>> {
     let raw = fs::read_to_string(path).map_err(|error| {
         format!(
@@ -120,7 +126,13 @@ pub fn load_report(path: &Path) -> Result<BenchmarkReport, Box<dyn Error>> {
     })
 }
 
-/// Ensures two reports share pack/scenario shape and consistent path results.
+/// Checks two reports against the same ordered workload, allowing the same algorithm twice.
+///
+/// Requires matching format versions, command and manifest labels, pack IDs,
+/// and scenario rows after stripping each algorithm prefix from benchmark IDs.
+/// Optional `scenario_metadata` is compared only when present on both rows.
+/// Reachability must agree and costs must match under [`same_path_cost`];
+/// timings, visit counts, and path geometry are not compared.
 pub fn validate_comparable_reports(
     left: &BenchmarkReport,
     right: &BenchmarkReport,
@@ -131,7 +143,8 @@ pub fn validate_comparable_reports(
     Ok(())
 }
 
-/// Ensures a multi-algorithm portfolio share one pack and pairwise-comparable rows.
+/// Requires at least two distinct algorithms and rejects duplicate algorithm IDs.
+/// Each subsequent report is checked against the first with [`validate_comparable_reports`].
 pub fn validate_portfolio(reports: &[BenchmarkReport]) -> Result<(), Box<dyn Error>> {
     if reports.len() < 2 {
         return Err("expected at least two benchmark reports".into());
@@ -277,7 +290,7 @@ fn validate_result_consistency(
     Ok(())
 }
 
-/// Compares optional path costs with a fixed 1e-9 absolute tolerance.
+/// Matches two absent costs or two costs within an absolute tolerance of `1e-9`.
 pub fn same_path_cost(left: Option<f64>, right: Option<f64>) -> bool {
     match (left, right) {
         (None, None) => true,

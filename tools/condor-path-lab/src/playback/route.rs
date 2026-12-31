@@ -1,29 +1,24 @@
-//! Route point and quality tags for returned-route playback.
-//!
-//! [`RoutePoint`] carries coordinate-space tags (grid cell, planar cell, level
-//! pixel) so the canvas can rasterize discrete and continuous solvers without
-//! guessing units. [`RouteQuality`] mirrors solver outcome variants for styling.
+//! Coordinate conversion and outcome labels for the playback canvas.
 
-/// Outcome tag for one Agent's returned route on the playback canvas.
+/// Display classification shared by solver and preview outcomes.
 ///
-/// Mirrors solver `AgentOutcome` variants so the timeline can hold partial,
-/// fallback, empty, and error agents without inventing synthetic waypoints.
+/// A successful preview can report a count or assignment without a playable route.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RouteQuality {
-    /// Full successful route; canvas may hold at goal past the last sample.
+    /// Successful solver route or preview decision.
     Found,
-    /// Incomplete route returned by an incremental/fallback surface.
+    /// Partial path or incomplete batch.
     Partial,
     /// Secondary/fallback route after primary failure.
     Fallback,
-    /// Search completed with no route.
+    /// No route or feasible preview result.
     NoPath,
-    /// Solver or projection error for this agent.
+    /// Agent error or refused preview.
     Error,
 }
 
 impl RouteQuality {
-    /// Stable UI label for status chrome and agent legends.
+    /// Display label for the Agent's outcome.
     pub fn label(self) -> &'static str {
         match self {
             Self::Found => "Found",
@@ -35,12 +30,9 @@ impl RouteQuality {
     }
 }
 
-/// One sample on a returned route, tagged with its coordinate space.
-///
-/// - [`Grid`](Self::Grid): integer IntGrid cells from discrete solvers.
-/// - [`Planar`](Self::Planar): continuous positions already in cell units.
-/// - [`LevelPixel`](Self::LevelPixel): level pixel space (polygon/navmesh);
-///   convert via layer offset and grid size before rastering onto the IntGrid canvas.
+/// One returned waypoint with its playback turn and coordinate space.
+/// [`Self::Grid`] uses integer IntGrid cells. Consecutive turns on the same
+/// cell represent a wait.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RoutePoint {
     Grid {
@@ -54,10 +46,10 @@ pub enum RoutePoint {
         x: f64,
         y: f64,
     },
-    /// Continuous point in level pixel coordinates.
+    /// Polygon or navmesh waypoint in level pixels.
     ///
-    /// Polygon and navmesh adapters operate in this space. Convert through the
-    /// active layer offset and grid size before rastering onto the IntGrid canvas.
+    /// Use [`Self::as_grid_cell_in_layer`] to account for the layer offset
+    /// and grid size before drawing on the IntGrid canvas.
     LevelPixel {
         turn: usize,
         x: f64,
@@ -90,25 +82,23 @@ impl RoutePoint {
         }
     }
 
-    /// Floor to an IntGrid cell when the point is already in cell space.
+    /// Returns a cell index without checking the surface bounds.
     ///
-    /// Returns `None` for `LevelPixel` so callers cannot silently treat
-    /// pixels as cells; use [`as_grid_cell_in_layer`](Self::as_grid_cell_in_layer).
+    /// Planar coordinates round down and negative values saturate to zero.
+    /// `LevelPixel` returns `None`; use [`Self::as_grid_cell_in_layer`] instead.
     pub fn as_grid_cell(self) -> Option<(usize, usize)> {
         match self {
             Self::Grid { x, y, .. } => Some((x, y)),
             Self::Planar { x, y, .. } => Some((x.floor() as usize, y.floor() as usize)),
-            // Pixel-space routes require the active layer conversion.  Returning
-            // `None` is preferable to silently drawing pixels as grid cells.
             Self::LevelPixel { .. } => None,
         }
     }
 
-    /// Rasterizes any coordinate space onto IntGrid cells using the active layer.
+    /// Maps a waypoint to canvas cells using a positive grid size.
     ///
-    /// `layer_offset` is LDtk `__pxTotalOffsetX/Y`; `grid_size` is `__gridSize`.
-    /// Level-pixel points subtract the offset and divide by cell size. Non-pixel
-    /// variants fall back to [`as_grid_cell`](Self::as_grid_cell).
+    /// Subtracts the layer's `__pxTotalOffsetX/Y` from pixel coordinates before
+    /// dividing by `__gridSize`. Negative results return `None`. Cell-space
+    /// points use [`Self::as_grid_cell`]. Neither conversion checks upper bounds.
     pub fn as_grid_cell_in_layer(
         self,
         grid_size: i64,

@@ -1,4 +1,5 @@
-//! Stable-ID, presentation-only read models for the project browser and pickers.
+//! Projects the LDtk session and latest report into browser rows and picker
+//! items keyed by domain identity rather than display order.
 
 use condor_tui::Tone;
 use ratatui::{style::Style, text::Line};
@@ -31,7 +32,7 @@ pub(crate) struct PickerItem {
     pub tone: Tone,
 }
 
-/// A deterministic string form useful to input/render code and browser search.
+/// Search key combining the node kind with its full identifier.
 pub(crate) fn stable_string(id: &BrowserNodeId) -> String {
     match id {
         BrowserNodeId::TopLevel(id) => format!("top:{id}"),
@@ -52,8 +53,8 @@ pub(crate) fn stable_string(id: &BrowserNodeId) -> String {
     }
 }
 
-/// Materializes the currently reachable browser tree, respecting expansion and
-/// the committed, case-insensitive filter.
+/// Builds visible rows. Case-insensitive search includes collapsed branches
+/// without changing the saved expansion state.
 pub(crate) fn rows(app: &App) -> Vec<BrowserRow> {
     let surface = app.world.active_surface().ok();
     let mut out = Vec::new();
@@ -224,7 +225,6 @@ pub(crate) fn rows(app: &App) -> Vec<BrowserRow> {
                 outcome.route().is_some(),
                 outcome_tone_for_agent(outcome),
             );
-            // Agent result rows are expandable exactly when a route exists.
             if outcome.route().is_some() && expanded(&agent) {
                 let route = outcome.route().unwrap_or_default();
                 add(
@@ -514,7 +514,8 @@ pub(crate) fn picker_items(app: &App, kind: PickerKind, query: &str) -> Vec<Pick
     }
 }
 
-/// Contextual detail text for a selected stable browser node.
+/// Formats detail text for the selected node. Path rows include only the
+/// samples in the current step viewport.
 pub(crate) fn detail_lines(app: &App, selected: Option<&BrowserNodeId>) -> Vec<Line<'static>> {
     let Some(selected) = selected else {
         return vec![line("Select a browser item", Tone::Muted)];

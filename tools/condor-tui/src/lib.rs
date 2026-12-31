@@ -6,15 +6,10 @@
 
 #![deny(missing_docs)]
 
-/// Typed key-binding tables and footer line builders.
 pub mod keymap;
-/// Selection/scroll viewport helpers (kit API; tools keep their own indices).
 pub mod nav;
-/// Alternate-screen session with Drop restore and optional suspend/resume.
 pub mod terminal;
-/// Ellipsis truncation for inspector rows and titles.
 pub mod text;
-/// Named ANSI palette, severity tones, and selection styles.
 pub mod theme;
 
 pub use keymap::{KeyBinding, KeyCommand, KeyCommandScope, KeyMatch, footer_line, render_footer};

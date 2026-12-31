@@ -1,8 +1,5 @@
-//! MAPF starter planner adapter.
-//!
-//! Joint multi-Agent batch on the projected occupancy grid. Partial plans keep
-//! first-arrival routes; unplanned Agents expose their authored start only at
-//! turn zero without inventing a route or goal hold.
+//! Joint MAPF starter plans on the projected occupancy grid. Recorded routes
+//! end at first arrival; an unplanned participant appears only at turn zero.
 
 use std::collections::BTreeMap;
 
@@ -14,10 +11,10 @@ use crate::projection::GridProjection;
 
 /// Plans all valid Agent→Goal pairs together via [`MapfStarterPlanner`].
 ///
-/// Uses `settings.mapf_objective` and `mapf_max_timesteps`. On failure, agents
-/// present in a partial plan become [`AgentOutcome::Partial`]; agents absent
-/// from the plan become Error with a [`super::RunReport::stationary_starts`] entry.
-/// Expansion budget is not applied (public MAPF API has no budget slot).
+/// The planner takes an objective and a timestep horizon, not an expansion budget.
+/// Planner failure marks every returned route [`AgentOutcome::Partial`], even
+/// if that Agent reached its Goal. Only valid participants omitted from the
+/// plan get a [`super::RunReport::stationary_starts`] entry.
 pub fn run_mapf(
     desc: &SolverDescriptor,
     projection: &GridProjection,
@@ -93,8 +90,7 @@ pub fn run_mapf(
             true,
             Some(format!("{reason:?}")),
             partial_plan,
-            // The public validator deliberately reports metrics for the
-            // returned planned subset, even when other agents are missing.
+            // Partial metrics cover only the planned subset.
             problem.validate_plan(partial_plan).metrics,
         ),
     };
@@ -114,9 +110,7 @@ pub fn run_mapf(
                 .find(|agent| agent.agent_id == *agent_id)
                 .expect("MAPF plan references a problem agent")
                 .goal;
-            // Starter plans are padded to the configured horizon. Playback and
-            // user-facing metrics are first-arrival based, so do not turn that
-            // implementation detail into hundreds of fake route turns.
+            // Count waits before first arrival, but not horizon padding at the Goal.
             let end = path
                 .positions
                 .iter()

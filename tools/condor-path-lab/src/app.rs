@@ -1,9 +1,7 @@
-//! Application state: modes, workspace, solver session, and playback.
+//! Path Lab editor actions for one LDtk project and its active level.
 //!
-//! Owns the Path Lab mode machine ([`Mode`]), transient TUI workspace (cursor,
-//! selection, edit buffers), and glue that applies colon commands, patches the
-//! LDtk document, and re-runs the active planar solver. Durable authored data
-//! stays in [`crate::document`]; returned routes live in [`crate::playback`].
+//! [`App`] applies authored edits through [`WorldSession`]. Terrain overrides,
+//! solver settings, previews, and route playback stay in memory.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -58,17 +56,17 @@ pub struct WorkspaceState {
     pub camera: (i64, i64),
     /// Last rendered canvas viewport in cells, used to keep the cursor visible.
     pub canvas_viewport: (usize, usize),
-    /// Selected entity iid when focusing Agent/Obstacle/Nav* entities.
+    /// Selected entity iid, independent of subsequent cursor movement.
     pub selected_entity: Option<String>,
     /// Status-line message for the current operation.
     pub status: String,
     /// Semantic presentation tone for [`Self::status`].
     pub status_tone: Tone,
-    /// When true, IntGrid cells show numeric values over glyphs.
+    /// Replace terrain dots for nonzero IntGrid values with a digit or `#`.
     pub show_numeric_overlay: bool,
-    /// Per-cell authored value to restore after an `x` block toggle.
+    /// IntGrid value before blocking, keyed by level iid and cell index.
     pub prior_walkable: BTreeMap<(String, usize), i32>,
-    /// Index into the selected entity's supported scalar fields.
+    /// Index among editable fields, including `Array<Point>` fields.
     pub selected_field: usize,
     /// Selected point inside an `Array<Point>` field.
     pub selected_point: usize,
@@ -95,8 +93,7 @@ impl Default for WorkspaceState {
     }
 }
 
-/// Mutable Path Lab session: LDtk world, workspace chrome, solver session, and
-/// playback.
+/// Coordinates LDtk edits, solver runs, and previews in the interactive session.
 #[derive(Debug)]
 pub struct App {
     /// Open LDtk world session (project + active level).
@@ -133,8 +130,7 @@ impl App {
         Ok(app)
     }
 
-    /// Status-bar title: project · level · dirty · solver · mode · playback
-    /// speed.
+    /// Plain-text session title with `PLAY` in place of the mode while playing.
     pub fn title_line(&self) -> String {
         let handle = self.world.active_handle();
         let dirty = if self.world.is_dirty() { " [+]" } else { "" };
@@ -495,7 +491,8 @@ impl App {
         }
     }
 
-    /// Moves the selected returned-path sample, seeks playback, and centers the canvas cursor.
+    /// Seeks to the selected path sample's turn and moves the cursor if the
+    /// sample maps to a grid cell. With no path selected, scrolls the detail pane.
     pub fn move_path_step(&mut self, delta: isize) {
         let Some(agent) = self.workspace.browser.selected_path_agent.clone() else {
             self.workspace.browser.detail_scroll = if delta.is_negative() {
@@ -596,8 +593,8 @@ impl App {
         self.workspace.browser.path_step_nav.reset();
     }
 
-    /// Drops the last solver report and clears playback after authored or
-    /// session input changes.
+    /// Clears the report, playback, and path-step navigation after an input change.
+    /// Saved pins track edits between previews so undo cannot revive a lost post.
     pub fn invalidate_results(&mut self) {
         if let Some(pins) = &mut self.saved_pins {
             pins.observe(&self.world);
@@ -769,7 +766,7 @@ impl App {
             preview.decision,
             Decision::Fares { .. } | Decision::Turns { .. } | Decision::Shortcut { .. }
         ) {
-            // Inspecting evidence only changes the selection in the header.
+            // Browsing fares, thresholds, or input waypoints must not rewind playback.
             return;
         }
         self.workspace.status = if let Decision::Clearance(plan) = &preview.decision {
@@ -794,7 +791,6 @@ impl App {
         }
     }
 
-    /// Sync session case selection to a legal value for the active surface.
     fn sync_case_selection(&mut self, surface: &crate::document::ActiveSurface) {
         ensure_legal_case_selection(
             surface,
@@ -803,11 +799,10 @@ impl App {
         );
     }
 
-    /// Runs the selected planar solver, loads the route timeline, and focuses
-    /// its playback pane.
+    /// Runs the selected solver and focuses the resulting timeline.
     ///
-    /// Refuses incompatible descriptors (projection / identifier remaps)
-    /// without mutating playback.
+    /// Dismisses previews before checking compatibility. A failed check leaves
+    /// an existing non-preview report and its playback unchanged.
     pub fn run_selected_solver(&mut self) {
         self.dismiss_preview();
         let surface = match self.world.active_surface() {
@@ -869,8 +864,8 @@ impl App {
         self.workspace.status_tone = Tone::Accent;
     }
 
-    /// Writes dirty LDtk documents. Returns `true` only when the save
-    /// succeeds.
+    /// Saves the dirty LDtk project or external level. Returns `false` on
+    /// failure, including when there is nothing to save.
     pub fn save(&mut self) -> bool {
         match self.world.save() {
             Ok(()) => {
@@ -898,8 +893,8 @@ impl App {
         }
     }
 
-    /// Reloads the project from disk, dropping unpersisted patches, and
-    /// invalidates results.
+    /// Reloads the dirty document, if any. On success, resets the cursor and
+    /// camera and clears the entity selection, saved pins, and results.
     pub fn discard(&mut self) {
         match self.world.discard() {
             Ok(()) => {
@@ -927,7 +922,8 @@ impl App {
         self.execute_command_text(&input)
     }
 
-    /// Parses and executes `input`, preserving the invoking base mode.
+    /// Executes a colon command without switching base modes. Unknown commands
+    /// reopen the draft for correction. Returns `true` only to exit the TUI.
     pub fn execute_command_text(&mut self, input: &str) -> bool {
         let cmd = parse_command(input);
         self.workspace.overlay = None;
@@ -1020,11 +1016,9 @@ impl App {
         }
     }
 
-    /// Toggles the cursor cell between blocked and prior walkable IntGrid
-    /// values (`x` in Edit mode).
-    ///
-    /// Remembers the previous walkable value in `prior_walkable` so a second
-    /// toggle restores it.
+    /// Blocks the cursor cell or restores its previous IntGrid value.
+    /// Without a remembered value, unblocking uses the first entry in the
+    /// walkable cycle, falling back to zero.
     pub fn toggle_blocked(&mut self) {
         let Ok(surface) = self.world.active_surface() else {
             return;
@@ -1082,8 +1076,8 @@ impl App {
         }
     }
 
-    /// Starts typing a session-only manual IntGrid→terrain mapping for the
-    /// cursor cell's value.
+    /// Opens a session-only terrain override for the IntGrid value under the
+    /// cursor. The override applies to the value, not just that cell.
     pub fn begin_mapping_edit(&mut self) {
         let Ok(surface) = self.world.active_surface() else {
             return;
@@ -1110,8 +1104,8 @@ impl App {
         self.workspace.status_tone = Tone::Accent;
     }
 
-    /// Commits the mapping editor as a session IntGrid override and
-    /// invalidates results.
+    /// Applies the draft as a session-only terrain override and invalidates
+    /// results. An invalid mapping leaves the draft open for correction.
     pub fn apply_mapping_edit(&mut self) {
         let Some(Overlay::MappingEdit(edit)) = self.workspace.overlay.clone() else {
             return;
@@ -1162,7 +1156,7 @@ impl App {
         surface.int_grid_csv.get(index).copied().unwrap_or(0)
     }
 
-    /// Selects an entity at the cursor, cycling overlapping entities deterministically.
+    /// Cycles through entities at the cursor in active surface order.
     pub fn select_entity_at_cursor(&mut self) {
         self.dismiss_preview();
         let Ok(surface) = self.world.active_surface() else {
@@ -1286,8 +1280,9 @@ impl App {
         self.workspace.status_tone = Tone::Accent;
     }
 
-    /// Applies the field editor to LDtk entity data and invalidates solver
-    /// results.
+    /// Applies the field draft to LDtk and invalidates results on success.
+    /// A blank nullable scalar becomes null; a point-array edit replaces one
+    /// element. Errors leave the draft open for correction.
     pub fn apply_field_edit(&mut self) {
         let Some(Overlay::FieldEdit(edit)) = self.workspace.overlay.clone() else {
             return;
@@ -1430,7 +1425,8 @@ impl App {
         self.apply_point_array(points);
     }
 
-    /// Reorders the selected `Array<Point>` item by `delta` slots (Edit-mode J/K).
+    /// Swaps the selected point with the point `delta` slots away, clamping
+    /// the destination to the array bounds.
     pub fn move_selected_point(&mut self, delta: isize) {
         let Some((_, type_name, value, _)) = self.selected_editable_field() else {
             self.workspace.status = "select an Array<Point> field first".into();
@@ -1480,7 +1476,8 @@ impl App {
         }
     }
 
-    /// Explicitly links the selected Agent to a stable Goal iid.
+    /// Patches the selected Agent's LDtk Goal reference. Returns `true` on
+    /// success; both entities must belong to the active level.
     pub fn link_selected_agent_to_goal(&mut self, goal_iid: &str) -> bool {
         let Some(agent_iid) = self.workspace.selected_entity.clone() else {
             self.workspace.status = "select an Agent before linking".into();
@@ -1525,8 +1522,8 @@ impl App {
         }
     }
 
-    /// Clears the explicit Goal link on the selected Agent (session assignment
-    /// only).
+    /// Sets the selected Agent's nullable LDtk Goal reference to null.
+    /// Saving persists the cleared reference, not the fallback assignment.
     pub fn unlink_selected_agent(&mut self) {
         let Ok(surface) = self.world.active_surface() else {
             return;
@@ -1572,7 +1569,8 @@ impl App {
         std::mem::take(&mut self.external_editor_requested)
     }
 
-    /// Called only by the terminal owner after raw mode and the alternate screen are suspended.
+    /// Runs the external editor on the active level's file and reloads the project
+    /// on success. The caller must suspend raw mode and the alternate screen first.
     pub fn open_external_editor(&mut self) {
         match self.world.open_in_external_editor() {
             Ok(()) => {
@@ -1614,8 +1612,8 @@ impl App {
         parts.join(" · ")
     }
 
-    /// Replaces session identifier remaps, re-resolves Agent→Goal, and
-    /// invalidates results.
+    /// Changes the world's assignment identifiers and clears pins and results.
+    /// The solver's projection identifiers are separate and remain unchanged.
     pub fn set_assignment_config(&mut self, config: AssignmentConfig) {
         self.saved_pins = None;
         self.world.assignment.config = config;
@@ -1749,8 +1747,8 @@ impl App {
         }
     }
 
-    /// Why the selected solver cannot run on the active surface / projection,
-    /// if disabled.
+    /// Reports a solver incompatibility using a copy of the case selection.
+    /// Returns `None` if the check passes or the active surface is unavailable.
     pub fn selected_solver_disabled_reason(&self) -> Option<String> {
         let surface = self.world.active_surface().ok()?;
         let mut selection = self.solver.case_selection.clone();
@@ -1768,7 +1766,8 @@ impl App {
         .err()
     }
 
-    /// True when the selected solver can run on the active surface.
+    /// Returns `false` only for a reported incompatibility. If the surface
+    /// is unavailable, this returns `true` even though the run cannot start.
     pub fn selected_solver_compatible(&self) -> bool {
         self.selected_solver_disabled_reason().is_none()
     }

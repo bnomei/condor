@@ -1,7 +1,9 @@
-//! Seed synthetic Criterion estimates and continuous-stress benchmark reports.
+//! Seed Visibility Graph and Topological Fracture Search reports for the polygon
+//! stress pack. Path costs come from solver runs; Criterion timings are synthetic.
 //!
-//! Used to land deterministic Wave A artifacts without wall-clock `cargo bench`.
-//! Re-run when stress pack scene ids change.
+//! This clears `condor-seed-continuous-stress-criterion` in the system temp
+//! directory and overwrites both JSON reports and the Markdown seed note. Set
+//! `CONDOR_EVIDENCE_OUTPUT_ROOT` to keep these files separate from measured runs.
 
 use std::{env, error::Error, fs, path::Path};
 
@@ -53,8 +55,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         &tfs_out,
     )?;
 
-    // Pairwise markdown via existing compare example logic is optional;
-    // write a short standing note instead of pulling that module.
     if let Some(parent) = cmp_out.parent() {
         fs::create_dir_all(parent)?;
     }

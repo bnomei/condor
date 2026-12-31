@@ -1,10 +1,10 @@
-//! Seed synthetic Criterion estimates and story benchmark reports.
+//! Seed two reports: A* on `story-grid-lab` and Dijkstra on `story-weighted-lab`.
+//! Path costs and visited-node counts come from solver runs; Criterion timings
+//! are synthetic.
 //!
-//! Lands deterministic S1/S2 public artifacts without wall-clock `cargo bench`.
-//! Re-run when story pack scenario ids change.
-//!
-//! Honesty: timing slopes are synthetic placeholders. Path costs and scenario
-//! identity come from live solvers via the capture path.
+//! This clears `condor-seed-story-lab-criterion` in the system temp directory
+//! and overwrites both JSON reports and the Markdown seed note. Set
+//! `CONDOR_EVIDENCE_OUTPUT_ROOT` to keep these files separate from measured runs.
 
 use std::{env, error::Error, fs, path::Path};
 

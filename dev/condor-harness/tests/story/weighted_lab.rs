@@ -1,4 +1,5 @@
-//! Weighted story-lab gates (S2): multi-query discrimination on weighted packs.
+//! S2 checks A* and Dijkstra cost agreement on weighted bands and traps.
+//! The hop baseline is Manhattan distance, not the number of steps in the path.
 
 use condor_grid::{AStar, Dijkstra, Pathfinder};
 use condor_harness::{

@@ -1,10 +1,10 @@
-//! Prepared exact any-angle search for many queries over one static grid.
+//! Reusable Euclidean visibility graph for a static grid.
 //!
-//! [`PreparedAnyAngleGridBuilder`] stores every grid vertex and the vertices it
-//! can see. Grids below 128 rows keep a bit mask per vertex and one shared table
-//! of Euclidean lengths. Taller grids list every visible neighbor with its
-//! length in compressed sparse row (CSR) form. One-shot [`crate::Anya`] searches
-//! the same graph but retains nothing between queries.
+//! [`PreparedAnyAngleGridBuilder`] indexes every grid vertex. Below 128 cell
+//! rows it stores one visibility mask per source vertex and target column,
+//! plus a shared table of Euclidean lengths. Taller grids store neighbors and
+//! lengths in compressed sparse row (CSR) form. [`crate::Anya`] searches the
+//! same graph without retaining it between queries.
 
 use crate::{
     Grid,
@@ -46,15 +46,11 @@ pub const PREPARED_ANY_ANGLE_RETAINED_BYTES_BUDGET: usize = 256_000_000;
 /// Maximum CSR neighbor/weight index storable in `u32`.
 pub const PREPARED_ANY_ANGLE_CSR_U32_INDEX_LIMIT: u32 = u32::MAX;
 
-/// Maximum retained-node count measured by the default prepared-v2 Criterion lane.
-///
-/// This is deliberately stricter than [`PREPARED_ANY_ANGLE_NODE_BUDGET`]. A graph
-/// can be safe to build for explicit evidence while still being too large for a
-/// default Criterion invocation to repeatedly preprocess without consuming an
-/// unreasonable amount of memory or time.
+/// Vertex limit for repeated preprocessing in the default prepared-v2 Criterion
+/// lane. Exceeding it alone does not prevent building a prepared graph.
 pub const PREPARED_ANY_ANGLE_DEFAULT_BENCHMARK_NODE_BUDGET: usize = 2_000;
 
-/// Preprocesses a static grid into an exact any-angle visibility-graph snapshot.
+/// Builds an immutable visibility graph for repeated grid-vertex searches.
 ///
 /// Before enumerating pairs, checks the vertex count, projected directed edges,
 /// retained bytes and CSR index capacity. A failed check returns no partial graph.
@@ -78,8 +74,9 @@ impl PreparedAnyAngleGridBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`PreparedAnyAngleGridBuildError`] when conservative preflight
-    /// limits are exceeded.
+    /// Returns [`PreparedAnyAngleGridBuildError`] when the vertex list or
+    /// projected graph exceeds a preflight limit. The vertex list is allocated
+    /// before these checks; the limits do not cap peak memory use.
     pub fn preprocess(
         &self,
         grid: &Grid,
@@ -104,7 +101,7 @@ impl PreparedAnyAngleGridBuilder {
     }
 }
 
-/// Immutable prepared visibility graph for repeated exact any-angle queries.
+/// A grid snapshot and its all-vertex visibility graph.
 ///
 /// Every valid endpoint is already a graph vertex. Queries share the graph, not
 /// frontier or predecessor state. Rebuild to pick up changes to walkability;
@@ -148,12 +145,13 @@ impl PreparedAnyAngleGrid {
         &self.build_diagnostics
     }
 
-    /// Finds a shortest Euclidean path between grid vertices in the snapshot.
+    /// Searches for a shortest Euclidean path on the snapshot's visibility graph.
     ///
     /// Coordinates snap to the nearest vertex within `1e-9` per axis. Equal or
     /// mutually visible endpoints return a two-point path with one visit;
-    /// otherwise `visited_nodes` counts vertices settled by Dijkstra.
-    /// The prepared search currently does not enforce `request.budget`.
+    /// otherwise `visited_nodes` counts vertices settled by Dijkstra. Edge
+    /// lengths use `f64` with a relative tolerance of `1e-12` for predecessor
+    /// ties. Prepared searches do not enforce `request.budget`.
     ///
     /// # Errors
     ///
@@ -167,8 +165,8 @@ impl PreparedAnyAngleGrid {
     /// Runs [`Self::search`] with separate counters for direct visibility and
     /// Dijkstra. Invalid requests return zeroed diagnostics.
     ///
-    /// The route and `visited_nodes` are the same, but this call does not skip
-    /// neighbors that cannot affect the route, so that its counters are complete.
+    /// Disables turn and distance pruning on bit-mask graphs to count queue
+    /// updates and superseded entries.
     pub fn search_with_diagnostics(
         &self,
         request: AnyAngleSearchRequest,
@@ -355,9 +353,9 @@ impl PreparedAnyAngleGrid {
 /// Default-measurement classification for the prepared-v2 Criterion lane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreparedAnyAngleBenchmarkAdmission {
-    /// The scenario is within both the safe preprocess and default-measurement budgets.
+    /// The grid meets both preprocessing and default measurement limits.
     Measure { node_count: usize },
-    /// The scenario is safe to build but intentionally omitted from default measurements.
+    /// The grid passes preflight but exceeds the default measurement limit.
     DeferredHeavy { node_count: usize },
     /// The scenario is rejected by the normal prepared-map preflight policy.
     Unsupported {
@@ -376,8 +374,9 @@ pub struct PreparedAnyAngleBuildDiagnostics {
     /// Unordered vertex pairs considered, including implicit and batched checks.
     pub visibility_checks: usize,
     pub accepted_undirected_edges: usize,
-    /// Bytes of the vertex list plus the stored graph: bit masks and length table,
-    /// or CSR arrays. Measures the actual graph, not the preflight projection.
+    /// Vertex bytes plus the visibility masks and length table or the CSR
+    /// arrays. Excludes the grid snapshot, auxiliary cell and turn masks,
+    /// spare capacity and temporary storage.
     pub retained_bytes: usize,
 }
 
@@ -389,7 +388,9 @@ pub struct PreparedAnyAngleQueryDiagnostics {
     pub endpoint_visibility_tests: usize,
     /// Edges added at query time. Always zero because both endpoints are prepared.
     pub endpoint_accepted_edges: usize,
+    /// False for invalid or coincident endpoints.
     pub direct_start_goal_tested: bool,
+    /// True only when a direct visibility test ran and succeeded.
     pub direct_start_goal_visible: bool,
     /// Dijkstra settlements, zero for equal or directly visible endpoints.
     pub settled_nodes: usize,
@@ -398,6 +399,7 @@ pub struct PreparedAnyAngleQueryDiagnostics {
     pub pushes: usize,
     /// Superseded entries that a heap with duplicates would have discarded.
     pub stale_pops: usize,
+    /// Vertices after collinear simplification, before final validation.
     pub path_point_count: usize,
 }
 
@@ -413,7 +415,7 @@ pub enum PreparedAnyAngleGridBuildError {
         "prepared any-angle graph exceeds supported directed-edge budget ({edge_count} > {limit})"
     )]
     DirectedEdgeBudgetExceeded { edge_count: usize, limit: usize },
-    /// Retained graph bytes exceed the supported repeated-query budget.
+    /// Projected vertex and dense CSR storage exceeds the byte limit.
     #[error("prepared any-angle graph exceeds supported retained-byte budget ({bytes} > {limit})")]
     RetainedBytesBudgetExceeded { bytes: usize, limit: usize },
     /// CSR offset/neighbor indices would overflow `u32`.

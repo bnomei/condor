@@ -22,20 +22,22 @@ const INF_U32: u32 = u32::MAX;
 
 /// Incremental LPA* [`GridReplanner`] for dynamic weighted grids.
 ///
-/// Initialization validates both endpoints before replacing the owned grid.
-/// A path charges each entered cell, excluding the start. Reconstruction sums
-/// integer costs, saturating at `usize::MAX`.
+/// Initialization validates both endpoints before replacing the snapshot.
+/// An invalid request leaves the previous search intact. Blocking an endpoint
+/// after initialization instead makes `replan` return an endpoint error until
+/// the cell is reopened or a new request is initialized.
 ///
-/// Search labels are exact `u32` integers and widen to `f64` when a label or
-/// estimate no longer fits. Route costs below 2^53 stay exact. From there on,
-/// rounding can make different labels equal: the route may not be the cheapest,
-/// and a connected goal can return `NoPath`.
+/// Each step charges the entered cell, excluding the start. Reconstruction
+/// sums integer costs, saturating at `usize::MAX`. Search uses `u32` labels
+/// until the grid, a label or an estimate requires `f64` storage. Above 2^53,
+/// rounding can make different costs compare equal: the route may not be the
+/// cheapest, and a connected goal can return `NoPath`.
 ///
 /// The engine uses an internal iteration cap, not the budget on [`SearchRequest`].
-/// If a repair hits the cap or otherwise returns `NoPath`, `replan` retries
-/// from scratch on the edited grid. If that search converges without reaching
-/// the goal, subsequent calls reuse `NoPath` and its visit count until the
-/// next accepted edit or reinitialization.
+/// For valid endpoints, a repair that hits the cap or otherwise returns
+/// `NoPath` triggers a fresh search. Only the retry's visits are reported.
+/// A converged search with an unreachable goal caches `NoPath` and its visit
+/// count until the next accepted edit or successful reinitialization.
 pub struct LifelongPlanningAStar {
     state: SearchState,
     grid: Grid,
@@ -47,9 +49,8 @@ pub struct LifelongPlanningAStar {
 /// Labels and lazy queue. Both forms order entries by
 /// `(min(g, rhs) + Manhattan distance to the goal, min(g, rhs))`.
 ///
-/// A replanner starts `Compact` and widens when a label, estimate or grid
-/// dimension does not fit. It stays `Wide`, even for another grid, because the
-/// same costs would force the switch again on every cold start.
+/// Widening is permanent for the replanner, even when a later initialization
+/// resets the labels and heap for a smaller grid.
 enum SearchStorage {
     Compact {
         /// `[g, rhs]` per cell (`INF_U32` means unreachable).
@@ -134,7 +135,7 @@ enum SearchState {
 enum ComputeOutcome {
     /// Queue drained or top-key ≥ goal-key with consistent goal.
     Converged,
-    /// Safety cap hit; search is incomplete (must not return soft success).
+    /// The search stopped before convergence, so reconstruction is skipped.
     HitIterationCap,
 }
 
@@ -224,7 +225,8 @@ fn for_each_open_neighbor4_raw(
 }
 
 impl LifelongPlanningAStar {
-    /// Creates an uninitialized replanner; call [`GridReplanner::initialize`] before replan.
+    /// Starts without a request. Until [`GridReplanner::initialize`] succeeds,
+    /// `replan` returns `NoPath` with zero visits.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -239,9 +241,9 @@ impl LifelongPlanningAStar {
         }
     }
 
-    /// Converts labels and queue entries, including stale ones. Wide keys sort
-    /// the same way, so the drained entries still form a valid heap and equal
-    /// priorities keep their order.
+    /// Converts labels and queued keys, including stale entries, without
+    /// restarting the search. All finite compact values fit exactly in `f64`;
+    /// equal keys have no cell-based tie-breaker in either heap.
     #[cold]
     fn promote_to_wide(&mut self) {
         let SearchStorage::Compact { costs, heap } = &mut self.storage else {
@@ -281,6 +283,8 @@ impl LifelongPlanningAStar {
         if self.state == SearchState::Uninitialized {
             return;
         }
+        // Any accepted edit invalidates a cached disconnection, even a write
+        // of the same cell state or cost. A rejected edit never reaches here.
         self.state = SearchState::Active;
         if !self.update_neighborhood_compact(point) {
             // The compact refresh may have stopped partway. Repeat all of it:
@@ -942,9 +946,8 @@ impl GridReplanner for LifelongPlanningAStar {
             SearchState::Disconnected => return crate::search::not_found(self.visited_nodes),
             SearchState::Active => {}
         }
-        // Repairs leave stale entries behind. Once the queue holds more than
-        // 512 entries and an eighth of the cell count, drop those the search
-        // would skip anyway. This works in either storage form.
+        // Large heaps discard stale entries in bulk using the same consistency
+        // and key checks as a pop. Smaller heaps defer removal until the pop.
         let compact_threshold = (self.grid.cell_count() >> 3).max(512);
         match &mut self.storage {
             SearchStorage::Compact { costs, heap } if heap.len() > compact_threshold => {

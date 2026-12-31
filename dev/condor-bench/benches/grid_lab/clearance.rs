@@ -1,4 +1,7 @@
-//! Compare full clearance queries on tiny authored walks, without requesting playback.
+//! Booking clearance for a pair of five-point walks. `session` prepares a
+//! `RouteEdit` or finds a shortest edit chain by BFS, then checks one booking
+//! batch. `reuse` times only the clearance query or chain scan. Script playback
+//! and the per-ticket necessity checks run outside both timings.
 
 use std::hint::black_box;
 
@@ -30,8 +33,8 @@ fn hit(walk: &Walk, booking: &Booking) -> bool {
     }
 }
 
-// Breadth first over physical walks. For the necessity check, remove every
-// walk hit by one active ticket, even if that walk is an endpoint.
+// A BFS state is a complete walk. An active ticket excludes every walk it
+// hits, including the original and replacement walks.
 fn search(grid: &Grid, start: Walk, goal: Walk, active: &[Booking]) -> Option<Vec<Walk>> {
     let blocked = |walk: &Walk| active.iter().any(|b| hit(walk, b));
     if blocked(&start) {
@@ -169,8 +172,8 @@ pub(super) fn run(c: &mut Criterion) {
         let pair = build();
         assert_eq!(pair.clearance(&bookings).unwrap(), expected);
         assert_eq!(scan(&bfs(), &bookings), expected);
-        // A shortest chain suffices for the control only after proving that
-        // none of its hits can be avoided, even by taking a longer detour.
+        // Scanning one chain is sufficient here because no edit sequence
+        // can avoid any of its tickets, even with extra swaps.
         for &id in &expected.required {
             let active: Vec<_> = bookings
                 .iter()

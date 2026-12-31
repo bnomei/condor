@@ -1,25 +1,21 @@
-//! Rectangular 4-connected map substrate shared by all discrete grid lanes.
+//! Rectangular grids with four-way movement, walkability and cell entry costs.
 //!
-//! [`Grid`] owns walkability ([`Cell`]), positive per-cell
-//! [`Grid::traversal_cost`], and an optional [`reachability::GridReachabilityIndex`]
-//! for early same-component checks. Walkability edits invalidate that index; rebuild
-//! it with [`Grid::index_reachability`]. Prefer [`GridBuilder`] / [`Grid::builder`]
-//! for bulk construction, or [`Grid::try_from_rows`] / [`grid!`](crate::grid!) for
-//! small textual fixtures.
+//! Use [`Grid::builder`] to queue edits or [`Grid::try_from_rows`] and
+//! [`grid!`](crate::grid!) to parse a map. [`Grid::index_reachability`] lets
+//! searches reject disconnected endpoints without exploring either component.
 
 use std::{error::Error, fmt};
 
 use crate::point::Point;
 
-/// Optional same-component reachability index for early no-path rejection.
 pub mod reachability;
 
 /// Walkability state of a single grid cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cell {
-    /// Passable; participates in 4-connected search and may carry a traversal cost.
+    /// Walkable, with a positive entry cost.
     Open,
-    /// Impassable; excluded from neighbors and path validation.
+    /// Impassable, even as a path endpoint.
     Blocked,
 }
 
@@ -56,9 +52,9 @@ pub enum GridBuildError {
     CapacityExceeded { storage: GridStorage },
     /// Textual row input was empty.
     EmptyRows,
-    /// A textual row had zero characters.
+    /// The first row had zero characters.
     ZeroWidthRow,
-    /// A textual row did not match the first row's width.
+    /// A later row did not match the first row's width, measured in characters.
     RaggedRow {
         row: usize,
         expected_width: usize,
@@ -173,7 +169,10 @@ enum GridBuilderEdit {
     Cost { point: Point, cost: usize },
 }
 
-/// Builder for applying validated bulk edits to a new [`Grid`].
+/// Queues edits to an initially open, unit-cost [`Grid`].
+///
+/// [`Self::build`] applies edits in order. A cost assignment requires an open
+/// cell at that point in the sequence, even if a later edit would reopen it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridBuilder {
     width: usize,
@@ -183,10 +182,7 @@ pub struct GridBuilder {
 }
 
 impl GridBuilder {
-    /// Queues edits for a `width`×`height` grid; dimensions are validated on [`Self::build`].
-    ///
-    /// Starts fully open with unit traversal costs. Call [`Self::index_reachability`]
-    /// if the built grid should short-circuit disconnected start/goal pairs.
+    /// Starts a grid whose dimensions are checked by [`Self::build`].
     #[must_use]
     pub const fn new(width: usize, height: usize) -> Self {
         Self {
@@ -245,7 +241,7 @@ impl GridBuilder {
         self
     }
 
-    /// Builds a reachability index after all edits have been applied.
+    /// Requests a reachability index for the final map, after all queued edits.
     #[must_use]
     pub const fn index_reachability(mut self) -> Self {
         self.index_reachability = true;
@@ -256,8 +252,13 @@ impl GridBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`GridBuildError`] for invalid dimensions, allocation failure,
-    /// or an invalid queued edit.
+    /// Returns [`GridBuildError`] for invalid dimensions, failure to reserve
+    /// cell or cost storage, or the first invalid edit.
+    ///
+    /// # Panics
+    ///
+    /// If requested, [`Grid::index_reachability`] can panic on a run index
+    /// that exceeds `u32::MAX`.
     pub fn build(self) -> Result<Grid, GridBuildError> {
         let mut grid = Grid::new(self.width, self.height)?;
         for edit in self.edits {
@@ -275,12 +276,11 @@ impl GridBuilder {
     }
 }
 
-/// Dense row-major rectangular map: walkability, `traversal_cost`, optional reachability.
+/// Dense row-major map of open and blocked cells.
 ///
-/// Shared substrate for online [`crate::Pathfinder`] algorithms (4-connected). Open cells
-/// default to unit cost; blocked cells are excluded from neighbors. Cached
-/// [`reachability::GridReachabilityIndex`] is optional and cleared on walkability edits.
-/// Equality also compares that index, so an indexed grid differs from an unindexed one.
+/// Blocking a cell hides its entry cost until it reopens. Equality compares
+/// all stored costs, including hidden ones, and the optional reachability
+/// index. An indexed grid therefore differs from an unindexed one.
 #[derive(Debug, Clone)]
 pub struct Grid {
     width: usize,
@@ -289,10 +289,8 @@ pub struct Grid {
     /// Blocked cells keep their last cost here until they reopen.
     traversal_costs: Vec<usize>,
     reachability: Option<reachability::GridReachabilityIndex>,
-    /// Exact after every edit.
     blocked_count: usize,
-    /// Open cells whose cost is not one. Exact after every edit; a weighted
-    /// cell leaves the count while it is blocked.
+    /// A cell with non-unit cost leaves this count while blocked.
     weighted_open_count: usize,
     /// Largest cost ever assigned. Edits never lower it.
     max_assigned_cost: usize,
@@ -315,7 +313,7 @@ impl PartialEq for Grid {
 impl Eq for Grid {}
 
 impl Grid {
-    /// Creates a grid with non-zero dimensions.
+    /// Creates an open grid with unit entry costs and no reachability index.
     ///
     /// # Errors
     ///
@@ -368,8 +366,9 @@ impl Grid {
 
     /// Parses a rectangular grid from textual rows.
     ///
-    /// `.` creates an open cell with cost 1, `#` creates a blocked cell, and
-    /// `1` through `9` create open cells with the corresponding traversal cost.
+    /// The first character of the first row is `(0, 0)`. `.` creates an open
+    /// cell with cost 1, `#` blocks a cell, and `1` through `9` set the entry
+    /// cost of an open cell. Error rows and columns are zero-based.
     ///
     /// # Errors
     ///
@@ -421,16 +420,22 @@ impl Grid {
         Ok(grid)
     }
 
-    /// Builds or rebuilds the cached reachability index from the current cells.
+    /// Caches four-way connectivity until a cell changes walkability.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a horizontal run index does not fit in `u32` during
+    /// [`reachability::GridReachabilityIndex::from_grid`].
     pub fn index_reachability(&mut self) {
         self.reachability = Some(reachability::GridReachabilityIndex::from_grid(self));
     }
 
-    /// Returns whether `start` and `goal` share a walkable 4-way component.
+    /// Returns `false` only when the cached index rules out a four-way walk.
     ///
-    /// Without a cached index, always returns `true` so search is not
-    /// short-circuited. Call [`Self::index_reachability`] to build one, and
-    /// again after a walkability edit drops it.
+    /// With an index, both endpoints must belong to the same open component.
+    /// Without one, this returns `true` even for blocked or out-of-bounds
+    /// endpoints. Call [`Self::index_reachability`] to build the index or
+    /// restore it after a walkability change.
     #[must_use]
     pub fn is_reachable(&self, start: Point, goal: Point) -> bool {
         if let Some(reachability) = &self.reachability {
@@ -519,7 +524,8 @@ impl Grid {
         matches!(self.cell(point), Some(Cell::Open))
     }
 
-    /// Checks that every point is open and every consecutive pair is an orthogonal unit step.
+    /// Checks that all cells are open and each move stays put or goes one
+    /// cell horizontally or vertically. An empty slice passes this check.
     #[must_use]
     pub fn path_is_walkable(&self, points: &[Point]) -> bool {
         points.iter().all(|&p| self.is_walkable(p))
@@ -528,7 +534,12 @@ impl Grid {
                 .all(|pair| self.segment_is_walkable(pair[0], pair[1]))
     }
 
-    /// Returns whether `start` and `end` form a single orthogonal unit edge between open cells.
+    /// Accepts one cardinal step between open cells or a wait on an open cell.
+    ///
+    /// # Panics
+    ///
+    /// With overflow checks enabled, extreme out-of-bounds coordinates can
+    /// overflow the signed `i64` differences computed before checking bounds.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point, end: Point) -> bool {
         if start == end {
@@ -545,7 +556,12 @@ impl Grid {
         }
     }
 
-    /// Returns the traversal cost for an open cell, or `None` if blocked or out of bounds.
+    /// Returns an open cell's positive traversal cost, or `None` if blocked or out of bounds.
+    ///
+    /// [`crate::AStar`] and [`crate::Dijkstra`] charge each move's destination,
+    /// including the goal, but not the initial cell. [`crate::Bfs`] counts hops instead.
+    /// [`crate::InterpolatedTraversalCostModel::CellLengthWeightedV0`] uses the
+    /// same value as a cost per unit of length inside the cell.
     #[must_use]
     pub fn traversal_cost(&self, point: Point) -> Option<usize> {
         self.traversal_cost_at_index(self.index_of(point)?)
@@ -557,14 +573,14 @@ impl Grid {
         (self.cells[index] == Cell::Open).then_some(self.traversal_costs[index])
     }
 
-    /// Raw row-major cell slice (`y * width + x`) for crate-internal hot loops.
+    /// Row-major cells indexed by `y * width + x`.
     #[inline(always)]
     pub(crate) fn cells(&self) -> &[Cell] {
         &self.cells
     }
 
-    /// Raw row-major traversal cost slice (`y * width + x`) for crate-internal hot loops.
-    /// Blocked cells still hold a cost, so check `cells()` before using an entry.
+    /// Costs in `cells()` order. Blocked cells retain a cost, so check
+    /// walkability before using an entry.
     #[inline(always)]
     pub(crate) fn traversal_costs(&self) -> &[usize] {
         &self.traversal_costs
@@ -642,7 +658,9 @@ impl Grid {
         Ok(())
     }
 
-    /// Walkable neighbors of `point` in left, right, up, down order.
+    /// Open neighbors in left, right, up, down order (`-x`, `+x`, `-y`, `+y`).
+    ///
+    /// A blocked cell can have open neighbors. An out-of-bounds point has none.
     #[must_use]
     pub fn neighbors4(&self, point: Point) -> Vec<Point> {
         let mut neighbors = Vec::with_capacity(4);

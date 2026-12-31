@@ -1,4 +1,4 @@
-//! Fixture-free direct geometry contract smoke test.
+//! Contact precision, route legality and budget regressions for polygonal search.
 
 use condor_core::{BudgetExhausted, SearchBudget, SearchOutcome};
 use condor_geometry::{
@@ -267,7 +267,7 @@ fn a_ray_grazing_a_tiny_obstacle_needs_no_extra_corner() {
             p(1., 1.01),
         ])],
     };
-    // The ray enters the obstacle by less than the contact tolerance.
+    // The part of the ray inside the rectangle lies in the bottom edge's tolerance band.
     let request = PolygonSearchRequest::new(p(1., 1.), p(2.01, 1.000005));
     assert!(scene.segment_is_walkable(request.start, request.goal));
 

@@ -1,4 +1,6 @@
-//! Capture JPS+ vs A* / online JPS on discriminating story maps.
+//! Compare JPS+ with online JPS and A* on the `story-grid-lab` maps selected
+//! by `jps-plus-story.toml`. The JSON report separates the one-time JPS+ build
+//! from each algorithm's total query time per map.
 //!
 //! ```sh
 //! cargo run --example capture_jps_plus_report
@@ -71,6 +73,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Write per-map query totals and cost agreement flags. A missing map or too
+/// few queries for a manifest group prevents the write.
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let manifest: JpsPlusManifest = toml::from_str(MANIFEST)?;
     let story = load_story_grid_lab_pack()?;

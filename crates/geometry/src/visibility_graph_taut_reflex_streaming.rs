@@ -1,42 +1,9 @@
-//! Private candidate: taut/reflex reduction with streamed visibility construction.
+//! Private visibility search that orders obstacle vertices by bend type.
 //!
-//! # Current implementation (scaffold)
-//!
-//! Full visibility graph with **bend-first node ordering**. Non-bend vertices are
-//! still retained (no vertex omission). Edges are still eagerly all-pairs before
-//! Dijkstra — “streaming” is insertion order, not deferred materialization.
-//! Exact cost parity with [`crate::visibility_graph::VisibilityGraph`] holds
-//! because the graph is complete, not because reduction is proven.
-//!
-//! # Invariants
-//!
-//! - A vertex or edge may be omitted only when it cannot participate in any
-//!   shortest legal free-space witness under Condor's walkability predicates.
-//! - Streaming order and deduplication must not suppress a required visibility
-//!   edge; diagnostics must not depend on incidental hash iteration order.
-//! - Exact Euclidean cost, legal polyline witness, typed endpoint errors, and
-//!   no-path behavior match the online exact solvers
-//!   ([`crate::visibility_graph::VisibilityGraph`],
-//!   [`crate::topological_fracture_search::TopologicalFractureSearch`]).
-//! - Peak retained graph state and geometry checks both count toward any
-//!   claimed improvement; fewer materialized vertices alone is not promotion.
-//!
-//! # Hypothesis and contract
-//!
-//! Restricting exact graph construction to provably relevant taut/reflex
-//! vertices and streaming edges as needed can reduce peak graph materialization
-//! for online polygon searches. Free-space bend vertices of obstacle rings
-//! (convex corners of the free-space boundary) are streamed first; non-bend
-//! vertices are retained when their eligibility proof is incomplete so that
-//! walkable edges are never hidden.
-//!
-//! # Evidence and promotion
-//!
-//! Use `just test-fast continuous` and `just clippy-target continuous` while
-//! implementing. Promotion requires `just test-geometry-conformance` plus
-//! reproducible end-to-end evidence through `just bench-continuous-core`; use
-//! `just bench-continuous-stress` for stress claims. This candidate creates no
-//! feature, fixture, target, or separate harness route.
+//! Streaming refers to insertion order. All distinct node pairs are tested
+//! before Dijkstra starts. Each test runs from lower to higher index and adds
+//! both directions on success. This assumes symmetric visibility, which
+//! [`PolygonScene::segment_is_walkable`] does not guarantee near grazing contacts.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -46,16 +13,12 @@ use crate::polygonal::{Point2, Polygon, PolygonScene, PolygonSearchRequest};
 
 const EPSILON: f64 = 1e-9;
 
-/// Online exact pathfinder: taut/reflex-prioritized streamed visibility + Dijkstra.
-///
-/// Edges are streamed in deterministic phases (start–goal, endpoints↔vertices,
-/// vertex↔vertex) so peak adjacency growth is ordered. Exact cost matches
-/// [`crate::visibility_graph::VisibilityGraph`].
+/// Builds undirected adjacency per request before starting the search budget.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraphTautReflexStreaming;
 
 impl VisibilityGraphTautReflexStreaming {
-    /// Stable portfolio identity for online streamed exact graph construction.
+    /// Stable portfolio identity for bend-first graph construction.
     pub const CANDIDATE_ID: &str = "exact-polygonal-scene/taut-reflex-streaming-graph";
 }
 
@@ -109,13 +72,8 @@ impl PolygonPathfinder for VisibilityGraphTautReflexStreaming {
     }
 }
 
-/// Collect start, goal, free-space bend vertices first, then remaining vertices.
-///
-/// Bend vertices (convex free-space boundary corners) are the only intermediate
-/// vertices an optimal exterior path can need. Remaining obstacle vertices are
-/// still retained: floating-predicate eligibility is incomplete without a full
-/// formal proof, so the reduction stays conservative and never hides a node the
-/// baseline visibility graph would use.
+// Bend classification affects index order (and thus cost ties), not inclusion.
+// Deduplication spans both groups and the two request endpoints.
 fn collect_streamed_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Point2> {
     let mut nodes = vec![request.start, request.goal];
     let mut bend = Vec::new();
@@ -132,23 +90,18 @@ fn collect_streamed_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -
             if is_free_space_bend_vertex(obstacle, vertex_index) {
                 bend.push(vertex);
             } else {
-                // Conservative retention: incomplete eligibility proof.
                 retained.push(vertex);
             }
         }
     }
 
-    // Deterministic order: bends first (taut/reflex priority), then retained.
     nodes.extend(bend);
     nodes.extend(retained);
     nodes
 }
 
-/// Free-space bend candidate: convex corner of the free-space boundary.
-///
-/// For a CCW obstacle ring (positive area), a left turn at the vertex is a
-/// convex obstacle corner and a free-space reflex bend site. CW rings reverse
-/// the test. Near-collinear vertices are treated as bend sites (conservative).
+// Convex obstacle corners are reflex corners of the surrounding free space.
+// The ring winding sets the turn sign. Near-collinear turns join the bend group.
 fn is_free_space_bend_vertex(obstacle: &Polygon, vertex_index: usize) -> bool {
     let vertices = obstacle.vertices();
     let count = vertices.len();
@@ -169,21 +122,19 @@ fn is_free_space_bend_vertex(obstacle: &Polygon, vertex_index: usize) -> bool {
     }
 }
 
-/// Stream undirected walkable edges in fixed phases (deterministic, not hash-order).
+// The set tracks every attempted pair, including blocked pairs. Insertion
+// order comes from the loops rather than hash iteration.
 fn stream_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
     let mut seen = std::collections::HashSet::new();
 
-    // Phase 0: direct start–goal.
     try_stream_edge(scene, nodes, 0, 1, &mut adjacency, &mut seen);
 
-    // Phase 1: endpoints to every other node (tangents / direct attachments).
     for other in 2..nodes.len() {
         try_stream_edge(scene, nodes, 0, other, &mut adjacency, &mut seen);
         try_stream_edge(scene, nodes, 1, other, &mut adjacency, &mut seen);
     }
 
-    // Phase 2: remaining vertex–vertex pairs in index order.
     for left in 2..nodes.len() {
         for right in (left + 1)..nodes.len() {
             try_stream_edge(scene, nodes, left, right, &mut adjacency, &mut seen);

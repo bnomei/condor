@@ -1,5 +1,5 @@
-//! Conflict-based search priced by lost issued tracks. Every courier is free
-//! to move, but keeps its original track until a constraint rules it out.
+//! Conflict-based search for a tile closure, minimizing the number of changed
+//! tracks. Even agents that avoid the tile may need to move to resolve conflicts.
 
 use super::{Grid, MapfAgentPath, MapfPlan, MapfProblem, Point, manhattan_distance};
 use std::cmp::Reverse;
@@ -14,11 +14,10 @@ const MAX_NODES: usize = 16_384;
 const MAX_DEPTH: usize = 64;
 const MAX_ROUTE_SLOTS: usize = 1 << 28;
 
-/// A playable replacement with the fewest changed couriers.
+/// A conflict-free replacement that changes the fewest agents' tracks.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Reroute {
-    /// One track per agent in problem order, including every tick from zero
-    /// through the deadline. Play `positions[t]` for all agents together.
+    /// One track per agent in problem order, including ticks `0..=horizon`.
     pub plan: MapfPlan,
     /// IDs in problem order, once each, even if several positions changed.
     pub changed_ids: Vec<String>,
@@ -38,30 +37,32 @@ pub enum RerouteError {
     Allocation,
 }
 
-/// Close one open tile for ticks `0..=horizon` and change as few named orders as possible.
+/// Reroute around a tile closed for ticks `0..=horizon` with the fewest changed tracks.
 ///
-/// Pass the **original** problem and issued plan on every call. Nothing is
-/// mutated. A courier costs one if its position differs at any tick, extending
-/// short tracks with goal waits. Ties are unspecified. Terrain costs and the
-/// problem's objective do not affect this price. `Ok(Some(..))` includes the
-/// unchanged case (empty `changed_ids`); `Ok(None)` proves impossibility only
-/// at this deadline.
+/// Supply the original problem and issued plan, before the closure. Short
+/// tracks are compared after padding with goal waits. Each agent counts once
+/// if any position differs. Ties are unspecified: the search does not minimize
+/// individual edits, terrain costs or the problem's reporting objective.
+/// `Ok(Some(..))` includes the unchanged case (empty `changed_ids`);
+/// `Ok(None)` means no replacement exists by this deadline.
 ///
 /// # Errors
 ///
-/// Checks size first: at most 64 agents, horizon 256 and 1,048,576 grid cells
-/// (walls included) times `horizon + 1`. Even if nobody uses `closed`, it
-/// must be walkable and neither a start nor a goal. IDs must be unique with
-/// one nonempty track per agent in any order, at most `horizon + 1` positions,
-/// from start to goal on open tiles. Each tick permits a cardinal step or wait;
+/// Checks size first: at most 64 agents, `horizon <= 256` and at most
+/// 1,048,576 cell-time slots (`grid.cell_count() * (horizon + 1)`, including
+/// walls). Even if unused, `closed` must be walkable and neither a start
+/// nor a goal. Agent IDs must be unique. Supply one nonempty track per agent
+/// in any order, with at most `horizon + 1` positions from start to goal
+/// on open tiles. Each tick permits a cardinal step or wait;
 /// agents may follow but never share or swap. First arrival commits the agent
 /// to stay, including at tick zero. Violations give [`RerouteError::Invalid`].
 ///
-/// Search can be exponential. Size excess or needing more than 16,384 popped
-/// conflict nodes, 64 constraints on a branch or 268,435,456 cumulative
-/// cell-time slots across individual route searches gives [`RerouteError::Limit`].
-/// These are work bounds, not time guarantees. [`RerouteError::Allocation`]
-/// also gives no feasibility answer. No partial plan or search state survives.
+/// [`RerouteError::Limit`] covers oversized inputs and search limits: 16,384
+/// popped conflict nodes, 64 constraints per branch and 268,435,456 cumulative
+/// cell-time slots. Each individual route search counts the full grid and
+/// horizon, not just visited slots. These limits bound work, not elapsed
+/// time. Neither this error nor [`RerouteError::Allocation`] returns a
+/// partial plan or establishes feasibility.
 pub fn reroute_after_closure(
     problem: &MapfProblem,
     issued: &MapfPlan,
@@ -161,9 +162,8 @@ fn copy_id(id: &str) -> Result<String, RerouteError> {
     Ok(copy)
 }
 
-// Store the sorted bans as words so the set can hash the entire slice at once.
-// The high half orders by courier then time-cell (64 × 2^20 slots). The low
-// half is zero for a vertex ban, or the origin plus one for a directed swap.
+// The high half orders bans by agent then arrival slot (64 × 2^20 slots).
+// The low half is zero for a vertex ban or the origin plus one for a directed edge.
 fn ban(who: usize, slot: usize, from: Option<usize>) -> u64 {
     ((who * MAX_SLOTS + slot) as u64) << 32 | from.map_or(0, |c| c + 1) as u64
 }
@@ -195,16 +195,16 @@ fn conflict(
     None
 }
 
-// BinaryHeap pops the fewest changed names first, preferring deeper nodes
-// on a tie. The serial breaks ties before comparing any vectors.
+// BinaryHeap prefers fewer changed tracks, then greater depth. The serial
+// breaks remaining ties before any vector comparison.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Node {
     price: Reverse<usize>,
     depth: usize,
     serial: Reverse<usize>,
     bans: Vec<u64>,
-    // Indices share immutable tracks across branches without allocating Rc.
-    // The first N entries of the arena are always the original orders.
+    // Branches share immutable tracks. Index i is agent i's issued track;
+    // replacement tracks follow all issued tracks in the arena.
     paths: Vec<usize>,
 }
 
@@ -272,9 +272,9 @@ fn search(
             let Some(row) = router.route(who, &tracks[who], &bans)? else {
                 continue;
             };
-            // A first ban on an untouched courier eliminates its only free
-            // track forever. Thus the price is a lower bound, attained at
-            // every conflict-free node, even if the new route differs often.
+            // The first ban on an unchanged agent excludes its issued track
+            // in every descendant. This count is a lower bound, attained
+            // whenever the node's tracks are conflict-free.
             let mut paths = buffer(node.paths.len())?;
             paths.extend_from_slice(&node.paths);
             let price = node.price.0 + usize::from(paths[who] == who);

@@ -1,4 +1,5 @@
-//! Emit the community-derived benchmark family atlas as JSON.
+//! Export community benchmark families and their derived scenarios as JSON.
+//! An optional output path overrides `community-benchmark-atlas-v0.json`.
 
 use std::{
     env,
@@ -66,7 +67,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Writes the community benchmark atlas catalog JSON to `output_path`.
+/// Include source citations and derivation details for each scenario. An
+/// unknown family ID in the scenario pack stops the export before writing.
 pub fn capture_atlas(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let families = CommunityBenchmarkAtlas::families()
         .iter()

@@ -1,4 +1,6 @@
-//! Criterion lane: exact polygonal core solvers (visibility graph, TFS).
+//! Visibility graph and topological fracture search on the core polygon scenes.
+//! Each iteration includes one search with scene validation, any spatial index
+//! construction, and reads of cost and visit count. Pack loading is untimed.
 
 use std::hint::black_box;
 

@@ -1,31 +1,14 @@
-//! Online and prepared navmesh solvers owned by this crate.
+//! Corridor-based routing on a static navmesh.
 //!
-//! # Choose a family
-//!
-//! - **Static pathfinders** ([`NavmeshPathfinder`](crate::NavmeshPathfinder)) —
-//!   one validated [`Navmesh`](crate::Navmesh) per call, no preprocess, no shared
-//!   cache:
-//!   - [`channel_search`] — cell-corridor BFS + portal-midpoint funnel
-//!   - [`ta_star`] — same corridor, then local portal-endpoint refinement
-//!   - optional crate-root `Polyanya` (`polyanya` feature) — continuous portal intervals
-//!
-//! - **Prepared TRA*** ([`tra_star`]) — implement
-//!   [`PreparedNavmeshBuilder`](crate::PreparedNavmeshBuilder): preprocess once
-//!   into an immutable map, then `search` many queries. Variants differ only in
-//!   how portal-midpoint seeds are cached (none, eager static, lazy, LRU,
-//!   policy-profile). They do **not** apply dynamic availability; materialize a
-//!   static snapshot first when cells/portals toggle.
-//!
-//! All public solvers share the same continuous outcome shape
-//! ([`NavmeshSearchResult`](crate::NavmeshSearchResult)). Private candidates may
-//! live beside these modules without a separate experiment crate.
+//! [`channel_search`] and [`ta_star`] build a corridor per query. [`tra_star`]
+//! reuses prepared adjacency and optionally caches portal midpoints, not whole
+//! routes. All three minimize portal hops during corridor selection and report
+//! the Euclidean length of the resulting polyline.
 
 pub mod channel_search;
 pub mod ta_star;
 pub mod tra_star;
 
-// Candidate code is deliberately private: it shares the normal navmesh crate
-// and validation route, but is not yet part of the supported solver surface.
 #[allow(dead_code)]
 mod tra_star_portal_corner_graph;
 #[allow(dead_code)]

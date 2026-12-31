@@ -1,20 +1,8 @@
-//! Private candidate: successor-complete row-interval Anya search (scaffold).
+//! Walkable cell runs and adjacent-row contacts for the private C001 candidate.
 //!
-//! **Hypothesis:** a true row-interval/root-search kernel can replace the
-//! oracle-supervised path only after it is independently exact. Its successor
-//! representation must cover both observable and taut intervals, including
-//! obstacle-boundary splitting.
-//!
-//! **Failure memory:** the earlier interval prototype omitted legal turning
-//! connections on small discriminator grids. Local clipping or rounding patches
-//! are not a promotion path; successor-kernel completeness is.
-//!
-//! **Current implementation:** [`AnyAnglePathfinder::search`] forwards to the
-//! corner-visibility oracle. Interval machinery (`split_row_intervals`,
-//! turn-connection predicates) is owned here for kernel development and must
-//! not be wired into [`super::Anya::search`] until independent search exists.
-//!
-//! **Evidence and promotion:** private beside Anya; ordinary `any_angle` route.
+//! These runs split at blocked cells, unlike the vertex rows used by
+//! [`super::Anya::inspect`]. The candidate delegates search to the visibility
+//! graph; matching its cost does not establish that these contacts cover all turns.
 
 use crate::{
     Grid,
@@ -33,10 +21,7 @@ pub struct RowInterval {
     pub x_max: usize,
 }
 
-/// Private any-angle row-interval pathfinder candidate (scaffold).
-///
-/// Public [`AnyAnglePathfinder::search`] still forwards to the corner-visibility
-/// oracle. Interval split helpers here support kernel development only.
+/// Groups the cell-run operations under the candidate's evidence identifier.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AnyaRowInterval;
 
@@ -44,8 +29,8 @@ impl AnyaRowInterval {
     /// Stable source-local candidate identity.
     pub const CANDIDATE_ID: &str = "any-angle-grid/C001-row-interval-search";
 
-    /// Split walkable cells of row `y` into maximal intervals at obstacle
-    /// boundaries (and grid edges). Empty when the row has no walkable cells.
+    /// Splits row `y` into maximal walkable intervals, returning none for an
+    /// out-of-bounds or fully blocked row.
     #[must_use]
     pub fn split_row_intervals(grid: &Grid, y: usize) -> Vec<RowInterval> {
         if y >= grid.height() {
@@ -78,25 +63,24 @@ impl AnyaRowInterval {
         intervals
     }
 
-    /// Legal turning connections between adjacent-row intervals that share an
-    /// x-overlap or touch at a corner (4-connected / diagonal corner contact).
+    /// Tests whether runs on adjacent rows overlap or touch at a corner.
+    /// Corner contact is a possible turn, not permission to cross a pinch
+    /// with a single diagonal segment.
     #[must_use]
     pub fn turn_connections(grid: &Grid, upper: RowInterval, lower: RowInterval) -> bool {
         if upper.y.abs_diff(lower.y) != 1 {
             return false;
         }
-        // Overlap in x (vertical steps) or corner touch.
         let overlap = upper.x_min <= lower.x_max && lower.x_min <= upper.x_max;
         if overlap {
             return true;
         }
-        // Adjacent corners: intervals nearly touch.
         let touch = upper.x_max + 1 == lower.x_min || lower.x_max + 1 == upper.x_min;
         if !touch {
             return false;
         }
-        // Corner cell must not invent a blocked diagonal-only jump without
-        // a free intermediate: require at least one of the facing endpoints walkable.
+        // Both touching end cells must be walkable; the other two cells
+        // incident to their shared vertex may be blocked.
         let (ax, ay) = if upper.x_max + 1 == lower.x_min {
             (upper.x_max, upper.y)
         } else {
@@ -117,9 +101,6 @@ impl AnyAnglePathfinder for AnyaRowInterval {
     }
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        // Exact path answers via the corner-visibility oracle. Interval
-        // successor completeness is developed in-module (split/turn helpers)
-        // without mutating Anya::search or successors.rs.
         AnyAngleVisibilityGraphOracle.search(grid, request)
     }
 }
@@ -137,8 +118,6 @@ mod tests {
 
     #[test]
     fn matches_oracle_cost_on_discriminator_with_boundary_split() {
-        // Discriminator: vertical wall with a single gap — row intervals must
-        // split at the wall, and path cost must match the oracle.
         let mut grid = Grid::new(5, 5).expect("grid");
         for y in 0..5 {
             if y != 2 {
@@ -177,7 +156,7 @@ mod tests {
 
     #[test]
     fn fully_blocked_matches_oracle_reachability() {
-        // Solid vertical wall severs left from right for any-angle corners.
+        // A solid column blocks cell moves but leaves horizontal grid lines legal.
         let mut grid = Grid::new(3, 3).expect("grid");
         for y in 0..3 {
             grid.set_cell(Point::new(1, y), Cell::Blocked)
@@ -200,20 +179,17 @@ mod tests {
 
     #[test]
     fn obstacle_turn_connection_not_omitted() {
-        // Two rows with staggered open cells that touch at a corner.
         let mut grid = Grid::new(3, 2).expect("grid");
         grid.set_cell(Point::new(1, 0), Cell::Blocked)
             .expect("valid");
         grid.set_cell(Point::new(0, 1), Cell::Blocked)
             .expect("valid");
-        // Row0: [0] blocked [2]; Row1: blocked [1][2]
         let upper = AnyaRowInterval::split_row_intervals(&grid, 0);
         let lower = AnyaRowInterval::split_row_intervals(&grid, 1);
         assert!(upper.iter().any(|i| i.x_min == 0 && i.x_max == 0));
         assert!(upper.iter().any(|i| i.x_min == 2 && i.x_max == 2));
         assert!(lower.iter().any(|i| i.x_min == 1 && i.x_max == 2));
-        // Corner (0,0)-(1,1) must be recognized as a turn connection candidate
-        // when intervals touch: upper [0,0] and lower [1,2].
+        // The open runs meet at a pinch with both other incident cells blocked.
         let left_upper = upper.iter().find(|i| i.x_max == 0).copied().unwrap();
         let right_lower = lower.iter().find(|i| i.x_min == 1).copied().unwrap();
         assert!(

@@ -81,7 +81,8 @@ fn edited(base: &Grid, batch: &[Write]) -> Grid {
     grid
 }
 
-// Every price, old cost and label is back as a fresh index has it.
+// Match the lazy goal field and progress order before checking that a preview
+// left no edited tolls or search labels behind.
 fn check_scratch(band: &EditBand<'_>) {
     let mut fresh = EditBand::new(band.base, band.trip.start, band.trip.goal).unwrap();
     assert_eq!(band.index.is_some(), fresh.index.is_some());
@@ -207,8 +208,8 @@ fn missed_bridges_retreats_and_tied_reroutes() {
     assert_eq!(before.0, after.0);
     assert_ne!(before.1, after.1);
 
-    // Closing the cheap gate leaves equal crossings, one of them at the start,
-    // or a dearer one ahead of them.
+    // Closing the gate leaves two cheapest crossings. The first board has
+    // one at the start; the second has a costlier crossing above the tied pair.
     for (rows, s, g, gate) in [
         (&["191", "191", "112"][..], (0, 1), (2, 0), (1, 2)),
         (&["181", "192", "182", "111"][..], (0, 3), (2, 1), (1, 3)),

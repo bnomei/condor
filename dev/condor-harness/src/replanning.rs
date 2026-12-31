@@ -1,15 +1,9 @@
-//! Replanning corpus adapters: discrete traces, story packs, and interpolated families.
+//! Discrete and interpolated replanning traces from `fixtures/grid/replanning/`.
 //!
-//! Embedded TOML under `fixtures/grid/replanning/` materializes into step-ordered update
-//! traces for discrete and interpolated replanners. Story packs add thesis/anti-thesis
-//! families; interpolated packs share structure across fixed-goal, moving-goal, partial-path,
-//! and fallback variants (type aliases pin the shared shapes).
-//!
-//! # Artifact contract
-//!
-//! All packs require `format_version == 1`. Story pack enforces a minimum trace count.
-//! Loaders return [`crate::CorpusError`]; they do not execute replanners or write capture
-//! reports. Capture surface catalogization lives in `condor_bench::replanning_capture_catalog`.
+//! Loaders decode version 1 TOML without running a replanner. Conformance
+//! tests compare step zero with initialization, then apply each later step's
+//! updates before checking the result. Partial-path and fallback packs use
+//! the moving-goal schema, which permits a goal change alongside map edits.
 
 pub use condor_grid::replanning::*;
 
@@ -37,12 +31,12 @@ pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
     Ok(pack)
 }
 
-/// Story-scale replan pack with thesis and anti-thesis families.
+/// Loads the story pack of local updates, large rewrites, and tiny grids.
 ///
 /// # Errors
 ///
 /// Returns [`ArtifactLoadError`] when the TOML is malformed, its version is
-/// unsupported, or the story corpus is incomplete.
+/// unsupported, or the pack contains fewer than 12 traces.
 pub fn load_replan_story_pack() -> Result<StoryReplanPack, ArtifactLoadError> {
     const ARTIFACT: &str = "replan story pack";
     let manifest = include_str!("../fixtures/grid/replanning/story-corpus.toml");
@@ -63,7 +57,7 @@ pub fn load_replan_story_pack() -> Result<StoryReplanPack, ArtifactLoadError> {
     Ok(pack)
 }
 
-/// Embedded discrete replan pack: shared dimensions and ordered update steps.
+/// Discrete traces, each with its own grid dimensions and initial request.
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateTrace {
     pub pack_id: String,
@@ -84,7 +78,7 @@ pub struct ReplanTrace {
     pub steps: Vec<TraceStep>,
 }
 
-/// Discriminating replan story corpus (local-block vs rewrite / tiny).
+/// Story traces grouped by update family and thesis or anti-thesis role.
 #[derive(Debug, Clone, Deserialize)]
 pub struct StoryReplanPack {
     pub pack_id: String,
@@ -120,7 +114,8 @@ fn default_open_field() -> String {
 }
 
 impl StoryReplanTrace {
-    /// Materialize the initial grid for this story trace.
+    /// Builds an open grid and applies `initial_blocked`. The `generator`
+    /// label is metadata and does not add obstacles.
     ///
     /// # Errors
     ///
@@ -147,13 +142,15 @@ impl StoryReplanTrace {
     }
 }
 
-/// One replan step: optional cell/cost deltas and an optional expected path cost.
+/// Walkability and traversal-cost edits for one discrete replan.
 #[derive(Debug, Clone, Deserialize)]
 pub struct TraceStep {
     #[serde(default)]
     pub cell_updates: Vec<CellUpdate>,
     #[serde(default)]
     pub cost_updates: Vec<CostUpdate>,
+    /// After initialization, discrete conformance treats `Some(0)` as no path
+    /// and `None` as no cost assertion.
     pub expected_cost: Option<usize>,
 }
 
@@ -171,7 +168,7 @@ pub struct CostUpdate {
     pub cost: usize,
 }
 
-/// TOML/JSON encoding of open vs blocked cells in replan fixtures.
+/// Walkability values accepted in TOML cell updates.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ReplanCellKind {
@@ -336,20 +333,16 @@ pub struct InterpolatedMovingGoalTracePack {
     pub traces: Vec<InterpolatedMovingGoalTrace>,
 }
 
-/// Partial-path pack reuses the moving-goal fixture shape with different expectations.
+/// Moving-goal traces with partial-path expectations.
 pub type InterpolatedPartialPathTracePack = InterpolatedMovingGoalTracePack;
-/// Alias for a partial-path scenario row.
 pub type InterpolatedPartialPathTrace = InterpolatedMovingGoalTrace;
-/// Alias for a partial-path step row.
 pub type InterpolatedPartialPathTraceStep = InterpolatedMovingGoalTraceStep;
-/// Fallback pack reuses the moving-goal fixture shape with different expectations.
+/// Moving-goal traces with fallback expectations.
 pub type InterpolatedFallbackTracePack = InterpolatedMovingGoalTracePack;
-/// Alias for a fallback scenario row.
 pub type InterpolatedFallbackTrace = InterpolatedMovingGoalTrace;
-/// Alias for a fallback step row.
 pub type InterpolatedFallbackTraceStep = InterpolatedMovingGoalTraceStep;
 
-/// One moving-goal (or shared-shape) interpolated replan scenario.
+/// Interpolated trace whose goal can change between replans.
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedMovingGoalTrace {
     pub trace_id: String,
@@ -389,7 +382,7 @@ pub struct InterpolatedMovingGoalTraceStep {
 }
 
 impl InterpolatedMovingGoalTraceStep {
-    /// Returns the optional goal move for this step as a continuous point.
+    /// Returns the replacement goal, or `None` to keep the previous goal.
     #[must_use]
     pub fn goal_point(&self) -> Option<Point2> {
         self.goal_update

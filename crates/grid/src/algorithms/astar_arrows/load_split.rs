@@ -29,6 +29,8 @@ pub struct LoadSplitPlan {
     /// One cheapest walk per order, in ascending ID order.
     pub routes: Vec<(u64, Path)>,
     /// The smallest possible maximum number of orders visiting any watched tile.
+    /// A watched start counts once per order. The depot never counts. If no
+    /// watched tile is visited, the peak is zero.
     pub peak: usize,
     /// Distinct watched tiles that prove the peak. For a positive peak, more than
     /// `(peak - 1) * cut.len()` orders must touch this set on every cheapest walk.
@@ -51,16 +53,15 @@ impl<'a> Tight<'a> {
         let depot = grid.index_of(depot).unwrap();
         let (width, height) = (grid.width(), grid.height());
         let mut price = vec![0; grid.cell_count()];
-        // Zero marks an unseen open tile. No offer matches price zero, which
-        // blocked tiles and the depot keep.
+        // A zero exit mask marks an unseen open tile. Blocked tiles and the
+        // depot keep nonzero masks and a price of zero, below every offer.
         let shut = |&cell: &Cell| u8::from(cell != Cell::Open);
         let mut exits: Vec<u8> = grid.cells().iter().map(shut).collect();
         exits[depot] = 1;
         let mut order = Vec::with_capacity(grid.cell_count());
-        // Go by inclusive price, then index. Each offer into a neighbor is a
-        // free-start price there. First offer wins, equal offers supply all
-        // other exits. Tolls are positive, so a wave of equal prices is
-        // complete when it is due. Only tolls above one need the heap.
+        // Process cells by remaining cost plus entry toll, then by index.
+        // The first offer fixes a neighbor's cost as a free start. Equal
+        // offers add all other cheapest exits before the neighbor's turn.
         let mut cost = toll;
         let mut wave = vec![depot];
         let mut next = Vec::new();
@@ -142,25 +143,26 @@ const SINK: usize = 0;
 // The distance of a port cut off from the depot. One more still fits.
 const GONE: usize = UNSEEN - 1;
 
-// Joins the exits of a fork that is monitored itself.
+// A monitored fork has a capacity gate immediately after its fork node
+// in allocation order. This bit recovers the fork index from the gate.
 const WATCHED: u8 = 16;
 
-/// Balance a batch of cheapest four-way walks to a single depot.
+/// Minimizes peak traffic on watched tiles among cheapest four-way routes.
 ///
 /// Reuse for independent batches. Rebuild after changing the borrowed grid,
 /// depot or monitor set. Ties can differ from [`crate::AStar`]. Routes may
 /// overlap: this does not schedule movement or prevent collisions.
 pub struct LoadSplit<'a> {
     field: Tight<'a>,
-    // Where each tile enters the network. A fork's own node is that one, or
-    // the one before if the tile is monitored.
+    // First network node reached from each tile, or SINK for a monitor-free suffix.
     ports: Vec<usize>,
     net: Network,
 }
 
 impl<'a> LoadSplit<'a> {
-    /// Requires an open depot and open monitors. Duplicate monitors count once.
-    /// A watched start counts toward load, but the depot never does.
+    /// Prepares the cheapest routes to an open depot. Checks the depot first,
+    /// then rejects the first blocked or out-of-bounds monitor. Duplicate
+    /// monitors count once, and the depot is never monitored.
     pub fn new(grid: &'a Grid, depot: Point, monitors: &[Point]) -> Result<Self, LoadSplitError> {
         let (mut field, order) = Tight::new(grid, depot)?;
         let mut watched = vec![false; grid.cell_count()];
@@ -186,8 +188,8 @@ impl<'a> LoadSplit<'a> {
             while bits != 0 {
                 let bit = bits & bits.wrapping_neg();
                 let child = ports[field.step(i, bit)];
-                // A monitor-free suffix dominates every other suffix. Two
-                // prefixes ending at the same port touch no other monitor.
+                // A monitor-free suffix cannot increase the peak. Exits
+                // reaching the same port have identical load choices.
                 if child == SINK {
                     field.exits[i] = bit;
                     same = false;
@@ -229,11 +231,11 @@ impl<'a> LoadSplit<'a> {
     }
 
     /// Assigns one cheapest route per ID, minimizing peak watched load among ties.
-    /// Different IDs may share a start. Each route pays only for cells entered,
-    /// through `usize::MAX`. An empty batch has peak zero.
+    /// Different IDs may share a start. Each route pays for the cells it enters,
+    /// not its start. A total of `usize::MAX` is valid. An empty batch has peak zero.
     ///
-    /// An invalid start, disconnection or higher price rejects the entire batch
-    /// at the first failing ID. Correct the orders and retry on the same planner.
+    /// An invalid start, disconnection or cost overflow rejects the entire
+    /// batch at the lowest failing ID. The planner retains no batch state.
     pub fn dispatch(&self, orders: &BTreeMap<u64, Point>) -> Result<LoadSplitPlan, LoadSplitError> {
         let mut demand = vec![0; self.net.steps.len()];
         for (&id, &p) in orders {
@@ -244,9 +246,9 @@ impl<'a> LoadSplit<'a> {
         let grid = self.field.grid;
         let width = grid.width();
         let mut routes: Vec<(u64, Path)> = Vec::with_capacity(orders.len());
-        // Between forks every route repeats the first one through a tile, so
-        // copy that. A tile keeps its lane and the place of the step after it,
-        // a lane its route and where the stretch ends. Lane 0 is a dummy.
+        // A single-exit stretch can be copied up to the next fork or depot.
+        // `seen` stores the lane and next step; `lanes` stores the source
+        // route and exclusive end. Lane zero means no cached stretch.
         let mut lanes = vec![(0, 0)];
         let mut seen = vec![(0u32, 0u32); grid.cell_count()];
         for (&id, &start) in orders {
@@ -265,8 +267,8 @@ impl<'a> LoadSplit<'a> {
                 if !bits.is_power_of_two() {
                     lanes[lane].1 = steps.len();
                     lane = 0;
-                    // Spend a unit of positive forward flow. All names have
-                    // the same sink, so any remaining suffix is legal.
+                    // All orders share a sink, so any exit with remaining
+                    // positive flow can supply this order's cheapest suffix.
                     let watched = usize::from(bits / WATCHED);
                     let mut arc = self.net.last_arc(self.ports[i] - watched);
                     while residual[self.net.arcs[arc].twin] == 0 {
@@ -368,11 +370,11 @@ struct Arc {
 struct Network {
     // Fewest arcs from each node to the depot.
     steps: Vec<usize>,
-    // Node v has arcs first[v]..first[v + 1], newest edge first. Those back to
-    // younger nodes come before its own, so an own arc's twin is lower.
+    // Node v has arcs first[v]..first[v + 1], newest edge first. Forward
+    // arcs point to earlier nodes, so their twins have smaller indices.
     first: Vec<usize>,
     arcs: Vec<Arc>,
-    // Each monitored port and its tile. The port's one own arc has the limit.
+    // Each monitored port and its tile. The forward arc carries the peak limit.
     gates: Vec<(usize, usize)>,
 }
 
@@ -386,17 +388,14 @@ impl Network {
         self.first[u + 1] - 1
     }
 
-    // Send everything along shortest augmenting paths from an implicit
-    // super-source: every port still owed flow is a root. Keep the flow when
-    // raising the common limit. Return the limit, the monitors that forced it
-    // and what each arc has left.
+    // Ports with unmet demand are roots for shortest augmenting paths.
+    // A residual cut bounds the next common monitor capacity. Raising the
+    // capacity preserves the existing flow.
     //
-    // The exact flow names the routes, so its order is part of the answer:
-    // nearest root first, then lowest index, then the first arc that leads one
-    // step closer. `dist` never exceeds the residual distance to the depot,
-    // and no open arc skips a step. A path through falling distances is then
-    // a shortest one, and no shortest one is missed. Until the limit rises
-    // distances only grow, so a cursor holds until its own node moves away.
+    // Augmentation order determines tied routes: lowest distance label,
+    // then root index, then the first residual arc descending one level.
+    // Labels bound the remaining distance from below. Until capacity rises
+    // they only increase, so a cursor need not restart until its label changes.
     fn balance(&self, demand: &[usize], count: usize) -> (usize, Vec<usize>, Vec<usize>) {
         let nodes = demand.len();
         let mut left = demand.to_vec();
@@ -414,8 +413,8 @@ impl Network {
         let mut queue = Vec::new();
         let mut path: Vec<(usize, usize)> = Vec::new();
         let mut reach = Vec::new();
-        // At limit zero nothing gets through: a port with a free way to the
-        // depot is the depot. Each turn finds every root cut off again.
+        // At zero capacity all roots are cut off: monitor-free routes were
+        // collapsed into SINK. Each later iteration starts at another cut.
         while !roots.is_empty() {
             queue.clone_from(&roots);
             roots.iter().for_each(|&r| cursor[r] = GONE);
@@ -457,8 +456,8 @@ impl Network {
 
             let mut moves = 0;
             while !roots.is_empty() {
-                // Creeping up on a long detour, or on none, can take many
-                // moves. Measure again once that would have been cheaper.
+                // After repeated local relabels, recompute distances from
+                // the sink over the portion reachable by this batch.
                 let size = if reach.is_empty() { nodes } else { reach.len() };
                 if moves > size / 16 {
                     moves = 0;
@@ -480,7 +479,6 @@ impl Network {
                     if dist[root] != depth {
                         continue;
                     }
-                    // Without recursion, even on long lanes.
                     let mut u = root;
                     while left[root] > 0 {
                         if u == SINK {
@@ -530,8 +528,7 @@ impl Network {
         (limit, cut, residual)
     }
 
-    // Lower distances until no open arc into the queued nodes, or on from
-    // there, skips a step.
+    // Propagate shorter distance labels backward along positive residual arcs.
     fn lower(&self, residual: &[usize], dist: &mut [usize], queue: &mut Vec<usize>) {
         let mut read = 0;
         while let Some(&v) = queue.get(read) {

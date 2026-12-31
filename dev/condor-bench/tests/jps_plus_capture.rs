@@ -1,7 +1,5 @@
-//! JPS+ **capture**: prepared jump tables and discriminating story groups.
-//!
-//! Capture-facing checks for the preprocessed JPS+ surface and its story-pack
-//! thesis groups. Runtime algorithm ownership remains in the grid owner crate.
+//! Compares JPS+ path costs with online JPS and A* across queries that reuse
+//! one jump table per story map. The temporary JSON report groups results by map.
 
 #[path = "../examples/capture_jps_plus_report.rs"]
 #[allow(dead_code)]

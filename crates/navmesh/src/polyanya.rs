@@ -41,8 +41,8 @@ impl NavmeshPathfinder for Polyanya {
     }
 
     fn search(&self, mesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
-        // On short corridors two allocations cost more than scanning the
-        // portals. Larger meshes reuse one index for both search phases.
+        // Above this cutoff, connectivity and interval expansion share a
+        // per-query index. A same-cell query need not build it.
         if mesh.portals().len() <= 16 {
             return search_online(mesh, query, |cell| {
                 mesh.portals()
@@ -65,8 +65,8 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
     query: NavmeshQuery,
     links: impl Fn(usize) -> I,
 ) -> NavmeshSearchResult {
-    // Connectivity consumes both iterators completely whenever we need
-    // interval search. Keep early exits lazy for invalid or shared cells.
+    // Connectivity consumes both iterators before interval search needs the
+    // full endpoint sets. Invalid or shared cells can return early.
     let mut starts = EndpointCells::Empty;
     let mut goals = EndpointCells::Empty;
     let connectivity = mesh.query_cells(
@@ -91,8 +91,8 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
 /// Shared search for online and prepared queries. Connectivity proves that
 /// some pair is reachable, but the cheapest route can use a different pair.
 /// Supply all containing cells in mesh order: source order breaks queue ties
-/// and the goal test uses binary search. `edges` and `prepared` only speed up
-/// the final walkability check of a route.
+/// and the goal test uses binary search. `edges` indexes supporting cell edges
+/// for the corridor check; `prepared` supplies the fallback walkability indexes.
 #[allow(clippy::too_many_arguments)]
 fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
@@ -183,7 +183,8 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         let entry = &portals[node.portal as usize];
         let prev_cell = entry.other_cell(node_cell);
         for (portal, cell) in links(node_cell) {
-            // A return to the previous convex cell can always be shortened.
+            // Convexity permits a direct segment between exit and re-entry
+            // points in the previous cell, so an immediate return is unnecessary.
             if prev_cell == Some(cell) {
                 continue;
             }
@@ -544,8 +545,10 @@ impl Interval {
         (Some(visible), turns)
     }
 
-    /// Shortest continuation constrained only to touch this interval. This
-    /// lower bound becomes exact once the destination cell contains the goal.
+    /// Estimates distance through this interval, ignoring later portals.
+    /// Reflect the goal when it and the root lie on the same side. If the
+    /// resulting line misses the interval, compare detours via its endpoints.
+    /// The reconstructed route still needs a walkability check.
     fn to_goal(self, root: Point2, goal: Point2) -> (f64, Option<Point2>) {
         let side = orientation(self.a, self.b, goal);
         let reflected = orientation(self.a, self.b, root) * side > 0.0;

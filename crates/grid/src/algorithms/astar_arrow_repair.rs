@@ -1,9 +1,7 @@
-//! Eager repair of a canonical A* field.
+//! Batch repair of four-way A* routes to a fixed goal.
 //!
-//! Local edits can cost less to repair than to rebuild for many starts sharing
-//! one goal. Own the tolls and finish each batch before read-only queries.
-//! Reconsider routes even at unchanged prices: a new tie winner can change
-//! steps farther back. Rebuild when damage spreads too far.
+//! A change to an equal-cost suffix can change which first step A* chooses
+//! farther from the goal. Repair propagates changes to both costs and ties.
 
 use std::{
     cmp::Reverse,
@@ -17,26 +15,24 @@ use crate::{Cell, Grid, GridEditError, GridSearchError, Path, Point};
 
 /// An owned snapshot of uncapped four-way [`crate::AStar`] walks to one fixed goal.
 ///
-/// Use [`Self::apply`] between groups of starts. Repairs finish before the next
-/// query and may rebuild the whole field. Use [`crate::CanonicalAStarField`] for
-/// a static map, or fresh A* for occasional trips, visits or budgets.
+/// [`Self::apply`] updates the snapshot before returning and may rebuild the
+/// whole field. Use [`crate::CanonicalAStarField`] for a static map or fresh
+/// A* for search budgets and visit counts.
 pub struct RepairableAStarField {
     height: usize,
-    // Every nontrivial path pays the goal exactly once. The tables count it as
-    // one, so a goal reprice never changes a comparison. Zero while blocked.
+    // Every nontrivial route pays the goal once. The tables use a unit toll;
+    // queries restore the actual toll and check for overflow. Zero means closed.
     goal_toll: usize,
     tables: Tables,
 }
 
 enum Tables {
-    // Every toll fits in one byte, or in two.
     Small(Field<u32, u8>),
     Medium(Field<u32, u16>),
     Narrow(Field<u32, u32>),
     Wide(Field<usize, usize>),
 }
 
-// Runs the same code on whichever tables are in use.
 macro_rules! each {
     ($tables:expr, $field:ident => $body:expr) => {
         match $tables {
@@ -49,8 +45,9 @@ macro_rules! each {
 }
 
 impl RepairableAStarField {
-    /// Copies the map. The goal may be closed but must be in bounds.
-    /// Build a new field to move it. Later edits to `grid` have no effect here.
+    /// Copies the map for one goal, which may be blocked. An out-of-bounds
+    /// goal gives [`GridSearchError::InvalidGoal`]. Build a new field to move
+    /// the goal. Later edits to `grid` have no effect on this snapshot.
     pub fn new(grid: &Grid, goal: Point) -> Result<Self, GridSearchError> {
         let root = grid
             .index_of(goal)
@@ -78,18 +75,24 @@ impl RepairableAStarField {
         })
     }
 
-    /// Returns the same ordered steps and price as fresh uncapped [`crate::AStar`].
-    /// The start is free. A total of `usize::MAX` is valid; higher prices and
-    /// disconnection give `Ok(None)`. A blocked or out-of-bounds start gives
-    /// [`GridSearchError::InvalidStart`] even if the goal is closed. Otherwise
-    /// a closed goal gives [`GridSearchError::InvalidGoal`].
+    /// Returns the same ordered steps and cost as fresh uncapped [`crate::AStar`].
+    /// Each step pays the entered cell's toll. The start is free. A total of
+    /// `usize::MAX` is valid; higher costs and disconnection give `Ok(None)`.
+    ///
+    /// A blocked or out-of-bounds start gives [`GridSearchError::InvalidStart`]
+    /// even if the goal is closed. Otherwise a closed goal gives
+    /// [`GridSearchError::InvalidGoal`].
     pub fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
         each!(&self.tables, field => field.query(start, self.goal_toll))
     }
 
-    /// Applies one ordered batch. The last write to each cell wins. `None`
-    /// closes a cell; a positive price opens or reprices it, including the goal.
-    /// An out-of-bounds edit rejects the whole batch without changing the field.
+    /// Applies an ordered batch atomically. The last write to each cell wins.
+    /// `None` closes a cell; a positive entry cost opens or reprices it.
+    /// While the goal is closed, edits still affect start validation.
+    /// Reopening the goal rebuilds routes from the updated snapshot.
+    ///
+    /// The first out-of-bounds edit returns [`GridEditError::OutOfBounds`]
+    /// without changing the field.
     pub fn apply(&mut self, edits: &[(Point, Option<NonZeroUsize>)]) -> Result<(), GridEditError> {
         let (width, goal) = each!(&self.tables, field => (field.width, field.goal));
         let height = self.height;
@@ -118,7 +121,7 @@ impl RepairableAStarField {
             }));
             was_open = false;
         } else {
-            // The routes stand; only the tolls need more room.
+            // Widening tolls alone preserves the rows needed for incremental repair.
             let (medium, narrow) = (max_toll > u8::MAX.into(), max_toll > u16::MAX.into());
             match &mut self.tables {
                 Tables::Small(field) if narrow => self.tables = Tables::Narrow(field.widen()),
@@ -133,7 +136,7 @@ impl RepairableAStarField {
     }
 }
 
-// A path enters each cell at most once, which bounds every price.
+// Positive tolls make cheapest paths simple. Reserve u32::MAX for unseen cells.
 fn fits_narrow(cells: usize, max_toll: usize) -> bool {
     cells
         .checked_mul(max_toll)
@@ -225,9 +228,9 @@ struct Ground<T> {
 
 #[derive(Clone, Copy)]
 struct Row<W> {
-    // Price without the cell's own toll. MAX until a route is known. Zero at walls
-    // and the goal, which no offer matches. A free start can cost MAX even when
-    // entering it would overflow; such a cell makes no offers.
+    // Remaining cost excludes this cell's toll. Walls and the goal store zero.
+    // In wide tables MAX is also a valid cost; the arrow distinguishes it from
+    // an unseen cell. Entering a cell at that cost would overflow.
     cost: W,
     // The cell where the current run of constant cost - h branched off.
     anchor: W,
@@ -259,7 +262,6 @@ impl<W: Word, T: Word> Field<W, T> {
         field
     }
 
-    // Moves the routes to a table with larger tolls.
     fn widen<U: Word>(&mut self) -> Field<W, U> {
         let cells = self.cells.iter().map(|cell| Ground {
             toll: U::pack(cell.toll.get()),
@@ -292,7 +294,6 @@ impl<W: Word, T: Word> Field<W, T> {
                 None => return Ok(None),
             },
         };
-        // Only a detour outgrows this.
         let mut steps = Vec::with_capacity(manhattan_distance(start, self.goal) + 1);
         let mut point = start;
         let cells = &self.cells[..];
@@ -306,7 +307,6 @@ impl<W: Word, T: Word> Field<W, T> {
                 DOWN => (self.width as isize, 0, 1),
                 _ => break,
             };
-            // Measure each straight run before writing it out.
             let mut run = 0;
             while cells[index].arrow == arrow {
                 index = index.wrapping_add_signed(offset);
@@ -325,8 +325,8 @@ impl<W: Word, T: Word> Field<W, T> {
     }
 
     fn apply(&mut self, edits: &[(Point, Option<NonZeroUsize>)], was_open: bool, open: bool) {
-        // A cell written twice leaves two entries. The first holds its old toll, and
-        // the others at worst repeat an offer or renew a route.
+        // The first write records the pre-batch toll. All comparisons below
+        // use the final toll, even for cells written more than once.
         let mut written = Vec::with_capacity(edits.len());
         for &(point, toll) in edits {
             let index = point.y * self.width + point.x;
@@ -338,6 +338,8 @@ impl<W: Word, T: Word> Field<W, T> {
             }
         }
         if !open {
+            // Queries validate starts against `cells` but never read stale rows
+            // while the goal is closed. Reopening rebuilds from all pending edits.
             return;
         }
         if !was_open {
@@ -345,9 +347,8 @@ impl<W: Word, T: Word> Field<W, T> {
             return;
         }
 
-        // A rebuild costs less than a repair that touches much of the board. Count the
-        // work in cells: six per written cell, one per orphan, two per seed and four
-        // per renewed choice. The slack lets tiny boards repair too.
+        // Separate work estimates bound invalidation (writes and orphans)
+        // and propagation (orphans, seeds and repeated tie comparisons).
         let limit = self.rows.len() / 2 + 256;
         let root = self.root();
         let mut orphans = Orphans {
@@ -383,9 +384,8 @@ impl<W: Word, T: Word> Field<W, T> {
             self.orphan(index, &mut orphans);
         }
 
-        // Surviving routes avoid every increase, so their prices are upper bounds.
-        // Let the survivors around the damage and at discounts repeat their offers.
-        // Stop once too few choices remain to repair anything.
+        // Surviving routes pay no increased tolls, so their costs are upper
+        // bounds. Seed the flood at the invalidated region's boundary and at edits.
         let mut flood = Flood::new(self);
         let choices = |flood: &Flood<W, T>| {
             let spent = orphans.count + 2 * flood.seeds.len();
@@ -450,7 +450,6 @@ impl<W: Word, T: Word> Field<W, T> {
         self.flood(edge);
     }
 
-    // Settles every forgotten cell once.
     #[inline(never)]
     fn flood(&mut self, edge: Vec<Reverse<(W, W)>>) {
         let mut flood = Flood::new(self);
@@ -458,8 +457,8 @@ impl<W: Word, T: Word> Field<W, T> {
         flood.settle::<true>();
     }
 
-    // Forgets the cells that step to `index`. No arrow leaves the grid, so a match
-    // is always a neighbor. Matches are hard to predict, so nothing branches on them.
+    // No arrow crosses a row boundary horizontally, so a matching arrow
+    // identifies a true predecessor even without column checks.
     #[inline(always)]
     fn orphan(&mut self, index: usize, orphans: &mut Orphans) {
         for (next, arrow) in [
@@ -484,7 +483,6 @@ impl<W: Word, T: Word> Field<W, T> {
     }
 }
 
-// The tables, borrowed for a flood without another pointer in between.
 struct Board<'a, W, T> {
     width: usize,
     goal: Point,
@@ -540,29 +538,28 @@ impl<W: Word, T: Word> Board<'_, W, T> {
     }
 }
 
-// The cells an edit forgets, in order. The goal's anchor names the first and each
-// one's unused anchor the next.
+// Invalidated cells form a list threaded through their unused anchors.
+// The goal's anchor holds the head until the repair seeds are collected.
 struct Orphans {
     last: usize,
     count: usize,
 }
 
-// Settle cells by price including their own toll. Every neighbor receives the
-// same offer, so the first offer fixes its cost.
+// A settled cell offers its remaining cost plus its own toll to each neighbor.
+// Positive tolls put all offers at a given cost before the recipient's turn
+// to propagate it, including equal-cost offers that change the chosen arrow.
 //
-// Later equal offers can still take over the arrow. On a cheapest path of price
-// U, A* orders by U - (cost - h), then h, then cell index. The order is
-// independent of U. Between two common vertices the branch containing the
-// worst-ranked interior vertex loses: until the other branch finishes, it always
-// exposes a better vertex. All offers to a cell arrive before it settles, so
-// its arrow is final before any other cell depends on it.
+// On a cheapest route of total cost U, the forward A* key is
+// (U - (remaining cost - h), h, index), where h is Manhattan distance.
+// U cancels when comparing branches. The branch with the worst differing
+// key loses: the other branch exposes a better key until the paths rejoin.
 struct Flood<'a, W, T> {
     field: Board<'a, W, T>,
     // Far ancestors along the anchors. Stays empty until a climb needs it.
     jumps: Jumps<W>,
     // Anchors followed one by one so far.
     walked: usize,
-    // How many more cells may choose again before a rebuild is cheaper.
+    // Remaining tie reconsiderations before switching to a partial rebuild.
     choices: usize,
     // Survivors that start a repair, by price and index, sorted once with the cheapest last.
     seeds: Vec<(W, W)>,
@@ -647,7 +644,6 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
         }
     }
 
-    // Queues a cell whose route still stands.
     fn repeat(&mut self, index: usize) {
         let field = &mut self.field;
         let row = field.rows[index];
@@ -659,8 +655,8 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
         }
     }
 
-    // A first flood settles every cell once, so it needs no flags. A repair that
-    // runs out of choices returns the lowest price it has not settled.
+    // Only repairs can leave stale queue entries. When the repair budget
+    // runs out, return the next price level for `resume`.
     fn settle<const FIRST: bool>(&mut self) -> Option<usize> {
         let width = self.field.width;
         let goal = self.field.goal;
@@ -735,7 +731,6 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
         }
     }
 
-    // Keep the four probes in the level loop, not behind a call per edge.
     #[inline(always)]
     fn offer<const FIRST: bool>(
         &mut self,
@@ -745,7 +740,6 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
         farther: bool,
     ) {
         let price = from.price;
-        // Past the first and last rows there is nothing to offer to.
         let Some(row) = self.field.rows.get_mut(next) else {
             return;
         };
@@ -764,7 +758,8 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
             }
         } else {
             if !FIRST && old & ARROW == arrow {
-                // The route behind this arrow changed. A rival it used to beat may win now.
+                // A changed suffix can lose a tie even when the next step
+                // and price are unchanged. Recheck all equal-cost neighbors.
                 if from.changed {
                     row.anchor = from.anchor(farther);
                     self.choose(price, (next, x));
@@ -839,7 +834,7 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
         }
     }
 
-    // Most ties stay within one run, where the lower index ranks first.
+    // Within a shared run, arrow order matches the next cells' row-major order.
     #[inline(always)]
     fn beats(
         &mut self,
@@ -884,9 +879,9 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
                     farther
                 };
             }
-            // Rivals on a corner share a diagonal cell, which offered both the same price.
-            // If just one took it, the other found a better branch. That branch still goes
-            // first unless its last step extended the run that decides this tie too.
+            // If only one rival chose the shared diagonal, the other already
+            // beat that offer. This settles the tie unless an extended run
+            // can change the comparison at the split.
             let mine = field.cells[index].arrow & ARROW == against;
             let other = field.cells[rival].arrow & ARROW == arrow;
             if mine != other {
@@ -897,15 +892,15 @@ impl<'a, W: Word, T: Word> Flood<'a, W, T> {
                 favorite = Some(other);
             }
         }
-        // Cost - h never falls away from the goal, so each branch is worst in its first
-        // run after the two split. Lift both cells until their runs share an anchor.
+        // Remaining cost - h never decreases in reverse. The worst key on
+        // each branch lies in its first run after the split from the goal.
         let (mut a, mut b) = (index, rival);
         let lift = |cell: usize| {
             let up = rows[cell].anchor.get();
             (up, rows[up].cost)
         };
         let (mut up_a, mut up_b) = (lift(a), lift(b));
-        // Jumps need a table, so wait until single steps add up to one per cell.
+        // Allocate the jump table only after a grid's worth of anchor steps.
         let limit = if *walked < rows.len() { usize::MAX } else { 32 };
         let mut steps = 0;
         while up_a.0 != up_b.0 {
@@ -951,9 +946,8 @@ impl<W: Word> Jumps<W> {
         (1 << (self.size[cell] - 1)) - 1
     }
 
-    // Finishes a long climb in logarithmic steps. Uniform heavy ground with scattered
-    // walls has many ties between branches that split near the goal. A jump's length
-    // depends only on its depth, so cells at equal depth can compare jumps.
+    // Cache jumps along settled anchors. Jump lengths depend only on depth,
+    // so after aligning depths both branches can advance in lockstep.
     fn climb(&mut self, rows: &[Row<W>], a: usize, b: usize) -> (usize, usize) {
         if self.far.is_empty() {
             self.far = vec![W::pack(0); rows.len()];

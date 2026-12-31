@@ -1,4 +1,7 @@
-//! Capture dynamic-grid replanning (LPA*/D* Lite) evidence vs restart baselines.
+//! Replay grid update traces for one replanning target and write a JSON report.
+//! `lpa-star` (default) and `d-star-lite` time initialization and repairs,
+//! excluding updates. Interpolated targets record expected outcomes, derived
+//! costs and witness counts instead of timings.
 
 use std::{
     error::Error,

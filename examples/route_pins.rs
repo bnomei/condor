@@ -1,4 +1,4 @@
-//! Keep a player's choices around two towers when the pass between them gets dearer.
+//! Detect when two route pins can no longer coexist on a cheapest walk.
 
 use condor::{Path, Point, RoutePin, RoutePinError, RoutePins, RoutePost};
 

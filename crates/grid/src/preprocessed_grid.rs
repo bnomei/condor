@@ -1,21 +1,19 @@
-//! Algorithm-neutral build-once/query-many contracts for static grid search.
+//! Repeated point-to-point searches on a static grid snapshot.
 //!
-//! A [`PreprocessedGridBuilder`] snapshots a [`Grid`] into a [`PreparedGridSearch`];
-//! repeated [`SearchRequest`]s use the usual invalid/found/no-path [`SearchResult`]
-//! without re-binding mutable map state. Rebuild after any map edit. The
-//! [`StaticPreparedGridBuilder`] is the pass-through A* baseline; JPS+, subgoal, and
-//! hierarchical implementations supply their own cost-model constraints. Prefer an
-//! online [`crate::Pathfinder`] for a one-shot or changing grid.
+//! [`StaticPreparedGridBuilder`] runs A* on a clone. [`crate::JpsPlusBuilder`]
+//! also accepts weighted grids and precomputes corridor jumps. Both
+//! [`crate::SubgoalGraphBuilder`] and [`crate::HPAStarBuilder`] require unit
+//! entry costs. Use an online [`Pathfinder`] to search a changing grid directly.
 
 use crate::{
     AStar, Grid, HierarchicalGridBuildError, Pathfinder, Point,
     search::{SearchRequest, SearchResult},
 };
 
-/// Preprocesses a static grid into a queryable prepared map.
+/// Captures walkability and entry costs for reuse across queries.
 ///
-/// Prep may be a cheap clone ([`StaticPreparedGridBuilder`]) or an expensive
-/// index build. Failures are typed via [`PreprocessedGridBuildError`].
+/// Edits to the source grid do not update the prepared map. Call
+/// [`Self::preprocess`] again to include them.
 pub trait PreprocessedGridBuilder {
     /// Prepared map type this builder produces.
     type Map: PreparedGridSearch;
@@ -34,9 +32,8 @@ pub trait PreprocessedGridBuilder {
 
 /// Prepared static grid that answers repeated point-to-point search requests.
 ///
-/// Holds (or views) immutable walkability / cost data from preprocess. Query
-/// cost models follow the concrete algorithm named in metadata
-/// (for example A* on 4-way grids with per-cell `traversal_cost`).
+/// The concrete algorithm determines what counts as a visit or expansion:
+/// a jump stop or cluster entrance can represent several grid steps.
 pub trait PreparedGridSearch {
     /// Stable map identity (usually the builder name).
     fn name(&self) -> &'static str;
@@ -47,7 +44,8 @@ pub trait PreparedGridSearch {
     /// Build-time summary of shape, walkability counts, and cost model labels.
     fn metadata(&self) -> &PreprocessedGridMetadata;
 
-    /// Point-to-point search on the prepared snapshot.
+    /// Searches the snapshot, checking the start before the goal. Invalid
+    /// endpoints and exhausted budgets are errors, not no-path results.
     fn search(&self, request: SearchRequest) -> SearchResult;
 }
 
@@ -59,14 +57,14 @@ pub trait PreparedGridSearch {
 pub struct PreprocessedGridMetadata {
     /// Builder that produced the map.
     pub builder_name: &'static str,
-    /// Online or abstract algorithm used at query time.
+    /// Query algorithm selected at build time, unchanged by per-query fallbacks.
     pub query_algorithm: &'static str,
     pub width: usize,
     pub height: usize,
     pub cell_count: usize,
     pub walkable_cell_count: usize,
     pub blocked_cell_count: usize,
-    /// Movement neighborhood label (starter maps use `"4-way"`).
+    /// Movement neighborhood (`"4-way"` for cardinal steps).
     pub movement_model: &'static str,
     /// `"uniform"` when every walkable cell has `traversal_cost == 1`, else `"weighted"`.
     pub cost_model: &'static str,
@@ -76,7 +74,7 @@ pub struct PreprocessedGridMetadata {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PreprocessedGridBuildError {
-    /// Hierarchical / HPA*-style prep nested under the preprocessed-grid surface.
+    /// Preserves the underlying hierarchical builder's error.
     #[error(transparent)]
     Hierarchical(#[from] HierarchicalGridBuildError),
     /// Algorithm requires unit costs on every walkable cell.
@@ -90,8 +88,8 @@ pub enum PreprocessedGridBuildError {
 
 /// Pass-through builder that clones the grid and delegates queries to [`AStar`].
 ///
-/// Establishes the preprocess/query API without abstract indexing. Useful as a
-/// baseline for multi-query amortization measurements against heavier builders.
+/// Records metadata without building a search index, providing a baseline for
+/// comparing setup and query costs with indexed maps.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StaticPreparedGridBuilder;
 
@@ -154,11 +152,8 @@ impl PreparedGridSearch for StaticPreparedGrid {
     }
 }
 
-/// Snapshots shape, walkability counts, and cost-model labels for a prepared map.
-///
-/// Walkable cells are counted by presence of `traversal_cost`; cost model is
-/// `"uniform"` only when every walkable cell has unit cost, else `"weighted"`.
-/// Movement model is always `"4-way"` for this owner crate.
+/// Only walkable cells determine the cost model. A wall can retain a stored
+/// weight that becomes visible again if the cell reopens.
 pub(crate) fn metadata_for_grid(
     grid: &Grid,
     builder_name: &'static str,

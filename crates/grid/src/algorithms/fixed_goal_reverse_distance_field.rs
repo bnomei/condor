@@ -1,23 +1,8 @@
-//! Private candidate: fixed-goal reverse distance field for weighted grids.
+//! Reverse Dijkstra for repeated four-way queries to one goal on a weighted grid.
 //!
-//! **Hypothesis:** one reverse exact-distance preprocess from an immutable goal
-//! can amortize many start queries on one static weighted grid.
-//!
-//! **Non-negotiable behavior:** the prepared snapshot must bind grid costs,
-//! blocked cells, and goal identity. Reverse labels must use the established
-//! destination-cell cost model, and each query must preserve exact path cost,
-//! witness, invalid-input, and no-path behavior. Stale geometry or costs require
-//! rebuilding; they may not silently reuse an old field.
-//!
-//! **Evidence and promotion:** ordinary `grid_preprocessing` while developing;
-//! promotion needs conformance and preprocess-plus-query break-even evidence.
-//! Remains private: no feature, fixture, target, or separate harness route.
-//!
-//! # API shape
-//!
-//! Goal is bound on the builder (not on [`crate::PreprocessedGridBuilder`], which
-//! only accepts `preprocess(&Grid)`). This deliberately does **not** reuse
-//! [`crate::FlowFieldBuilder`] reverse-BFS/unit-hop semantics.
+//! This private field records routes whose costs fit in `usize`. Ties keep
+//! the first successor found in reverse search order, which can differ from
+//! the forward A* choice in [`crate::CanonicalAStarField`].
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -31,7 +16,7 @@ use crate::{
 
 pub(crate) mod door_pairs;
 
-/// Builder that binds a fixed goal and builds a reverse destination-cell field.
+/// Binds the goal before preprocessing the grid's entry costs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FixedGoalReverseDistanceFieldBuilder {
     goal: Point,
@@ -41,25 +26,23 @@ impl FixedGoalReverseDistanceFieldBuilder {
     /// Stable source-local candidate identity.
     pub const CANDIDATE_ID: &str = "static-weighted-grid/fixed-goal-reverse-distance-field";
 
-    /// Bind `goal` for reverse-field preprocess.
+    /// Selects a goal without checking its walkability.
     #[must_use]
     pub const fn new(goal: Point) -> Self {
         Self { goal }
     }
 
-    /// Builder identity token.
+    /// Builder name recorded in the prepared field's metadata.
     #[must_use]
     pub const fn name(&self) -> &'static str {
         "fixed-goal-reverse-distance-field"
     }
 
-    /// Snapshot `grid` and compute reverse exact distances into `goal`.
+    /// Snapshots `grid` and records the minimum cost to the bound goal.
     ///
-    /// # Errors
-    ///
-    /// Returns [`PreprocessedGridBuildError`] only if hierarchical prep fails
-    /// (not used here). Invalid goals are accepted at build and surface as
-    /// no-path / invalid at query time via ordinary search validation.
+    /// A blocked or out-of-bounds goal leaves every distance unset. The build
+    /// still succeeds; [`PreparedFixedGoalReverseDistanceField::search`] checks
+    /// the requested endpoints against the snapshot.
     pub fn preprocess(
         &self,
         grid: &Grid,
@@ -81,6 +64,9 @@ impl FixedGoalReverseDistanceFieldBuilder {
 }
 
 /// Immutable reverse-field snapshot for repeated start queries to one goal.
+///
+/// Changes to the source grid do not affect this field. Rebuild to use new
+/// costs, blocked cells or a different goal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedFixedGoalReverseDistanceField {
     grid: Grid,
@@ -117,17 +103,19 @@ impl PreparedFixedGoalReverseDistanceField {
         &self.metadata
     }
 
-    /// Query from `request.start` to the bound goal.
+    /// Follows the stored successors, charging each entered cell but not the start.
     ///
-    /// `request.goal` must equal the bound goal; otherwise the caller must
-    /// rebuild. Geometry edits on the live map do not affect this snapshot —
-    /// rebuild from a fresh grid when costs or blocked cells change.
+    /// A different valid goal, disconnection or a cost above `usize::MAX`
+    /// yields `NoPath`. The lookup ignores the request budget and reports one
+    /// visit for a found path or zero for `NoPath`, excluding preprocessing.
+    ///
+    /// # Errors
+    ///
+    /// A blocked or out-of-bounds start or goal is an error. Validation checks
+    /// the start first, then the requested goal, before comparing goals.
     pub fn search(&self, request: SearchRequest) -> SearchResult {
         crate::search::validate_request(&self.grid, request)?;
         if request.goal != self.goal {
-            // Goal mismatch: treat as requiring rebuild rather than inventing
-            // a new Err variant — surface as no-path with zero expansions so
-            // callers cannot mistake a stale goal for a found path.
             return crate::search::not_found(0);
         }
 
@@ -162,8 +150,8 @@ impl PreparedFixedGoalReverseDistanceField {
     }
 }
 
-/// Reverse Dijkstra from `goal`: edge expansion charges destination-cell cost
-/// of the forward direction (leave cost of the reverse source).
+// Reverse expansion from `current` charges the forward step into `current`.
+// The heap breaks equal remaining costs by row-major index.
 fn build_reverse_field(grid: &Grid, goal: Point) -> (Vec<Option<usize>>, Vec<Option<usize>>) {
     let cell_count = grid.cell_count();
     let mut reverse_dist = vec![None; cell_count];
@@ -195,7 +183,6 @@ fn build_reverse_field(grid: &Grid, goal: Point) -> (Vec<Option<usize>>, Vec<Opt
             let neighbor_index = grid
                 .index_of(neighbor)
                 .expect("walkable neighbors must exist inside the grid");
-            // Reverse edge current→neighbor ≡ forward neighbor→current, cost = leave_cost.
             let Some(next_cost) = entry.cost_so_far.checked_add(leave_cost) else {
                 continue;
             };
@@ -339,8 +326,6 @@ mod tests {
             .preprocess(&grid)
             .expect("preprocess succeeds");
 
-        // Mutate the *live* grid after preprocess — prepared snapshot must keep
-        // the old answer; a rebuild is required for the new geometry.
         grid.set_cell(Point::new(1, 0), Cell::Blocked)
             .expect("valid grid edit");
 
@@ -364,7 +349,7 @@ mod tests {
             "rebuild observes the new blocked cell"
         );
 
-        // Goal mismatch must not return a Found path for a different goal.
+        // The requested goal is walkable on the snapshot but not its bound goal.
         let mismatch = prepared
             .search(SearchRequest::new(Point::new(0, 0), Point::new(2, 0)))
             .expect("validation uses snapshot endpoints");

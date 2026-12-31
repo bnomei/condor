@@ -1,7 +1,6 @@
-//! Named ANSI palette, severity tones, and chip/line helpers.
-//!
-//! Condor chrome uses stable ANSI colors so TestBackend color contracts stay
-//! simple. Path Lab canvas heat stays on `Color::Rgb` in the tool, not here.
+//! Named ANSI colors and styles for panels, selections, status lines, and chips.
+//! Tools assign semantic tones and manage domain-specific colors such as
+//! Path Lab's canvas heat map.
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -28,7 +27,7 @@ pub struct CondorTuiPalette {
     pub inactive_selected_fg: Color,
 }
 
-/// Process-wide default palette for Condor lab tools.
+/// Default palette shared by Condor lab tools.
 pub const PALETTE: CondorTuiPalette = CondorTuiPalette {
     border: Color::DarkGray,
     title: Color::LightBlue,
@@ -74,7 +73,7 @@ impl Tone {
     }
 }
 
-/// Operator-facing status text with a severity tone (render-boundary only).
+/// Status text paired with the tone used to render it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StatusMessage {
     text: String,
@@ -90,7 +89,7 @@ impl StatusMessage {
         }
     }
 
-    /// Underlying text (tools may keep String status and only wrap at draw).
+    /// Unstyled status text.
     pub fn text(&self) -> &str {
         &self.text
     }
@@ -174,10 +173,7 @@ pub fn mixed_line(items: Vec<(&'static str, String, Color)>) -> Line<'static> {
     Line::from(spans)
 }
 
-/// Active list/table selection: black on a pale neutral background, bold.
-///
-/// Semantic state remains visible through dedicated markers rather than using
-/// the selection background itself as success/error color.
+/// Highlights the active row with a neutral background independent of severity.
 pub fn selection_style() -> Style {
     Style::default()
         .fg(PALETTE.selected_fg)
@@ -205,7 +201,7 @@ pub fn panel_block(title: impl Into<String>, focused: bool) -> Block<'static> {
     block.border_style(style).title_style(title_style)
 }
 
-/// Style for a solver (or similar) name under a compatibility tone.
+/// Preserves the tone's foreground color and bolds selected text.
 pub fn tone_name_style(tone: Tone, selected: bool) -> Style {
     let mut style = Style::default().fg(tone.color());
     if selected {

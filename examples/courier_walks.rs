@@ -1,4 +1,4 @@
-//! Preview two courier walks without spending extra movement points.
+//! Preview up to two cheapest walks and check whether more tie at that cost.
 
 use condor::{AllOptimalPaths, Point, SearchRequest, ShortestPathCount};
 

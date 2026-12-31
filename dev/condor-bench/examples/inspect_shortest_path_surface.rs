@@ -1,4 +1,6 @@
-//! Inspect continuous shortest-path map queries on a fixed polygonal source.
+//! Compare one BFS path with the union of all shortest paths on a uniform grid.
+//! Pass a reachable scenario ID (default `corpus-rooms-84x60`) and optionally
+//! a Markdown output path. Reports default to `target/condor/inspections/`.
 
 use std::{
     collections::VecDeque,

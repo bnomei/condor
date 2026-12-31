@@ -1,8 +1,7 @@
-//! Narrow LDtk pointer patches with undo/redo history.
+//! Reversible edits to cells, entities, and fields in one LDtk level body.
 //!
-//! Each [`DocumentPatch`] is a reversible semantic edit (IntGrid cell, entity
-//! move/field, Agent→Goal ref) applied against the preserved JSON tree. The
-//! history stack drives interactive undo/redo without rewriting whole levels.
+//! Field patches retain the previous `__value` and `realEditorValues` so undo
+//! can restore both without regenerating editor data.
 
 use serde_json::{Value, json};
 
@@ -28,7 +27,7 @@ pub enum DocumentPatch {
         old_grid: (i64, i64),
         new_grid: (i64, i64),
     },
-    /// Set a supported scalar entity field plus matching `realEditorValues`.
+    /// Set a scalar or `Array<Point>` field and its `realEditorValues`.
     SetEntityField {
         level_pointer: String,
         entity_iid: String,
@@ -68,8 +67,8 @@ impl DocumentPatch {
     /// Derives `realEditorValues` for a supported scalar field write.
     ///
     /// Covers Int/Float/Bool/String-like and Point (`cx`/`cy` → `V_String`
-    /// `"cx,cy"`). Null values yield an empty editor array. Unsupported types
-    /// return an error so they never enter undo history.
+    /// `"cx,cy"`). Null yields an empty array before type checking; field
+    /// nullability is checked separately when validating the patch.
     pub fn scalar_editor_values(type_name: &str, value: &Value) -> Result<Value, String> {
         if value.is_null() {
             return Ok(json!([]));
@@ -136,9 +135,8 @@ impl DocumentPatch {
     }
 }
 
-/// Checks the supported LDtk field subset before a patch enters history.  This
-/// keeps `__value` and `realEditorValues` coherent and refuses unsupported
-/// structural field edits.
+/// Checks nullability, point array bounds, and agreement between the field's
+/// `__value` and `realEditorValues` before the edit enters history.
 pub fn validate_field_write(
     field: &FieldView,
     value: &Value,
@@ -226,7 +224,7 @@ impl PatchHistory {
         self.redo.pop()
     }
 
-    /// After a successful undo apply, parks the original forward patch on redo.
+    /// Records the original forward patch for redo after applying its inverse.
     pub fn record_undo_result(&mut self, inverted: DocumentPatch) {
         self.redo.push(inverted);
     }
@@ -248,7 +246,10 @@ impl PatchHistory {
     }
 }
 
-/// Applies a patch to the owning level JSON value (embedded level object or external root).
+/// Writes a patch directly into the supplied level body, not the project root.
+///
+/// This does not select a level via `level_pointer`, check old values, or record
+/// history. Use [`super::WorldSession::apply`] for a validated session edit.
 pub fn apply_patch(level_value: &mut Value, patch: &DocumentPatch) -> Result<(), String> {
     match patch {
         DocumentPatch::SetIntGridCell {

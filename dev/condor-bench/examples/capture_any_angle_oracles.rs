@@ -1,8 +1,9 @@
-//! Offline capture for any-angle correctness oracle expected costs.
+//! Check `correctness-corpus.toml` against the any-angle visibility graph oracle.
 //!
-//! Default mode verifies the checked-in manifest against the oracle and refuses
-//! to write when reachability or costs diverge. Pass `--write` to regenerate
-//! witness costs after intentional oracle or corpus changes.
+//! The default check fails on reachability or cost mismatches without writing.
+//! `--write` validates the original witnesses and the regenerated temporary
+//! file before replacing the checked-in harness manifest. Regeneration omits
+//! scenarios marked reachable for which the oracle returns no path.
 
 use std::env;
 use std::fs;

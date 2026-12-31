@@ -9,11 +9,11 @@ use crate::{
     StaticPreparedNavmeshBuilder,
 };
 
-/// Validates and indexes a static mesh for repeated exact interval searches.
+/// Validates and indexes a static mesh for repeated Polyanya searches.
 ///
 /// [`PreparedNavmeshBuilder::preprocess`] clones the mesh and builds a cell
-/// bounds tree, connected components and portal indexes. This trades setup
-/// time and memory for cheaper queries. For one route, use [`super::Polyanya`].
+/// bounds tree, connected components and portal indexes. [`super::Polyanya`]
+/// runs the same interval search without retaining those indexes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PolyanyaBuilder;
 
@@ -96,9 +96,9 @@ impl PreparedPolyanya {
         self.prepared.endpoint_cells(point)
     }
 
-    /// Fast connectivity check for [`Self::search`], which only needs
-    /// `InvalidStart`, `InvalidGoal`, `NoPath`, or whether endpoints share a cell.
-    /// Its connected pair can differ from the one [`Self::connectivity`] reports.
+    /// Classifies endpoints for [`Self::search`] without reproducing the
+    /// connected pair from [`Self::connectivity`]. Interval expansion uses
+    /// every containing cell unless the endpoints share one.
     fn search_connectivity(&self, starts: &[usize], goals: &[usize]) -> NavmeshQueryResult {
         if starts.is_empty() {
             return NavmeshQueryResult::InvalidStart;
@@ -107,7 +107,6 @@ impl PreparedPolyanya {
             return NavmeshQueryResult::InvalidGoal;
         }
         let component = self.prepared.components();
-        // Fast path for interior endpoints (single cell each).
         if let (&[start_cell], &[goal_cell]) = (starts, goals) {
             return if component[start_cell] == component[goal_cell] {
                 NavmeshQueryResult::Connected {
@@ -121,7 +120,7 @@ impl PreparedPolyanya {
                 }
             };
         }
-        // Both slices are sorted in ascending mesh order. Check shared cell first.
+        // A shared cell permits a direct route even if another pair also connects.
         let (mut i, mut j) = (0, 0);
         while i < starts.len() && j < goals.len() {
             match starts[i].cmp(&goals[j]) {

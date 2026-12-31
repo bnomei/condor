@@ -1,8 +1,4 @@
-//! Obstacle entity → polygonal scene projection.
-//!
-//! Builds a continuous [`PolygonScene`](condor_geometry::polygonal::PolygonScene)
-//! in level-pixel space from Obstacle entities and their Vertices arrays. World
-//! bounds match the level rectangle; free space is the complement of obstacles.
+//! Builds a level-pixel polygon scene from the level rectangle and Obstacle entities.
 
 use condor_geometry::polygonal::{Point2, Polygon, PolygonScene, WorldBounds};
 
@@ -28,9 +24,10 @@ pub struct PolygonProjection {
 
 /// Builds a [`PolygonProjection`] from Obstacle entities on the active surface.
 ///
-/// Each Obstacle needs a Vertices `Array<Point>` (≥3). Points convert from LDtk
-/// cell `cx`/`cy` into level pixels via the IntGrid layer. World bounds match
-/// the level `pxWid`×`pxHei` rectangle origin at (0, 0).
+/// The scene spans `(0, 0)` to `(pxWid, pxHei)` and may contain no obstacles.
+/// Each matching entity needs at least three `Vertices` points, converted by
+/// [`point_field_to_point2`] in authored order. Projection does not validate
+/// polygon simplicity, overlap, or containment within the level.
 pub fn project_polygon(
     surface: &ActiveSurface,
     config: &PolygonProjectionConfig,

@@ -1,9 +1,9 @@
-//! Private candidate: predict A* visits for patrols on one immutable grid.
+//! Private candidate for predicting A* visits on one immutable grid.
 //!
-//! Only a goalward route through unit entries certifies the initial Manhattan
-//! estimate. Declines (including time limits) run compact A*. Rebuild on edit.
-//! Before promotion require exact steps and expansion parity, plus a measured
-//! win including setup, failed probes, output and peak space on device traces.
+//! A route of goalward unit steps attains the Manhattan lower bound. The
+//! predictor counts visits on that initial plateau, including dead ends.
+//! Timed requests and trips without this certificate go to `AStarMemory`.
+//! Rebuild after grid edits.
 
 use std::sync::{
     OnceLock,
@@ -17,14 +17,14 @@ use crate::{
 
 const BITS: usize = usize::BITS as usize;
 
-/// Cells read in the time that a separate rectangle costs besides its cells.
+/// Fixed weight added to each rectangle's area for the indexing threshold.
 const SETUP: usize = 512;
 
 pub(super) struct RunVisits<'g> {
     grid: &'g Grid,
-    /// Built once the trips have read a good part of the grid anyway.
+    /// Shared by later predictions once the rectangle threshold is exceeded.
     whole: OnceLock<Area>,
-    /// Expense so far, in cells, of trips that read only their own rectangle.
+    /// Cumulative rectangle area plus setup weights, not a count of unique cells.
     read: AtomicUsize,
 }
 
@@ -76,7 +76,7 @@ impl Lines {
             let costs = &grid.traversal_costs()[from..from + width];
             let words = cells.chunks(BITS).zip(costs.chunks(BITS));
             for ((cells, costs), word) in words.zip(line) {
-                // Pass open floor without a branch per cell.
+                // An all-open, unit-cost word already has the zero gap mask.
                 let walls = cells.iter().fold(0, |any, &cell| any | cell as u8);
                 let paid = |costs: &[usize]| costs.iter().fold(0, |any, cost| any | cost ^ 1);
                 if walls != Cell::Open as u8 || !grid.is_unit_cost() && paid(costs) != 0 {
@@ -136,7 +136,7 @@ impl Lines {
     }
 }
 
-/// Highest position up to `x` in a row where one is known to exist.
+/// Rightmost set bit at or before `x`. The caller must know one exists.
 fn last(row: &[usize], x: usize) -> usize {
     let mut k = x / BITS;
     let mut word = row[k] & (usize::MAX >> (BITS - 1 - x % BITS));
@@ -147,7 +147,7 @@ fn last(row: &[usize], x: usize) -> usize {
     k * BITS + word.ilog2() as usize
 }
 
-/// Number of positions from `x` on.
+/// Number of set bits from `x` onward, inclusive.
 fn count(row: &[usize], x: usize) -> usize {
     let first = row[x / BITS] >> (x % BITS);
     let rest = row[x / BITS + 1..]
@@ -172,8 +172,7 @@ impl<'g> RunVisits<'g> {
             .unwrap_or_else(|| AStarMemory.search(self.grid, request))
     }
 
-    /// Whether taking the first kind of step while possible, and otherwise the
-    /// second, leads to the goal through unit entries. Each has a count left.
+    /// Tries a monotone unit-cost walk, preferring `first` at each step.
     fn walk(&self, start: Point, mut first: (usize, isize), mut then: (usize, isize)) -> bool {
         let (cells, costs) = (self.grid.cells(), self.grid.traversal_costs());
         let all_unit = self.grid.is_unit_cost();
@@ -191,8 +190,9 @@ impl<'g> RunVisits<'g> {
         first.0 + then.0 == 0
     }
 
-    // None says nothing about reachability. An exhausted prediction, in
-    // contrast, is the exact expansion error and needs no path allocation.
+    /// Returns `None` for a time limit, an invalid start, a goal without unit
+    /// entry cost, or no monotone unit-cost route. This is not a no-path result.
+    /// A predicted expansion error requires neither a fallback nor a path.
     pub(super) fn predict(&self, request: SearchRequest) -> Option<SearchResult> {
         let SearchRequest {
             start,
@@ -223,8 +223,8 @@ impl<'g> RunVisits<'g> {
             })
         };
 
-        // A visit to each cell of any route already exceeds a small cap, and a
-        // straight trip has one route. Neither needs an index if a walk arrives.
+        // Every route visits at least `route` cells. A walk suffices when
+        // even this minimum exhausts the cap or the only monotone path is straight.
         let early = cut(route);
         let straight = width == 1 || height == 1;
         if straight || early.is_some() {
@@ -242,8 +242,8 @@ impl<'g> RunVisits<'g> {
             }
         }
 
-        // A few short trips after an edit do not pay for the whole grid. Let
-        // them read only their own rectangles, up to about half that expense.
+        // Use local rectangles until their cumulative weight exceeds half
+        // the grid area. The counter selects a layout, not a search result.
         let part;
         let cells = width * height + SETUP;
         let area = if self.whole.get().is_none()
@@ -277,12 +277,12 @@ impl<'g> RunVisits<'g> {
         };
         let band = |line| lines.at.partition_point(|&at| at <= line) - 1;
         let mut i = band(from);
-        // A paid departure is a band of its own.
+        // A non-unit start splits the first line from the rest of its band.
         let most = i.abs_diff(band(to)) + 2;
         let paid = grid.traversal_cost(start) != Some(1);
 
-        // Reached cells of each band from its first line on, below a line above
-        // the start. The equal lines that follow in a band reach the same cells.
+        // Seed the virtual line above the start. Identical gap masks in a
+        // band preserve the reachable runs computed on its first line.
         let size = width.div_ceil(BITS);
         let mut tops = Vec::with_capacity(most);
         let mut reached = vec![0; (most + 1) * size];

@@ -1,4 +1,5 @@
-//! Capture prepared any-angle promotion evidence (preprocess + warm query phases).
+//! Write a JSON report of prepared-grid admission and query results for the
+//! any-angle v2 promotion corpus. The first argument overrides the output path.
 //!
 //! ```sh
 //! cargo run --example capture_prepared_any_angle_promotion_report
@@ -135,6 +136,9 @@ fn criterion_root() -> PathBuf {
         .unwrap_or_else(|| Path::new("target").join("criterion"))
 }
 
+/// Record deferred and unsupported scenarios without running queries. For an
+/// admitted scenario, keep the solver diagnostics but omit timings unless all
+/// three Criterion estimates load: preprocessing, warm query and batch of 32.
 pub fn capture_prepared_any_angle_promotion_report(
     pack: AnyAngleBenchmarkPack,
     criterion_root: &Path,

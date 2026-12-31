@@ -1,4 +1,6 @@
-//! Diff two Criterion/capture benchmark reports for regression triage.
+//! Compare timed reports for two different algorithms on one benchmark pack.
+//! Pass the left and right JSON paths followed by the Markdown output path.
+//! The CLI rejects mismatched scenarios or path results before writing the file.
 
 use std::{
     collections::BTreeMap,
@@ -37,6 +39,12 @@ fn paths_from_args() -> Result<(PathBuf, PathBuf, PathBuf), Box<dyn Error>> {
     }
 }
 
+/// Render left-to-right slope ratios for a validated pair of reports.
+/// Equal estimates count as a win for neither algorithm.
+///
+/// # Panics
+///
+/// Panics if a compared scenario lacks timing data.
 pub fn render_comparison(
     left: &BenchmarkReport,
     right: &BenchmarkReport,

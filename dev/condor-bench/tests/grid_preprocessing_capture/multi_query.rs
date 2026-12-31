@@ -1,4 +1,5 @@
-//! Story-lab multi-query prepared-grid amortization capture.
+//! Checks the single-query report and per-map cost parity with online A* for
+//! static, HPA*, and subgoal graph searches on the lab and stress packs.
 
 use condor_grid::{
     Grid, Point, PreparedGridSearch, PreprocessedGridBuilder, SearchRequest,

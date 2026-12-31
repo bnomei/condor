@@ -1,12 +1,11 @@
 //! Funnel string-pulling for navmesh routes.
 //!
-//! A [`NavmeshCorridor`] supplies the endpoints. Routers supply portal midpoints
-//! or refined seeds. Shortcuts use [`Navmesh::segment_is_walkable`]
-//! across the whole mesh, not just the cells in the chosen corridor.
+//! [`pull_string`] removes intermediate seed points when a shortcut is
+//! walkable on the mesh, even outside the chosen [`NavmeshCorridor`]. It
+//! neither adds new turns nor searches for the shortest path.
 //!
-//! When every seed point lies on its own portal, a visibility wedge through the
-//! corridor can accept a shortcut first. It never rejects one: a shortcut the
-//! wedge cannot prove still gets the mesh-wide test.
+//! For aligned portal seeds, the internal solvers can accept shortcuts through
+//! a visibility wedge. An inconclusive wedge falls back to the mesh-wide test.
 
 use super::{WalkAccel, corridor::NavmeshCorridor, orientation, points_equal};
 use crate::{Navmesh, NavmeshPortal, Point2};
@@ -34,8 +33,8 @@ pub fn pull_string(
     .0
 }
 
-/// [`pull_string`] with an optional index. The flag is `true` when the result is
-/// a two-point route that already passed the segment test.
+/// [`pull_string`] with an optional index. A `true` flag means the two-point
+/// result was already checked by the wedge or the segment test.
 pub(crate) fn pull_seed_with_status(
     navmesh: &Navmesh,
     corridor: &NavmeshCorridor,
@@ -67,9 +66,8 @@ pub(crate) fn pull_walkable_seed_with(
 
 /// Directions from `anchor` that pass through every portal seen so far.
 ///
-/// Extending the wedge by one portal takes constant time. It accepts only targets
-/// inside the wedge by a margin of `1e-6`, far more than `EPSILON`. A narrower
-/// wedge or a touched corner proves nothing, and the caller tests the segment.
+/// Targets within the `1e-6` angular margin of either boundary require a
+/// segment test, as do narrow wedges and corner contacts.
 /// Every corridor cell must satisfy [`crate::NavmeshCell::crossings_are_exact`].
 struct CorridorWedge {
     /// First portal beyond `anchor`.
@@ -85,7 +83,7 @@ struct CorridorWedge {
     lx: f64,
     ly: f64,
     l_len: f64,
-    /// Cleared for good by the first portal that cannot extend the wedge.
+    /// A failed extension invalidates this wedge for all later portals.
     valid: bool,
 }
 
@@ -112,9 +110,8 @@ impl CorridorWedge {
         if !self.valid || target_end <= self.anchor_step {
             return false;
         }
-        // Skip leading portals that still contain `anchor` (e.g., after corner refinement
-        // snaps consecutive portal seeds to a shared portal vertex); `anchor` already lies
-        // on both cells of such a portal.
+        // Refinement can put the anchor at a corner shared by several
+        // consecutive portals. These crossings need no angular constraint.
         while self.end_portal == self.anchor_step && self.anchor_step < target_end {
             let p = &portals[self.anchor_step];
             if points_equal(p.start, self.anchor) || points_equal(p.end, self.anchor) {
@@ -171,7 +168,7 @@ impl CorridorWedge {
                 self.ly = ply;
                 self.l_len = pl_len;
             } else {
-                // Ensure the two (< 180 deg) cones actually overlap before intersecting.
+                // Disjoint cones have no shared direction through both portals.
                 if prx * self.ly - pry * self.lx <= 1e-6 * pr_len * self.l_len
                     || self.rx * ply - self.ry * plx <= 1e-6 * self.r_len * pl_len
                 {
@@ -196,7 +193,7 @@ impl CorridorWedge {
             self.end_portal += 1;
         }
 
-        // Verify `anchor` and `target` lie strictly on opposite sides of the final portal.
+        // The direction alone cannot rule out a target short of the last portal.
         let last_p = &portals[target_end - 1];
         let ldx = last_p.end.x - last_p.start.x;
         let ldy = last_p.end.y - last_p.start.y;
@@ -209,7 +206,6 @@ impl CorridorWedge {
         {
             return false;
         }
-        // Verify ray `anchor -> target` lies strictly inside the angular wedge.
         let dx = target.x - self.anchor.x;
         let dy = target.y - self.anchor.y;
         let d_len = (dx * dx + dy * dy).sqrt();
@@ -307,7 +303,7 @@ fn pull_seed(
                     taut_steps.pop();
                     taut_wedges.pop();
                 }
-                // Popping the final intermediate point proves the entire two-point path.
+                // With no intermediate points left, the shortcut spans the whole route so far.
                 direct_checked = taut.len() == 1;
             } else {
                 break;

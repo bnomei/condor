@@ -1,4 +1,4 @@
-//! Build once and query a caller-owned static grid.
+//! Search an immutable grid snapshot. `StaticPreparedGrid` runs A* afresh per query.
 
 use condor::{
     Grid, Point, PreparedGridSearch, PreprocessedGridBuilder, SearchRequest, StaticPreparedGrid,

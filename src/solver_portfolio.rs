@@ -1,24 +1,8 @@
-//! Root-owned recommendation catalog for Condor's endorsed public solver entrypoints.
+//! Look up a solver and the trait or builder used to call it.
 //!
-//! # Facade role
-//!
-//! **Root-owned** on the public facade: no owner-crate dependency. Productization
-//! metadata and capture reports live in the developer bench package; this module
-//! is the stable, dependency-free catalog consumers and docs can rely on.
-//!
-//! # Contract
-//!
-//! First stop for mapping a problem model ([`SolverUseCase`]) to the current
-//! recommended public surface ([`SolverSurface`]). This is a **compile-time
-//! catalog**, not runtime dispatch:
-//!
-//! - [`SolverPortfolio::recommend`] always returns a static catalog row.
-//!   A recommendation does not enable the solver's Cargo feature.
-//! - Solvers are still invoked through their own traits and builders
-//!   (`Pathfinder`, `GridReplanner`, `InterpolatedGridReplanner`,
-//!   `NavmeshPathfinder`, …).
-//! - [`SolverRecommendationStatus::UseNow`] vs [`SolverRecommendationStatus::Watch`]
-//!   signals public readiness of the surface, not algorithmic correctness.
+//! [`SolverPortfolio::recommend`] maps each [`SolverUseCase`] to a fixed
+//! catalog entry. It does not inspect a map, enable Cargo features or run
+//! a search. Enable the recommended solver's feature before importing it.
 //!
 //! # Examples
 //!
@@ -30,7 +14,7 @@
 //! assert_eq!(recommendation.status().slug(), "use-now");
 //! ```
 
-/// Problem-model bucket used by [`SolverPortfolio`] recommendations.
+/// The map and movement requirements used to choose a solver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverUseCase {
     /// Static unweighted grid search.
@@ -47,7 +31,7 @@ pub enum SolverUseCase {
     RepeatedPolygonalFixedSource,
     /// Shortest paths on a static navmesh.
     ExactNavmeshRouting,
-    /// Interpolated dynamic replanning surfaces that are still expanding.
+    /// Replanning with fractional grid coordinates.
     InterpolatedDynamicReplanning,
 }
 
@@ -68,12 +52,12 @@ impl SolverUseCase {
     }
 }
 
-/// Stability signal for a [`SolverPortfolioRecommendation`].
+/// Whether the catalog recommends adopting the solver for this use case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverRecommendationStatus {
-    /// Endorsed for current public use.
+    /// Recommended for use now.
     UseNow,
-    /// Publicly visible, but still expanding or intentionally watch-only.
+    /// Available for evaluation while the interface evolves.
     Watch,
 }
 
@@ -88,28 +72,27 @@ impl SolverRecommendationStatus {
     }
 }
 
-/// Named public solver or builder in the portfolio.
+/// Identifies a solver or builder by its crate-root name.
 ///
-/// Each variant names a **documented crate-root entrypoint** (type or builder),
-/// not a runtime handle. Pair with [`SolverSurface::integration_surface`] for
-/// the trait or workflow consumers should implement against.
+/// [`Self::public_entrypoint`] names the type to import and
+/// [`Self::integration_surface`] names the trait or workflow for using it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverSurface {
-    /// Grid search via the public `AStar` surface.
+    /// Four-way grid search guided by Manhattan distance.
     AStar,
-    /// Weighted grid search via the public `Dijkstra` surface.
+    /// Weighted grid search in order of accumulated cost.
     Dijkstra,
-    /// Dynamic grid replanning via the public `DStarLite` surface.
+    /// Repair a fixed trip after tile edits.
     DStarLite,
-    /// Any-angle grid search via the public `Anya` surface.
+    /// Euclidean paths between grid vertices.
     Anya,
-    /// Exact polygonal search via the public `VisibilityGraph` surface.
+    /// Shortest paths around polygonal obstacles.
     VisibilityGraph,
-    /// Repeated polygonal queries via the public `ContinuousShortestPathMap` surface.
+    /// Repeated polygonal queries from one source.
     ContinuousShortestPathMap,
     /// Prepared routing for repeated navmesh queries, without a global shortest-path guarantee.
     TRAStarBuilder,
-    /// Interpolated dynamic replanning via the public `FieldDStar` surface.
+    /// Replanning between fractional endpoints on a weighted grid.
     FieldDStar,
     /// Exact online navmesh routing via `Polyanya` (requires the `polyanya` feature).
     Polyanya,
@@ -148,9 +131,7 @@ impl SolverSurface {
     }
 }
 
-/// One static recommendation row from [`SolverPortfolio::catalog`].
-///
-/// Always paired with exactly one [`SolverUseCase`]; not a runtime dispatch result.
+/// A solver choice for one use case, with its rationale and next step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SolverPortfolioRecommendation {
     use_case: SolverUseCase,
@@ -161,13 +142,13 @@ pub struct SolverPortfolioRecommendation {
 }
 
 impl SolverPortfolioRecommendation {
-    /// Returns the problem-model bucket that produced this recommendation.
+    /// Returns the use case this recommendation addresses.
     #[must_use]
     pub const fn use_case(self) -> SolverUseCase {
         self.use_case
     }
 
-    /// Returns the recommended public surface.
+    /// Identifies the recommended solver or builder.
     #[must_use]
     pub const fn solver_surface(self) -> SolverSurface {
         self.solver_surface
@@ -179,7 +160,7 @@ impl SolverPortfolioRecommendation {
         self.status
     }
 
-    /// Returns the short rationale shown in public portfolio surfaces.
+    /// Explains why the catalog lists this solver.
     #[must_use]
     pub const fn rationale(self) -> &'static str {
         self.rationale
@@ -263,14 +244,10 @@ const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 8] = [
     },
 ];
 
-/// Static recommendation facade over Condor's current public problem models.
+/// A static catalog with one recommendation per [`SolverUseCase`].
 ///
-/// # Contract
-///
-/// - Recommendations are compile-time catalog rows, not runtime solver dispatch.
-/// - [`Self::recommend`] always returns a row from [`Self::catalog`]; there is
-///   no fallback or dynamic selection.
-/// - `UseNow` vs `Watch` signals public readiness, not algorithmic correctness.
+/// The entries are independent of the enabled features. A recommendation
+/// describes how to use a solver, without running it or predicting its speed.
 ///
 /// # Examples
 ///
@@ -284,7 +261,7 @@ const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 8] = [
 pub struct SolverPortfolio;
 
 impl SolverPortfolio {
-    /// Returns the curated recommendation for one problem model.
+    /// Looks up the entry for `use_case` in [`Self::catalog`].
     #[must_use]
     pub const fn recommend(use_case: SolverUseCase) -> SolverPortfolioRecommendation {
         match use_case {

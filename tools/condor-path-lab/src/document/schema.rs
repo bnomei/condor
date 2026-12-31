@@ -1,8 +1,7 @@
-//! LDtk 1.5.3 schema vendoring, compatibility repairs, and source revisions.
+//! Offline LDtk 1.5.3 validation and file revisions for save conflict checks.
 //!
-//! Validates project/level JSON against the checked-in schema, applies narrow
-//! compatibility repairs for known LDtk shape drift, and captures
-//! [`SourceRevision`] (len, mtime, SHA-256) so saves can detect on-disk races.
+//! Project and external level validators share the pinned schema. Compatibility
+//! changes apply to the schema in memory, not to the authored JSON.
 
 use std::{
     fs,
@@ -16,7 +15,7 @@ use sha2::{Digest, Sha256};
 
 use super::DocumentError;
 
-/// Canonical on-disk identity used for conflict detection before save.
+/// File metadata and content digest compared before replacing a dirty file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceRevision {
     /// Absolute or session path of the watched file.
@@ -48,7 +47,8 @@ impl SourceRevision {
         })
     }
 
-    /// Re-reads the path and reports whether content still matches this revision.
+    /// Compares byte length and digest, plus modification time when available
+    /// in both revisions. Even a timestamp-only change can cause a conflict.
     pub fn matches_disk(&self) -> Result<bool, DocumentError> {
         let current = Self::capture(&self.path)?;
         let modified_matches = match (self.modified, current.modified) {
@@ -99,12 +99,11 @@ fn repaired_level_schema() -> &'static Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     SCHEMA.get_or_init(|| {
         let project = repaired_project_schema().clone();
-        // External .ldtkl roots are Level documents.
         let level = project
             .pointer("/otherTypes/Level")
             .cloned()
             .unwrap_or_else(|| project.clone());
-        // Wrap so draft-07 validators accept a standalone schema object.
+        // Keep the project schema's reference targets when validating a Level as the root.
         json!({
             "$schema": "http://json-schema.org/draft-07/schema#",
             "title": "LDtk 1.5.3 external Level",
@@ -115,9 +114,8 @@ fn repaired_level_schema() -> &'static Value {
     })
 }
 
-/// Confirmed 1.5.3 compatibility repairs from the frozen handoff.
 fn apply_compatibility_repairs(schema: &mut Value) {
-    // EntityPreview is present in 1.5.3 exports but may be missing from older enum lists.
+    // LDtk 1.5.3 can export EntityPreview, absent from the pinned display modes.
     if let Some(modes) = schema
         .pointer_mut("/LdtkJsonRoot/definitions/FieldDefinition/properties/editorDisplayMode/enum")
         && let Some(arr) = modes.as_array_mut()
@@ -127,10 +125,10 @@ fn apply_compatibility_repairs(schema: &mut Value) {
             arr.push(Value::String("EntityPreview".into()));
         }
     }
-    // Also repair alternate FieldDef paths used by some schema layouts.
+    // The pinned schema stores the display modes under otherTypes.FieldDef.
     repair_enum_add(schema, "EntityPreview");
 
-    // Accept generated Level.__header__ objects on root and level documents.
+    // Project and external level exports can include an object-valued __header__.
     inject_header_property(schema);
 }
 
@@ -187,7 +185,6 @@ fn inject_header_property(schema: &mut Value) {
     {
         inject(level);
     }
-    // Walk definitions for Level-like objects.
     if let Some(Value::Object(defs)) = schema.get_mut("definitions") {
         for (key, value) in defs.iter_mut() {
             if key.contains("Level")
@@ -227,9 +224,7 @@ fn validate_with(schema: &Value, instance: &Value) -> Result<(), DocumentError> 
     }
 }
 
-/// Tiny hex encoder so we do not need an extra crate for the schema pin check.
 mod hex {
-    /// Lowercase hex digest of a fixed 32-byte SHA-256 pin.
     pub fn encode(bytes: [u8; 32]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
     }

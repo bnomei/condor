@@ -256,7 +256,7 @@ fn reroute_browses_named_orders_without_rewinding_or_painting_the_closure() {
         assert!(rendered_text(&mut app, 40, 12).contains(status));
         assert!(app.playback.timeline.is_none());
     }
-    // The size fits, but the conflict search refuses after a complete issue.
+    // At the horizon limit, refusal still leaves the issued orders available.
     type_keys(&mut app, "Preroute 256 1,1\n");
     let view = rendered_text(&mut app, 40, 12);
     assert!(
@@ -1213,7 +1213,7 @@ fn failed_write_quit_keeps_dirty_memory_and_refuses_exit() {
         KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
     );
     assert!(app.world.is_dirty());
-    // Change the owned external level after open so the save conflict path is real.
+    // Trailing whitespace changes the on-disk revision without invalidating the JSON.
     let source = dir.join("levels/level-0.ldtkl");
     let mut bytes = std::fs::read(&source).expect("read external level");
     bytes.push(b' ');
@@ -1491,8 +1491,7 @@ fn incompatible_solver_stays_selected_with_status_reason() {
     use ratatui::style::Color;
 
     let mut app = sample_app();
-    // Weighted walkable cells disable unit-cost solvers (same class as corpus
-    // weighted maps). Session mapping is enough without a second fixture.
+    // Remap a value present on the level so the unit-cost check rejects BFS.
     let walkable_value = {
         let surface = app.world.active_surface().expect("surface");
         *surface
@@ -1527,7 +1526,6 @@ fn incompatible_solver_stays_selected_with_status_reason() {
         app.workspace.status
     );
 
-    // j/k moves a draft and must not mutate the applied solver until Enter.
     handle_key(
         &mut app,
         KeyEvent::new(KeyCode::Char('k'), KeyModifiers::NONE),
@@ -1578,10 +1576,7 @@ fn compatible_solver_title_renders_green() {
     );
 }
 
-/// True when `needle` appears as consecutive cell symbols with the given fg.
-///
-/// Matches by cell index (not UTF-8 byte index) so multi-byte glyphs like `·`
-/// do not shift the color lookup.
+// Match by terminal cell, not byte offset: a preceding `·` occupies one cell.
 fn buffer_has_fg(
     terminal: &Terminal<TestBackend>,
     needle: &str,

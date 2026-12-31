@@ -1,8 +1,5 @@
-//! Returned-route playback timeline and controls.
-//!
-//! Converts solver [`crate::solver::RunReport`] outcomes into seekable
-//! multi-agent timelines for the Run-mode canvas. Does not re-run solvers or
-//! invent expansion frames—only materializes returned waypoints and quality tags.
+//! Seekable playback of solver and preview routes on the Path Lab canvas.
+//! Turns follow samples from a [`crate::solver::RunReport`], not search expansions.
 
 mod route;
 mod timeline;

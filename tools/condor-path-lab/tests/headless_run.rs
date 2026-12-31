@@ -1,4 +1,4 @@
-//! Headless `--run` profile surface against fixtures and corpus.
+//! Headless selection, JSON profile fields, and strict outcomes for solvers and previews.
 
 use std::path::PathBuf;
 
@@ -1170,7 +1170,6 @@ fn corpus_open_levels_by_glob_and_agent_prefix() {
     let indices = resolve_level_indices(&world.levels, &tokens).expect("resolve");
     assert!(!indices.is_empty(), "expected open-* levels in grid corpus");
 
-    // Pick first open-* level and its first agent (if any) via a short prefix.
     let index = indices[0];
     let mut args = RunArgs {
         project: corpus_grid(),
@@ -1179,12 +1178,10 @@ fn corpus_open_levels_by_glob_and_agent_prefix() {
         ..RunArgs::default()
     };
 
-    // First run without agent filter.
     let full = execute_run(&args).expect("run open level");
     assert_eq!(full.document.levels.len(), 1);
     let level = &full.document.levels[0];
     if level.agents.is_empty() {
-        // Some open levels may still profile with no agents depending on entity tags.
         return;
     }
 
@@ -1195,7 +1192,7 @@ fn corpus_open_levels_by_glob_and_agent_prefix() {
     assert_eq!(filtered.document.levels.len(), 1);
     let filtered_level = &filtered.document.levels[0];
     if filtered_level.outcome == "skipped" {
-        // Prefix collision or miss is acceptable as long as JSON is valid.
+        // Eight digits need not identify a unique Agent on this level.
         return;
     }
     assert_eq!(filtered_level.agents.len(), 1);

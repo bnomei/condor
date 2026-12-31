@@ -1,7 +1,7 @@
 //! Typed key-binding tables shared by footers and command dispatch.
 //!
-//! Visible bindings contribute footer metadata; hidden aliases match the same
-//! command without duplicating labels.
+//! Both visible and hidden bindings participate in dispatch. Only visible
+//! bindings supply labels, so a single hint can describe several keys.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::Frame;
@@ -53,7 +53,7 @@ impl KeyCommand {
         self.label
     }
 
-    /// Key chord shown in footers.
+    /// Key hint for display only; [`KeyMatch`] determines which events match.
     pub const fn keys(&self) -> &'static str {
         self.keys
     }
@@ -64,12 +64,16 @@ impl KeyCommand {
     }
 }
 
-/// How a physical key event qualifies as a binding match.
+/// Matches key codes, modifiers, and event kinds for command dispatch.
+///
+/// Plain bindings accept no modifiers, except that character codes also
+/// accept Shift alone. Character matching is case-sensitive. No binding
+/// matches a release.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KeyMatch {
-    /// Press or repeat with the given code.
+    /// Plain press or repeat.
     Code(KeyCode),
-    /// Press only; ignores key-repeat (Windows correctness).
+    /// Plain press without repeats.
     Press(KeyCode),
     /// Press or repeat with the exact modifier set.
     ModifiedCode(KeyCode, KeyModifiers),
@@ -129,7 +133,7 @@ impl<C: Copy> KeyBinding<C> {
         }
     }
 
-    /// Hidden alias (matches without footer entry).
+    /// Binds a command without adding a footer entry.
     pub const fn hidden(command: C, key_match: KeyMatch) -> Self {
         Self {
             command,
@@ -138,7 +142,7 @@ impl<C: Copy> KeyBinding<C> {
         }
     }
 
-    /// First binding that matches the key event.
+    /// Returns the command of the first matching binding in table order.
     pub fn command_for(bindings: &[Self], key: KeyEvent) -> Option<C> {
         bindings
             .iter()
@@ -179,7 +183,7 @@ pub fn render_footer<C: Copy>(frame: &mut Frame<'_>, area: Rect, bindings: &[Key
     );
 }
 
-/// Renders a pre-built footer line (product-locked full strings).
+/// Renders a caller-supplied line with the same border as [`render_footer`].
 pub fn render_footer_line(frame: &mut Frame<'_>, area: Rect, line: Line<'static>) {
     frame.render_widget(
         Paragraph::new(line).block(Block::default().borders(Borders::ALL)),

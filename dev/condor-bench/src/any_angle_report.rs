@@ -1,17 +1,8 @@
-//! Any-angle v2 baseline report metadata shapes and capture helpers.
+//! Scenario metadata, timing phases, and solver diagnostics for any-angle v2 reports.
 //!
-//! Shared serde contracts for scenario metadata, timing phases, evidence roles, topology
-//! counters, and solver diagnostics embedded in any-angle capture reports. Also hosts small
-//! builders (`build_scenario_metadata`, reachability tags, solver role/disclaimer tables)
-//! used by [`crate::capture_benchmark_report`].
-//!
-//! # Contract versions
-//!
-//! - `ANY_ANGLE_V2_SCENARIO_METADATA_VERSION` — per-scenario metadata blob.
-//! - `ANY_ANGLE_V2_REPORT_FORMAT_VERSION` — outer report `format_version` for v2 baseline.
-//! - `ANY_ANGLE_V2_BASELINE_PACK_ID` — canonical pack id gate for v2-only fields.
-//!
-//! Does not load fixtures, resolve Criterion estimates, or write files — pure metadata.
+//! One-shot, prepared, and untimed oracle captures share a versioned scenario
+//! description. The geometry counters describe the input grid; solver diagnostics
+//! describe the implementation or work performed during capture.
 
 use serde::{Deserialize, Serialize};
 
@@ -31,7 +22,7 @@ pub const ANY_ANGLE_V2_BASELINE_PACK_ID: &str = "any-angle-promotion-corpus";
 /// Benchmark report format version for any-angle v2 baseline artifacts.
 pub const ANY_ANGLE_V2_REPORT_FORMAT_VERSION: u32 = 2;
 
-/// How a captured scenario was executed.
+/// Workload selected for a scenario or measurement, even if admission defers it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AnyAngleV2QueryMode {
@@ -42,20 +33,24 @@ pub enum AnyAngleV2QueryMode {
     WarmBatch32,
 }
 
-/// Timing phase label for comparable baseline evidence.
+/// Work included in one Criterion iteration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AnyAngleV2TimingPhase {
+    /// One search without a reusable prepared grid.
     #[serde(rename = "cold-one-shot")]
     ColdOneShot,
+    /// Build the prepared grid without querying it.
     #[serde(rename = "prepared-preprocess")]
     PreparedPreprocess,
+    /// One query on an already prepared grid.
     #[serde(rename = "warm-repeated-query")]
     WarmRepeatedQuery,
+    /// Total for 32 repetitions of the same query, not a per-query average.
     #[serde(rename = "warm-batch-32")]
     WarmBatch32,
 }
 
-/// Role of a captured benchmark artifact.
+/// Distinguishes performance reports from the untimed oracle reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AnyAngleV2EvidenceRole {
@@ -64,7 +59,8 @@ pub enum AnyAngleV2EvidenceRole {
     PerformancePrepared,
 }
 
-/// Prepared-lane admission classification for a v2 scenario.
+/// Whether the prepared benchmark accepts a scenario. `Measure` does not
+/// guarantee that Criterion estimates were available at capture time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AnyAngleV2PreparedAdmission {
@@ -80,7 +76,7 @@ pub struct AnyAngleV2PointReport {
     pub y: f64,
 }
 
-/// Cheap topology counters derivable without extra search work.
+/// Boundary edges and visibility vertices retained by the oracle's geometry rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnyAngleV2TopologyCounters {
     pub boundary_edge_count: usize,
@@ -119,7 +115,7 @@ pub struct AnyAngleV2ScenarioMetadata {
     pub topology_counters: AnyAngleV2TopologyCounters,
 }
 
-/// Anya capture diagnostics: public search is oracle-supervised.
+/// Identifies public Anya's oracle delegation separately from its interval candidate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnyAngleV2AnyaSolverDiagnostics {
     pub implementation: String,
@@ -165,7 +161,7 @@ pub struct AnyAngleV2PreparedQueryDiagnostics {
     pub path_point_count: usize,
 }
 
-/// Solver-specific diagnostics emitted only when truthful.
+/// Implementation labels or work counters specific to a solver and phase.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AnyAngleV2SolverDiagnostics {
@@ -175,7 +171,7 @@ pub enum AnyAngleV2SolverDiagnostics {
     PreparedQuery(AnyAngleV2PreparedQueryDiagnostics),
 }
 
-/// Capture-time environment metadata with explicit omission when unknown.
+/// Capture-time provenance. Unknown optional fields serialize as JSON `null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptureEnvironment {
     pub baseline_git_revision: Option<String>,
@@ -192,7 +188,7 @@ pub fn is_v2_baseline_pack(pack_id: &str) -> bool {
     pack_id == ANY_ANGLE_V2_BASELINE_PACK_ID
 }
 
-/// Derives cheap topology counters from grid geometry without running search.
+/// Counts boundary edges and retained visibility vertices without running a search.
 #[must_use]
 pub fn topology_counters_for_grid(grid: &Grid) -> AnyAngleV2TopologyCounters {
     AnyAngleV2TopologyCounters {
@@ -274,7 +270,7 @@ pub fn build_scenario_metadata(
     }
 }
 
-/// Fixed Anya diagnostics block stating oracle-supervised public search semantics.
+/// Labels Anya results as oracle searches, not measurements of the interval candidate.
 #[must_use]
 pub fn anya_solver_diagnostics() -> AnyAngleV2SolverDiagnostics {
     AnyAngleV2SolverDiagnostics::Anya(AnyAngleV2AnyaSolverDiagnostics {

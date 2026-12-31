@@ -1,7 +1,7 @@
-//! Grid-preprocessing **capture**: hierarchical and multi-query prepared grids.
+//! Prepared-grid capture tests compare temporary JSON reports with A* results.
 //!
-//! Amortization and scale evidence for HPA*/prepared-grid multi-query packs.
-//! Opt-in growth/promotion parity routes stay separate from everyday CI capture.
+//! The HPA* atlas report uses separate synthetic Criterion estimates for
+//! preprocessing and search. The story reports time repeated queries directly.
 
 #[path = "grid_preprocessing_capture/hierarchical.rs"]
 mod hierarchical;

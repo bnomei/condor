@@ -3,8 +3,8 @@ use condor_harness::benchmark_scenario_pack::load_story_grid_lab_pack;
 
 #[test]
 fn hpa_star_matches_astar_path_costs_on_story_grid_lab_maps() {
-    // Regression: sparse long-opening entrances produced multi-hop suboptimality
-    // on warehouse/rooms. Cluster size 8 matches the multi-query capture default.
+    // Sampling too few entrances along wide openings added hops on the warehouse
+    // and rooms maps. Use the same cluster size as the multi-query capture.
     let pack = load_story_grid_lab_pack().expect("story grid lab pack loads");
     let builder = HPAStarBuilder::new(8).expect("cluster size is positive");
 

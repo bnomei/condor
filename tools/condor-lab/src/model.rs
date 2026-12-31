@@ -1,9 +1,5 @@
-//! Read-only catalog snapshot that backs Condor Lab sections and rows.
-//!
-//! Materialized once from portfolio, scorecard, progress tracker, consumer surface,
-//! atlas, and stability APIs so the TUI never re-queries live loaders mid-session.
-//! The only fallible path is community-atlas scenario indexing (embedded pack load).
-//! Section builders map bench catalog rows into lab presentation shapes only.
+//! Projects `condor_bench` catalogs into sections shared by the TUI and `--summary`.
+//! Rows retain logical evidence IDs and atlas provenance, not generated reports.
 
 use std::error::Error;
 
@@ -16,24 +12,23 @@ use condor_bench::{
     stability_matrix::StabilityMatrix,
 };
 
-/// Owned read-only snapshot of all Condor Lab sections and rows.
-///
-/// Built once per process invocation; safe to clone for rendering.
+/// Read-only snapshot of the catalog rows and their preformatted details.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabModel {
     sections: Vec<CondorLabSection>,
 }
 
 impl CondorLabModel {
-    /// Builds a transient model from the current catalog APIs.
+    /// Builds the snapshot from static catalog rows and the community atlas scenario index.
     ///
-    /// Does not execute benchmarks, mutate artifacts, download datasets, or
-    /// parse exported JSON artifacts.
+    /// The atlas loader checks reachability in the embedded scenario pack
+    /// before joining scenarios to their families. It does not run benchmarks,
+    /// download datasets, or read generated evidence.
     ///
     /// # Errors
     ///
-    /// Returns an error when community-atlas scenario indexing fails to load
-    /// or join the embedded derived pack.
+    /// Returns an error if the pack cannot be loaded or a scenario names an
+    /// unknown atlas family.
     pub fn from_catalogs() -> Result<Self, Box<dyn Error>> {
         Ok(Self {
             sections: vec![
@@ -63,7 +58,7 @@ impl CondorLabModel {
     }
 }
 
-/// A grouped section in the Condor lab model (sidebar entry + row table).
+/// One sidebar entry and the catalog rows shown when it is selected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabSection {
     id: &'static str,
@@ -131,7 +126,7 @@ impl CondorLabRow {
         &self.summary
     }
 
-    /// Returns row metadata as stable label/value pairs.
+    /// Label/value pairs in summary order, including fields omitted from the table.
     #[must_use]
     pub fn metadata(&self) -> &[(&'static str, String)] {
         &self.metadata
@@ -155,7 +150,7 @@ impl CondorLabDetail {
         Self { text: text.into() }
     }
 
-    /// Returns the owned detail text as a string slice.
+    /// Detail lines before the TUI wraps them to the pane width.
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
@@ -218,6 +213,7 @@ fn consumer_surface_section() -> CondorLabSection {
             push_optional(&mut metadata, "evidence", entry.evidence_id());
 
             if entry.kind() == ConsumerSurfaceKind::Specialist {
+                // The catalog's specialist constructor supplies both optional fields.
                 let name = entry.rust_entrypoint().expect("specialist entrypoint");
                 let command = entry.example_command().expect("checkout example");
                 let scope = match name {
@@ -242,7 +238,7 @@ fn consumer_surface_section() -> CondorLabSection {
                 metadata.push(("packet", entry.packet_id().to_owned()));
                 metadata.push(("scope", scope.to_owned()));
                 metadata.push(("use", entry.rationale().to_owned()));
-                // Long descriptions and commands need all nine lines at 80×24.
+                // Omit blank lines so long examples keep the command visible at 80×24.
                 let gap = match name {
                     "BackupRoutes" | "FareMenu" | "shortcut_waypoints" | "reroute_after_closure" | "RouteEdit" | "TerrainSkeleton" => "",
                     _ => "\n",

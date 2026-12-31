@@ -1,5 +1,8 @@
-//! One named trip around known valid traffic. Compare complete playable
-//! answers, never a rejected setup or a missed spawn against a path.
+//! Departure windows versus a separate time-layered BFS per spawn. Both
+//! consume the arrival tick and every path position for feasible spawns.
+//! `first` covers one spawn and `session` the whole sequence. Both window
+//! timings include traffic validation and preparation; `reuse` repeats the
+//! sequence on prepared windows. The BFS assumes valid traffic.
 
 use std::hint::black_box;
 
@@ -40,7 +43,7 @@ impl Trip<'_> {
             for i in first..end {
                 let p = nodes[i].0;
                 if p == self.goal {
-                    // Never leave and re-enter the goal to avoid a future visit.
+                    // Arrival commits the agent to stay through the horizon.
                     if self.fixed.iter().any(|a| {
                         a.positions
                             .get(tick..)
@@ -169,7 +172,7 @@ pub(super) fn run(c: &mut Criterion) {
     assert_eq!(&van.check()[..3], &[Some(7), None, Some(3)]);
     compare(c, "van", &van, &[0, 2, 7, 2, 0]);
 
-    // The goal looks free at tick 1, but the van parks there at tick 3.
+    // Arrival at tick 1 would conflict with the van parking at tick 3.
     let blocked = Trip {
         fixed: &[MapfAgentPath::new("van", vec![right, right, middle, left])],
         ..van
@@ -198,8 +201,8 @@ pub(super) fn run(c: &mut Criterion) {
     assert_eq!(&fragmented.check()[..3], &[Some(3), Some(3), Some(5)]);
     compare(c, "fragmented", &fragmented, &spawns);
 
-    // Swapping the parked van preserves every arrival but invalidates every
-    // old path. Rebuild for the edit and undo, not for each slider movement.
+    // Moving the van preserves arrival times but changes the paths. The edit
+    // session builds windows once per traffic snapshot, including the undo.
     let top = Trip {
         fixed: &[MapfAgentPath::new("van", vec![middle])],
         start: Point::new(0, 1),

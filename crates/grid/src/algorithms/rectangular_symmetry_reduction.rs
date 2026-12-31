@@ -1,11 +1,8 @@
-//! Static-grid [`Pathfinder`]: Rectangular Symmetry Reduction (RSR).
+//! Rectangular Symmetry Reduction (RSR) for four-way grids with open rooms.
 //!
-//! Each search builds a transient room decomposition, only as far down the grid as
-//! it needs. It searches perimeter and macro edges, and materializes a concrete path
-//! with the standard invalid/found/no-path outcome. Its final cost sums per-cell
-//! [`traversal_cost`](crate::Grid::traversal_cost) over path steps. Prefer
-//! [`super::astar::AStar`] as the general default; use RSR only when the grid’s
-//! rectangular free space is the relevant structure.
+//! Each query decomposes rows as needed. Macro edges connect opposite room
+//! sides at Manhattan distance. The search ranks these edges by hops, not
+//! traversal cost, then expands the chosen edges into individual grid steps.
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
@@ -27,12 +24,13 @@ const UNSEEN_U32: u32 = u32::MAX;
 
 /// Searches room perimeters and shortcuts across rectangular open space.
 ///
-/// Each query builds its own rooms. A fully open grid counts as one room. Within
-/// one room, a direct path costs one visit unless its entry costs exceed its hop
-/// count, in which case the query restarts with [`Dijkstra`]. Across rooms, the
-/// search ranks paths by hops and charges cell costs only on the returned path,
-/// saturating at `usize::MAX`. Use [`Dijkstra`] or
-/// [`super::astar::AStar`] when you need the cheapest weighted route.
+/// Within one room, including a fully open grid, the horizontal-first path
+/// reports one visit if every entered cell costs one. Otherwise the query
+/// restarts with [`Dijkstra`].
+///
+/// Across rooms there is no weighted fallback. The returned cost sums entry
+/// costs along the chosen path, saturating at `usize::MAX`. Use [`Dijkstra`]
+/// or [`super::astar::AStar`] when you need the cheapest weighted route.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RectangularSymmetryReduction;
 
@@ -137,9 +135,8 @@ fn search_rooms<I: RoomCode>(
     )
 }
 
-/// `run_search_wide` with `u32` storage, inlined successors and buckets in place
-/// of most heap traffic. It expands cells in the same (estimate, cost, index)
-/// order, where cost counts hops.
+/// Bucketed search with `u32` storage. It uses the same (estimate, hop count,
+/// cell index) order as `run_search_wide`.
 ///
 /// `current` holds one (estimate, cost) layer and `next` the cells one hop later.
 /// At the same estimate, `same_f_ring` takes costs up to 63 hops ahead, one cost
@@ -294,7 +291,7 @@ fn run_search_fast(
                 continue;
             };
 
-            // Cross a room only from its first node, as `for_each_successor` explains.
+            // Only the start and arrivals from another room generate crossings.
             let enter_room = parent_u32 == UNSEEN_U32 || {
                 let p_raw = room_by_index[parent_u32 as usize];
                 if p_raw != 0 {
@@ -435,7 +432,7 @@ fn run_search_fast(
             continue;
         }
 
-        // That layer is empty. Jump to the lowest queued cost at this estimate.
+        // A macro edge can skip several hop counts without raising the estimate.
         let ring_next_cost = if ring_mask != 0 {
             let rot = ring_mask.rotate_right(next_slot as u32);
             Some(next_cost + rot.trailing_zeros() as usize)
@@ -464,9 +461,8 @@ fn run_search_fast(
             continue;
         }
 
-        // This estimate has no cells left. Raise it and spread the cells of the new
-        // one over `next`, the ring and the overflow heap. Dropping stale bucket
-        // entries first keeps them from setting the starting cost.
+        // Discard stale bucket entries before choosing the first hop count
+        // at the next estimate.
         loop {
             let bucket_df = if later_mask != 0 {
                 let rot = later_mask.rotate_right(((cur_df + 1) & 63) as u32);
@@ -753,8 +749,8 @@ impl Deferred {
 
     fn push(&mut self, estimate: usize, cost: usize, index: usize) {
         if estimate <= self.compact_limit {
-            // A room crossing can enqueue an entire side. Reserve the first
-            // batch lazily so straight corridors still need no heap storage.
+            // A room crossing can enqueue an entire side. Defer the reservation
+            // until the first compact entry.
             if self.compact.capacity() == 0 {
                 self.compact.reserve(128);
             }
@@ -1117,9 +1113,9 @@ fn for_each_successor<I: RoomCode>(
         return;
     };
 
-    // Only the first node in a room needs to cross it. A parent on this
-    // side already offered the opposite targets. From anywhere else in
-    // the room, going to this side and back is strictly longer.
+    // Generate crossings on entry, not on every perimeter step. A parent
+    // on this side already offered the opposite targets. From elsewhere in
+    // the room, going to this side and back adds hops.
     if parent_index == UNSEEN || decomposition.room_id(parent_index) != room_id {
         room.emit_macro_edges(current, grid.width(), &mut f);
     }

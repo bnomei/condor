@@ -1,4 +1,6 @@
-//! Split shared doors between two independently priced routes.
+//! Branch-and-bound search for a minimum-sum pair under a per-route fare ceiling.
+//! At each shared door, at least one route must avoid it. Independent shortest
+//! fares under the current bans give a lower bound for both branches.
 
 use super::{BackupRoutes, BackupRoutesError, Price, UNSEEN, Wide, filled};
 use crate::{Cell, Grid, Point};
@@ -68,7 +70,7 @@ enum Crossing {
 
 // Every route crosses each intervening row or column boundary. Leaving
 // the endpoint box costs at least two moves per cell of lateral detour.
-// An opening cannot prove reachability, only keep a shortcut in play.
+// An opening is necessary but not sufficient for a route within the ceiling.
 fn crossing(grid: &Grid, start: Point, goal: Point, p: Point, excess: u128) -> Crossing {
     let width = grid.width();
     // Step along the boundary and check the adjacent cell across it,
@@ -145,13 +147,13 @@ fn unit(
         if parent[t] != UNSEEN {
             break (t, UNSEEN, depth);
         }
-        // Try at most four reverse steps per forward expansion, once.
-        // Each suffix cell we write is farther than depth from the start,
-        // so a failed probe can erase its links without touching the BFS.
+        // The single reverse probe takes at most four steps per forward
+        // expansion. Its links lie beyond the current depth, so rolling
+        // back a failed probe preserves the BFS frontier.
         if probe && expanded >= minimum.div_ceil(4) {
             probe = false;
-            // A turn can hide a cut from the direct walk. Look at most as
-            // far ahead along the longer axis as we have already walked.
+            // A turn can hide a cut from the direct walk. Bound the scan
+            // along the longer axis by the current BFS depth.
             let q = grid.point_from_index(front);
             let aim = if q.x.abs_diff(goal.x) >= q.y.abs_diff(goal.y) {
                 Point::new(goal.x, q.y)
@@ -262,16 +264,17 @@ impl BackupRoutes {
     /// A zero ceiling allows only a stationary trip. Only `Ok(None)` proves
     /// there is no affordable pair.
     ///
-    /// `node_limit` counts search nodes, including the root even when staying
-    /// put. Each node tries at most two shortest-path searches, one per route
-    /// with its current forbidden doors. With `k` doors and `n` cells, the
+    /// `node_limit` counts door-assignment nodes, not grid cells. The root
+    /// counts even for a stationary trip. Each node runs at most one shortest-path
+    /// search per route under its current bans. With `k` doors and `n` cells, the
     /// search can visit up to `2^k` nodes, costing `O(n log n)` time each,
     /// with `O(n)` working space overall. Use [`Self::find`] for uncapped trips.
     ///
     /// # Errors
     /// Input validation and storage errors match [`Self::find`]. After validation,
-    /// zero nodes or exhaustion before proof returns [`BackupRoutesError::NodeLimit`],
-    /// even if a playable pair was found. Retry from scratch with a larger allowance.
+    /// a zero limit or exhaustion before the result is proven returns
+    /// [`BackupRoutesError::NodeLimit`], even if a feasible pair was found.
+    /// Retrying with a larger allowance starts a new search.
     pub fn find_capped(
         grid: &Grid,
         start: Point,
@@ -370,8 +373,8 @@ impl BackupRoutes {
                     if splits.is_empty() && implicit {
                         return Ok(Some(floor));
                     }
-                    // A line has no bypass, but proving that still costs
-                    // the child node after a shared door at the root.
+                    // A shared door on a line has no bypass. The child that
+                    // excludes it still counts against the node limit.
                     if line {
                         return Ok(None);
                     }

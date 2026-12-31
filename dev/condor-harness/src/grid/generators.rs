@@ -1,22 +1,12 @@
-//! Shared synthetic grid layout helpers for story packs and flow-field fixtures.
+//! Deterministic obstacle layouts for grid, flow-field, and any-angle fixtures.
 //!
-//! # Role
-//!
-//! Crate-internal generators that mutate an existing open `Grid` in place.
-//! Used by benchmark scenario packs, replan story packs, and the flow-field
-//! story pack when materializing deterministic layouts from TOML `generator`
-//! fields — not public map formats (see [`crate::atlas`] for Moving AI maps).
-//!
-//! # Layouts
-//!
-//! - warehouse aisles — vertical shelves with periodic cross-aisle gaps
-//! - rooms and corridors — vertical partitions with alternating door gaps
-//! - any-angle topology families — horizontal walls, alternating gates, staircase ribbons
+//! Generators block cells in place. Gaps leave existing cells unchanged, so
+//! applying a generator after a literal layout never reopens a blocked cell.
 
 use crate::{ArtifactContractLocation, CorpusError as ArtifactDataError};
 use condor_grid::{Cell, Grid, Point};
 
-/// Deterministic xorshift64* step for seeded any-angle topology generators.
+/// One `xorshift64*` step. Seeds zero and one produce the same sequence.
 #[must_use]
 pub fn xorshift64(seed: u64) -> u64 {
     let mut state = seed.max(1);
@@ -26,7 +16,8 @@ pub fn xorshift64(seed: u64) -> u64 {
     state.wrapping_mul(0x2545_F491_4F6C_DD1D)
 }
 
-/// Horizontal wall of blocked cells from `(start_x, row)` through `(end_x, row)` inclusive.
+/// Blocks the inclusive span `start_x..=end_x` clipped to the grid width.
+/// A reversed span or an out-of-bounds row is an error.
 pub fn apply_horizontal_wall(
     grid: &mut Grid,
     row: usize,
@@ -55,7 +46,8 @@ pub fn apply_horizontal_wall(
     Ok(())
 }
 
-/// Parallel horizontal walls with periodic vertical gate columns.
+/// Blocks each in-bounds wall row, leaving a gap in every other spacing interval.
+/// Gates align across rows. Both spacing and width must be positive.
 pub fn apply_alternating_gates(
     grid: &mut Grid,
     wall_rows: &[usize],
@@ -86,7 +78,8 @@ pub fn apply_alternating_gates(
     Ok(())
 }
 
-/// Diagonal ribbon of blocked cells stepping across the grid (staircase topology).
+/// Places up to `length` blocked squares of side `thickness` along a staircase.
+/// Steps, thickness, and length must be positive. Squares clip to the grid.
 pub fn apply_staircase_ribbon(
     grid: &mut Grid,
     start_x: usize,
@@ -127,7 +120,7 @@ pub fn apply_staircase_ribbon(
     Ok(())
 }
 
-/// Checkerboard blocked cells on odd `(x + y)` parity.
+/// Blocks cells where `x + y` is even, including the origin.
 pub fn apply_checkerboard(grid: &mut Grid) -> Result<(), ArtifactDataError> {
     let width = grid.width();
     let height = grid.height();
@@ -141,7 +134,8 @@ pub fn apply_checkerboard(grid: &mut Grid) -> Result<(), ArtifactDataError> {
     Ok(())
 }
 
-/// Salt-and-pepper obstacles at a fixed density using a reproducible seed.
+/// Scatters obstacles in row-major order using a seeded per-cell threshold.
+/// `density_percent` must be in `0..=100`; it is not an exact blocked-cell count.
 pub fn apply_salt_and_pepper(
     grid: &mut Grid,
     seed: u64,
@@ -196,7 +190,8 @@ pub fn apply_warehouse_aisles(
     Ok(())
 }
 
-/// Vertical partitions with alternating door gaps (story-grid rooms semantics).
+/// Adds vertical partitions with door gaps alternating between bottom and top.
+/// A zero gap closes each partition; the partition spacing must be positive.
 pub fn apply_rooms_and_corridors(
     grid: &mut Grid,
     partition_spacing: usize,

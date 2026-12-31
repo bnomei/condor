@@ -1,22 +1,8 @@
-//! Private candidate: bidirectional radix-queue Dijkstra for weighted grids.
+//! Bidirectional Dijkstra candidate with dense FIFO buckets by absolute cost.
 //!
-//! **Hypothesis:** monotone radix frontiers from both endpoints can reduce
-//! integer-weighted search overhead when reverse relaxation is made explicit.
-//!
-//! **Implementation note:** buckets are indexed by absolute path cost (Dial-style
-//! dense vector), not a circular buffer sized by max edge weight. Correct for
-//! positive integer costs; memory is O(max path cost), so high cell weights can
-//! allocate large empty bucket vectors.
-//!
-//! **Non-negotiable behavior:** backward relaxation must charge the same
-//! destination-cell traversal costs as the forward contract, and the meeting
-//! rule must preserve checked accumulation, exact cost, path witness, no-path,
-//! and invalid-input semantics. A queue threshold or one-sided early exit is
-//! not a correctness proof.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route while implementing;
-//! exact owner conformance and later weighted bench evidence. Remains private:
-//! no feature, fixture, target, or separate harness route.
+//! Despite the candidate name, neither side uses a radix heap. Each table
+//! grows to the largest queued cost plus one. Large costs can exhaust memory,
+//! and `usize::MAX` has no representable bucket table length.
 
 use std::collections::VecDeque;
 
@@ -26,11 +12,13 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: exact weighted bidirectional radix Dijkstra.
+/// Charges the cell entered in forward search and the cell left in reverse.
+/// Adding the two distances therefore counts entry to the meeting cell once
+/// unless it is the start, which is free.
 ///
-/// Cost model matches [`super::dijkstra::Dijkstra`]: forward edges charge the
-/// entered cell's `traversal_cost`. Reverse edges charge the cell being left
-/// (the forward destination), so meeting costs equal one-sided Dijkstra.
+/// Ties among meetings considered favor the lower row-major index, not
+/// necessarily the path of [`super::dijkstra::Dijkstra`]. Each non-stale pop
+/// on either side consumes budget before the meeting check.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct WeightedBidirectionalRadixDijkstra;
 
@@ -68,7 +56,6 @@ impl Pathfinder for WeightedBidirectionalRadixDijkstra {
             );
         }
 
-        // Dial-style radix buckets keyed by path cost (monotone for positive integer weights).
         let mut forward_buckets: Vec<VecDeque<usize>> = Vec::new();
         let mut reverse_buckets: Vec<VecDeque<usize>> = Vec::new();
         let mut forward_dist = vec![None; grid.cell_count()];
@@ -96,7 +83,7 @@ impl Pathfinder for WeightedBidirectionalRadixDijkstra {
                 break;
             }
 
-            // Expand the side with the smaller current radix key (balanced bi-Dijkstra).
+            // Equal minimum costs favor the forward search.
             let expand_forward = match (forward_empty, reverse_empty) {
                 (false, true) => true,
                 (true, false) => false,
@@ -112,7 +99,6 @@ impl Pathfinder for WeightedBidirectionalRadixDijkstra {
                     continue;
                 };
                 if cost_so_far != min_forward {
-                    // Stale radix entry.
                     continue;
                 }
 
@@ -128,7 +114,8 @@ impl Pathfinder for WeightedBidirectionalRadixDijkstra {
                     consider_meeting(&mut best_meeting, current_index, total);
                 }
 
-                // Prune when both mins already exceed best meeting.
+                // With both sides active, stop when the sum of their minima
+                // reaches the best cost. Equal-cost meetings can remain unseen.
                 if let Some(best) = best_meeting
                     && min_forward.saturating_add(min_reverse) >= best.total_cost
                     && !reverse_empty
@@ -141,7 +128,6 @@ impl Pathfinder for WeightedBidirectionalRadixDijkstra {
                     let neighbor_index = grid
                         .index_of(neighbor)
                         .expect("walkable neighbors must exist inside the grid");
-                    // Forward: charge destination-cell traversal cost.
                     let edge_cost = grid
                         .traversal_cost(neighbor)
                         .expect("walkable neighbors must have a traversal cost");

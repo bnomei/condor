@@ -1,4 +1,7 @@
-//! Each hypothetical closure starts with a fresh issue on the unedited grid.
+//! Rerouting named MAPF orders around one hypothetical cell closure.
+//! Repair requires a complete starter plan on the unedited grid in Agent iid
+//! order. Only `Ok(None)` from `reroute_after_closure` rules out repair by the
+//! deadline; a starter failure or refusal does not.
 
 use condor_grid::{
     MapfAgent, MapfObjective, MapfPlan, MapfProblem, MapfStarterPlanner,
@@ -53,6 +56,9 @@ enum Resolution {
     },
 }
 
+/// Issued orders and the outcome of closing one cell through the horizon.
+/// Direct hits identify tracks crossing the cell; the minimum-change repair
+/// can also alter other tracks. Only repaired tracks are played.
 #[derive(Debug, Clone, Serialize)]
 pub struct Closure {
     horizon: usize,
@@ -105,7 +111,7 @@ impl Closure {
 }
 
 fn issue(problem: &MapfProblem, horizon: usize, closed: Point) -> Result<MapfPlan, Resolution> {
-    // Bound the starter before it allocates or clamps H. Never repair a partial plan.
+    // Apply the repair's cell-time limit before allocating a starter plan.
     if horizon > 256 || problem.grid.cell_count() > 1_048_576 / (horizon + 1) {
         return Err(Resolution::Refused {
             reason: "Limit H 256 and 1048576 cell-ticks".into(),

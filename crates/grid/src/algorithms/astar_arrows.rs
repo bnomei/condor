@@ -1,4 +1,4 @@
-//! Four-way routes from many starts to one goal.
+//! Reverse search for four-way routes that preserve forward A* tie choices.
 
 use std::{cmp::Reverse, collections::BinaryHeap, hint::select_unpredictable, ops::Range};
 
@@ -10,9 +10,10 @@ pub(crate) mod toll_windows;
 
 /// An owned snapshot of uncapped four-way [`crate::AStar`] routes to one goal.
 ///
-/// One reverse search resolves ties for many starts, including on weighted grids.
-/// Rebuild to see edits or change goals. The original grid can be changed or
-/// dropped without affecting this field. Use fresh A* for budgets or visit counts.
+/// The field keeps its original routes even if the grid changes or is dropped.
+/// Rebuild to use new costs, obstacles or a different goal. For batches of
+/// edits to a fixed-goal map, see [`crate::RepairableAStarField`]. Use fresh
+/// A* for search budgets and visit counts.
 pub struct CanonicalAStarField {
     width: usize,
     height: usize,
@@ -22,7 +23,7 @@ pub struct CanonicalAStarField {
 }
 
 enum Costs {
-    // A path's length gives its price when every cell except the goal has one toll.
+    // With one non-goal toll, the step count and goal toll determine the cost.
     Uniform { goal: usize, toll: usize },
     Narrow(Vec<u32>),
     Wide(Vec<usize>),
@@ -36,7 +37,8 @@ impl CanonicalAStarField {
             return Err(GridSearchError::InvalidGoal { point: goal });
         }
         let mut arrows = Arrows::unseen(grid, goal);
-        // A path enters each cell at most once, which bounds every cost and depth.
+        // Positive tolls make cheapest paths simple. One toll per cell bounds
+        // the total cost even when an offer includes the start's toll.
         let bound = arrows.codes.len().checked_mul(grid.max_assigned_cost());
         let costs = match uniform_toll(grid, goal) {
             Some(toll) if bound.is_some() => {
@@ -59,10 +61,11 @@ impl CanonicalAStarField {
         })
     }
 
-    /// Returns the same ordered steps and price as uncapped [`crate::AStar`].
-    /// The start is free. Prices through `usize::MAX` are valid; disconnection
-    /// and higher prices both give `Ok(None)`. A blocked or out-of-bounds start
-    /// gives [`GridSearchError::InvalidStart`].
+    /// Returns the same ordered steps and cost as uncapped [`crate::AStar`],
+    /// including ties on weighted grids. Each step pays the entered cell's
+    /// toll; starting at the goal costs zero. A total of `usize::MAX` is valid.
+    /// Higher costs and disconnection give `Ok(None)`. A blocked or out-of-bounds
+    /// start gives [`GridSearchError::InvalidStart`].
     pub fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
         if start.x >= self.width || start.y >= self.height {
             return Err(GridSearchError::InvalidStart { point: start });
@@ -73,8 +76,6 @@ impl CanonicalAStarField {
             UNSEEN => return Ok(None),
             _ => {}
         }
-        // Cheapest routes over mixed tolls often step aside a little. Only a longer detour
-        // outgrows this.
         let direct = manhattan_distance(start, self.goal);
         let slack = match self.costs {
             Costs::Uniform { .. } => 0,
@@ -96,7 +97,7 @@ impl CanonicalAStarField {
     }
 }
 
-// The toll shared by every open cell except the goal, which no path pays before its end.
+// All nontrivial routes pay the goal once, so its toll need not match the rest.
 fn uniform_toll(grid: &Grid, goal: Point) -> Option<usize> {
     if grid.is_unit_cost() {
         return Some(1);
@@ -109,7 +110,7 @@ fn uniform_toll(grid: &Grid, goal: Point) -> Option<usize> {
     tolls.all(|other| other == toll).then_some(toll)
 }
 
-// The low half of a code is the way to the goal, or one of the values below.
+// The low nibble holds a direction bit or a blocked, goal or unseen marker.
 const LEFT: u8 = 1;
 const RIGHT: u8 = 2;
 const UP: u8 = 4;
@@ -119,14 +120,14 @@ const ROOT: u8 = 5;
 const UNSEEN: u8 = 10;
 const ARROW: u8 = 15;
 
-// The high half marks each arrow that, placed here, would point straight toward the goal.
-// The step against that arrow led away from the goal.
+// High bits mark directions that reduce Manhattan distance to the goal.
+// A reverse step against such an arrow moves away from the goal.
 const fn away(arrow: u8) -> u8 {
     arrow << 4
 }
 
-// A straight cell's offer to a neighbor that has no straight way. The arrow leads from that
-// neighbor to the straight cell, whose distance from the goal gives the price.
+// Boundary between the sweep and the flood. `arrow` leads from `cell` to
+// the swept neighbor whose Manhattan distance determines the offer.
 #[derive(Clone, Copy)]
 struct Offer {
     distance: usize,
@@ -196,10 +197,11 @@ fn store(cells: &mut [u8], word: u64, leftward: bool) {
     }
 }
 
-// Sweeps rows outward from the goal's to find every cell with a straight way there: one that
-// never steps away from the goal and crosses only unit cells. No other way is as cheap. All
-// straight ways to a cell keep cost - h from the goal on, so A* settles each tie between
-// them by the lower index: the step along the row above the goal, the step up below it.
+// A straight route decreases Manhattan distance h at every step and uses
+// unit-cost cells except for the goal. It may turn. Its non-goal cells have
+// remaining cost h - 1 + goal toll, the lower bound for any such start.
+// Among tied steps the lower row-major index wins: horizontal above the
+// goal's row, up below it.
 struct Sweep<'a> {
     grid: &'a Grid,
     goal: Point,
@@ -207,7 +209,7 @@ struct Sweep<'a> {
     // Whether every open cell is a unit cell, and whether every straight price fits.
     unit: bool,
     fits: bool,
-    // What straight cells can still do for their other neighbors.
+    // Offers to cells not settled by the sweep.
     offers: Vec<Offer>,
 }
 
@@ -355,7 +357,8 @@ impl Sweep<'_> {
             };
         }
         let middle = states.middle;
-        // List offers right to left above the goal, where rows come bottom up.
+        // Above the goal the sweep runs bottom up. Visiting the right side
+        // first lets the uniform flood reverse the sweep's tie order.
         let mut right = |sweep: &mut Self| {
             sweep.side::<LEFT, VERTICAL>(y, right, &tolls[x + 1..], &mut states.right, middle)
         };
@@ -404,8 +407,8 @@ impl Arrows {
         Self { stride, codes }
     }
 
-    // Points every cell with a straight way to the goal along the one A* takes. Returns the
-    // rows that have any, and the offers left to make by distance, then by straight cell.
+    // Boundary offers are grouped by distance. On unit ground, ties follow
+    // the offering cells' row-major order for the first-offer flood.
     #[inline(never)]
     fn settle_straight(&mut self, grid: &Grid, goal: Point) -> (Range<usize>, Vec<Offer>) {
         let toll = grid.traversal_cost(goal).expect("walkable goal");
@@ -432,7 +435,6 @@ impl Arrows {
         while rows.start > 0 && sweep.row::<DOWN>(rows.start - 1, &mut self.codes, &mut above) {
             rows.start -= 1;
         }
-        // Rows above came out bottom up and right to left.
         sweep.offers.reverse();
         while rows.end < grid.height() && sweep.row::<UP>(rows.end, &mut self.codes, &mut below) {
             rows.end += 1;
@@ -443,13 +445,11 @@ impl Arrows {
         )
     }
 
-    // Inlined into the query this loop runs at half the speed.
     #[inline(never)]
     fn append_route(&self, mut index: usize, steps: &mut Vec<Point>) {
         let (stride, codes) = (self.stride, &self.codes[..]);
         let mut point = steps[steps.len() - 1];
         loop {
-            // Only a turn needs to decode a new direction.
             let code = codes[index];
             let (offset, dx, dy) = match code & ARROW {
                 LEFT => (usize::MAX, usize::MAX, 0),
@@ -468,7 +468,7 @@ impl Arrows {
     }
 }
 
-// A stable counting sort. On long lists the standard one takes several times as long.
+// The sort must preserve the sweep's order among equal-distance offers.
 fn by_distance(mut offers: Vec<Offer>, limit: usize) -> Vec<Offer> {
     if offers.len() <= 20 {
         offers.sort_by_key(|offer| offer.distance);
@@ -499,18 +499,17 @@ fn offset(arrow: u8, stride: usize) -> usize {
     }
 }
 
-// On one toll a breadth-first flood suffices if each level lists its cells in the order
-// A* ranks their branches: the first offer to a cell is then the one A* keeps.
+// With a uniform non-goal toll, breadth-first levels also order routes by
+// cost. Within a level, visit branches in A* order so the first offer wins.
 //
-// On unit cost steps away from the goal keep cost - h, so a group of cells whose current
-// runs branched off the same cell shares one price and one h and ranks by index.
-// A step toward the goal ends the run at that cell and opens a group behind it.
-// Finished runs stop at a lower h than the runs still going, so their groups come first.
-// On any other toll every step raises cost - h, more so toward the goal, and each cell
-// is a group of its own.
+// A reverse unit step away from the goal preserves remaining cost - h, where
+// h is Manhattan distance. Cells in the same run at the same level tie on
+// cost and h, so index decides. A step toward the goal ends a run at lower
+// h than continuing runs, so its new group comes first. A toll above one
+// increases cost - h in either direction and starts a separate run.
 //
-// Straight ways are the runs that never turned, so their cells are always the last group,
-// and the flood only takes their offers. Once those are made it goes on without the checks.
+// Swept cells form the last group in their level. Merge their boundary
+// offers after the other groups, then finish the flood without the sweep.
 fn flood_uniform(arrows: &mut Arrows, offers: &[Offer], toll: usize) {
     let wave = Wave::default().spread::<true>(arrows, offers, toll);
     wave.spread::<false>(arrows, &[], toll);
@@ -528,7 +527,6 @@ struct Wave {
 }
 
 impl Wave {
-    // Kept out of line: merged into `new`, both floods lose registers and run slower.
     #[inline(never)]
     fn spread<const JOIN: bool>(
         self,
@@ -563,8 +561,8 @@ impl Wave {
                 (due, offers) = offers.split_at(count);
                 distance += 1;
             }
-            // No cell reaches more than three new ones. Runs that go on fill the upper half, so
-            // the groups behind finished runs can still be listed first.
+            // Each cell already has a successor, leaving at most three new
+            // neighbors. Keep continuing runs separate from new groups.
             let half = 3 * cells + due.len() + 1;
             if next.len() < 2 * half {
                 next.resize(2 * half, 0);
@@ -589,7 +587,7 @@ impl Wave {
                                 turned += 1;
                                 return;
                             }
-                            // Neighboring rows interleave by a few cells at most.
+                            // Continuing runs break ties by row-major index.
                             let mut at = ran;
                             while at > run && next[at - 1] > cell {
                                 next[at] = next[at - 1];
@@ -636,9 +634,8 @@ impl Wave {
 
 // Table entries for costs, cell indices and depths.
 trait Word: Copy + Ord {
-    // Whether every price plus a toll stays below the largest value. An unseen cell's cost
-    // then holds its toll counted down from there, above every price, and one look tells
-    // the cells still open to offers.
+    // In the narrow table, MAX - toll exceeds every possible offer. This
+    // encodes both the unseen state and the toll in the cost slot.
     const SPARE: bool;
     fn pack(value: usize) -> Self;
     fn get(self) -> usize;
@@ -664,16 +661,14 @@ impl Word for usize {
     }
 }
 
-// Settle cells by price including the current cell. Every neighbor receives the same
-// offer, so the first offer fixes its cost. Only the goal has a true zero cost.
-// A free start can have a finite cost even when entering it would overflow.
+// A cell offers its remaining cost plus its own toll to each neighbor.
+// The first offer fixes the neighbor's cost as a free start, even if adding
+// its toll would overflow. Equal offers can replace its arrow before it settles.
 //
-// Later equal offers can still take over the arrow. On a cheapest path of price
-// U, A* orders by U - (cost - h), then h, then cell index. The order is
-// independent of U. Between two common vertices the branch containing the
-// worst-ranked interior vertex loses: until the other branch finishes, it always
-// exposes a better vertex. All offers to a cell arrive before it settles, so
-// its arrow is final before any other cell depends on it.
+// On a cheapest route of total cost U, the forward A* key is
+// (U - (remaining cost - h), h, index), where h is Manhattan distance.
+// U cancels when comparing branches. The branch with the worst differing
+// key loses: the other branch exposes a better key until the paths rejoin.
 #[inline(never)]
 fn flood_priced<W: Word>(grid: &Grid, goal: Point, arrows: &mut Arrows) -> Vec<W> {
     let (width, stride) = (grid.width(), arrows.stride);
@@ -698,14 +693,14 @@ fn flood_priced<W: Word>(grid: &Grid, goal: Point, arrows: &mut Arrows) -> Vec<W
             *cost = W::pack(if cell == Cell::Open { toll } else { 0 });
         }
     }
-    // Where heavy cells are common, listing their offers costs more than the sweep saves.
+    // Use the unit-cell sweep only when non-unit tolls are sparse.
     let straight = (heavy <= size / 10).then(|| arrows.settle_straight(grid, goal));
     let rows = straight.as_ref().map_or(0..0, |(rows, _)| rows.clone());
     let mut anchors = vec![W::pack(0); size];
     for y in rows {
         let aside = first.wrapping_add(y.abs_diff(goal.y));
         let row = y * stride..y * stride + width;
-        // Straight ways never leave the goal's run.
+        // All swept routes share the goal as their run anchor.
         anchors[row.clone()].fill(W::pack(root));
         for (x, (cost, code)) in (costs[row.clone()].iter_mut().zip(&arrows.codes[row])).enumerate()
         {
@@ -767,10 +762,9 @@ struct Flood<'a, W> {
     ties: Ties<W>,
 }
 
-// Keep the four probes in the level loop, not behind a call per edge.
 impl<W: Word> Flood<'_, W> {
-    // Floods on from a price until the last offer is made, or without offers to the end.
-    // `first` is the price of the goal.
+    // In JOIN mode, merge boundary offers at `first` (goal toll) plus
+    // distance. Return the current price so the remaining queues can resume.
     #[inline(never)]
     fn run<const JOIN: bool>(
         mut self,
@@ -919,9 +913,9 @@ impl<W: Word> Flood<'_, W> {
                 let nearer = code & away(code & ARROW) != 0;
                 return (farther & !nearer) | ((farther == nearer) & (index < rival));
             }
-            // Rivals on a corner share a diagonal cell, which offered both the same price.
-            // If just one took it, the other found a better branch. That branch goes first
-            // if its last step raised cost - h.
+            // If only one rival chose the shared diagonal, the other already
+            // beat that offer. Its win carries over if the last reverse step
+            // increased remaining cost - h.
             let shared = index + rival - next;
             let (mine, other) = (self.follow(index), self.follow(rival));
             if other == shared && self.anchors[index].get() == mine {
@@ -947,11 +941,10 @@ struct Ties<W> {
 
 impl<W: Word> Ties<W> {
     fn outranks(&mut self, costs: &[W], anchors: &[W], mut a: usize, mut b: usize) -> bool {
-        // Cost - h never falls away from the goal, so each branch is worst in its first
-        // run after the two split. Lift both cells until their runs share an anchor.
-        // Rivals along the seam between two branches soon lift through the same pairs, so
-        // remember who won for one pair in eight. Without that, uniform heavy ground with
-        // scattered walls repeats long walks for most of its cells.
+        // Remaining cost - h never decreases in reverse. Compare the first
+        // runs after the split by lifting both cells to a shared anchor.
+        // Nearby comparisons can revisit the same pairs. Cache selected
+        // pairs by index sum, checking both indices to reject collisions.
         let mask = self.settled.len() - 1;
         let slot = |a: usize, b: usize| ((a + b) / 8) & mask;
         let mut known = None;
@@ -1011,7 +1004,7 @@ mod tests {
         );
     }
 
-    // Rivals whose branches split near the goal, in every flood, queue and table width.
+    // Vary tolls across the bucket, heap and cost-table width boundaries.
     #[test]
     fn matches_astar_steps_where_equal_routes_split_far_apart() {
         let size = 64;

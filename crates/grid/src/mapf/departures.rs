@@ -1,6 +1,6 @@
-//! One fixed trip, all spawn ticks. A route through safe intervals has an
-//! arrival function `max(floor, spawn + moves)` on a feasible prefix. Propagate
-//! these functions backwards, not one timed search per spawn. No starter ties.
+//! Earliest arrivals for all spawn ticks around fixed traffic. A reverse
+//! search through safe intervals propagates `max(floor, spawn + moves)`
+//! over the feasible prefix of each interval.
 
 use super::{Grid, MapfAgentPath, MapfStarterPlanner, Point, manhattan_distance};
 
@@ -45,37 +45,36 @@ struct Trip<'a> {
     horizon: usize,
 }
 
-/// One maximal stay of a fixed courier, in path order. It ends when the next
-/// one begins, or holds through H when that starts another path at zero.
+/// A maximal stay on one cell. A following run at tick zero belongs to
+/// another track, so the current stay extends through the horizon.
 struct Run {
     cell: u32,
     begin: u32,
 }
 
-/// A free window. The calendar first files each cell's busy runs in the same
-/// slots, with `incoming` the cell a run came from and `longest` where it goes.
+/// Inclusive free interval. Before in-place conversion, these slots store
+/// occupied intervals with `incoming` and `longest` as origin and destination.
 #[derive(Clone, Copy)]
 struct Free {
     open: u32,
     end: u32,
     // The fixed courier entering this cell at end+1 came from here.
     incoming: u32,
-    // Head of its chain of routes, see `Profile`, and their number.
+    // Head of the route chain in decreasing expiry order, and route count.
     longest: u32,
     count: u32,
     // Routes in this and all earlier windows of the cell, see `Row::summed`.
     upto: u32,
 }
 
-/// The windows of a cell are free[first..next row's first], in time order. A
-/// cell that no courier enters has none stored: it is open for the whole shift.
+/// Index into one cell's chronological free intervals. An empty slice denotes
+/// a cell free for the whole horizon; a never-free cell has a sentinel interval.
 #[derive(Clone, Copy, Default)]
 struct Row {
     first: u32,
-    // Leading windows whose `upto` is still current, or `count` of that shift.
+    // Length of the valid `upto` prefix, or route count for an always-free cell.
     summed: u32,
-    // Where the last suffix started, usually close to the next one. For a
-    // whole shift instead its `longest`.
+    // Previous interval search position, or chain head for an always-free cell.
     seen: u32,
 }
 
@@ -88,14 +87,14 @@ struct Route {
     next: u32,
 }
 
-/// Search data for the route with the same number. Each window chains its
-/// undominated entries from latest expiry down, keeping all entries at start.
+/// Arrival bounds for the route at the same index. Each window links these
+/// profiles by decreasing expiry, retaining every accepted start profile.
 #[derive(Clone, Copy)]
 struct Profile {
     latest: u32,
     floor: u32,
-    // Queued routes store the prior cover here. Only start routes need
-    // their distance for extraction; FIFO expansion supplies it then.
+    // Until expansion this stores the expiry of a covering older route.
+    // Only start routes need the actual move count for range extraction.
     moves: u32,
     then: u32,
 }
@@ -106,9 +105,8 @@ impl Profile {
     }
 }
 
-/// Appends a route to its window, unless one that expires no sooner already has
-/// no higher floor. FIFO by number of moves: every existing route uses at most
-/// this many, so that one dominates on the whole prefix and any extension.
+// FIFO expansion means older routes use no more moves. An older route with
+// no earlier expiry and no higher floor dominates throughout the new prefix.
 #[inline(always)]
 fn offer(
     routes: &mut Vec<Route>,
@@ -133,8 +131,6 @@ fn offer(
     Ok(true)
 }
 
-// Keep the common rejection path inline without duplicating insertion at
-// both the whole-shift and timed-window call sites.
 #[inline(never)]
 fn insert(
     routes: &mut Vec<Route>,
@@ -145,11 +141,10 @@ fn insert(
     start: usize,
     above: u32,
 ) -> Result<(), DepartureError> {
-    // The older route with no higher floor and latest expiry will cover
-    // every neighbor window closing before that expiry. Capture it now,
-    // before later insertions change this chain. Only start windows need
-    // every rival. Elsewhere this offer also subsumes all shorter-lived,
-    // higher-floor entries for future comparisons, not for work charges.
+    // An older route with no higher floor covers neighbor windows ending
+    // before its expiry. Save the latest such expiry before the chain changes.
+    // Only start windows need every rival for range extraction. Elsewhere
+    // bypassing shorter-lived, higher-floor entries does not reduce work charges.
     let mut i = new.then;
     while let Some(old) = profiles.get(i as usize) {
         if old.floor <= new.floor {
@@ -230,10 +225,11 @@ pub struct DepartureRange {
 
 /// All feasible spawn times for one trip around fixed traffic.
 ///
-/// The courier is absent until spawn. At first arrival it must park through
-/// the inclusive horizon. An earlier spawn can arrive later than a later one.
-/// This owned snapshot never tracks edits. Rebuild after changing the grid,
-/// traffic, trip or horizon: even unchanged arrivals can hide an illegal path.
+/// The courier is absent until spawn and holds the goal from first arrival
+/// through the inclusive horizon. A later spawn can arrive sooner if traffic
+/// prevents waiting at the start. Rebuild this owned snapshot after changing
+/// the grid, traffic, trip or horizon: equal arrival times need not imply
+/// that the old path is still legal.
 pub struct DepartureWindows {
     horizon: u32,
     stride: Option<std::num::NonZeroU32>,
@@ -257,7 +253,7 @@ fn stay_end(points: &[Point], begin: usize) -> usize {
     while after < points.len() && points[after] == p {
         after += 1;
         if after - begin == 8 {
-            // Long holds make a quiet calendar: eight ticks a branch.
+            // A zero combined difference means all eight positions match.
             after += 8 * points[after..]
                 .as_chunks::<8>()
                 .0
@@ -287,9 +283,8 @@ impl Trip<'_> {
         Ok(dest)
     }
 
-    /// Fixed positions begin at zero, end at their own absorbing destination
-    /// by H and implicitly hold it. Identity strings have no physical role.
-    /// `None` is a validated fleet with no free goal suffix.
+    // Validate the fixed tracks before ruling out a trip. `None` means
+    // the fixed traffic is valid but occupies the goal at the horizon.
     fn calendar(
         self,
         rows: &mut [Row],
@@ -326,8 +321,8 @@ impl Trip<'_> {
                         begin: begin as u32,
                     });
                 } else if after - begin >= 8 && (begin != 0 || after != points.len()) {
-                    // Skip the vector-scanned holds on the return pass. At
-                    // most one pair per stay, in place of the usual Run.
+                    // One moving track needs only long hold boundaries for
+                    // the reverse scan, not a Run for every visited cell.
                     holds
                         .try_reserve(1)
                         .map_err(|_| DepartureError::Allocation)?;
@@ -346,10 +341,9 @@ impl Trip<'_> {
             upto: 0,
         };
         if let Some(points) = single {
-            // A parked cell must have just one visit. No swap is possible.
-            // Each move closes a free interval at its destination and opens
-            // one at the source. Only the moving van's initial and final cells
-            // lack a leading or trailing interval respectively.
+            // With one moving track, only a visit to a stationary agent's
+            // cell can cause a conflict. Each move closes a free interval
+            // at its destination and opens one at its source.
             let initial = self.grid.index_of(points[0]).unwrap();
             let parked = self.grid.index_of(*points.last().unwrap()).unwrap();
             let goal = self.grid.index_of(self.goal).unwrap();
@@ -492,7 +486,7 @@ impl Trip<'_> {
                 };
                 write += 1;
             } else if rows[cell].first as usize == write {
-                // Never free, and no suffix opens this late.
+                // A sentinel distinguishes permanent occupancy from an empty row.
                 free[write] = Free {
                     open: NONE,
                     end: NONE - 1,
@@ -545,8 +539,8 @@ impl Trip<'_> {
         {
             return Ok(());
         }
-        // Reverse FIFO prefers horizontal steps. Removing cells off its first
-        // shortest walk cannot introduce an earlier winner.
+        // Reverse BFS favors horizontal steps. If that shortest walk is
+        // clear, the forward path takes all vertical steps first.
         let clear = |p| {
             self.grid.is_walkable(p)
                 && (parent.is_empty() || parent[self.grid.index_of(p).unwrap()] == NONE)
@@ -639,8 +633,8 @@ impl Trip<'_> {
             playback: Playback::Walk(Box::default()),
             bands: Vec::new(),
         };
-        // In a valid absorbing track, equal endpoints imply no movement.
-        // Both paths below still check every position in input order.
+        // A track starting on its final cell must stay there. The endpoint
+        // test selects a calendar strategy; it does not replace validation.
         let mut moving = self
             .fixed
             .iter()
@@ -705,12 +699,12 @@ impl Trip<'_> {
                 profiles[next].moves = moves - 1;
             }
             let parent = routes[suffix.next as usize];
-            // Routes of one cell often follow each other.
             if suffix.cell != at {
                 at = suffix.cell;
                 degree = 0;
                 let point = self.grid.point_from_index(at as usize);
                 self.grid.for_each_neighbor4(point, |_, cell| {
+                    // Exclude the goal as a predecessor: no route may leave it.
                     if cell != goal {
                         near[degree] = cell;
                         degree += 1;
@@ -728,7 +722,7 @@ impl Trip<'_> {
                     if probes > MAX_PROBES {
                         return Err(DepartureError::Budget);
                     }
-                    // Stepping back into the window just left cannot help.
+                    // A round trip within one free interval can be replaced by waits.
                     if cell as u32 != parent.cell {
                         let route = Route {
                             cell: cell as u32,
@@ -795,7 +789,7 @@ impl Trip<'_> {
                     if w.end + 1 == suffix.open && w.incoming == suffix.cell {
                         continue;
                     }
-                    // Stepping back into the window just left cannot help.
+                    // A return to a different interval may be necessary.
                     if w.open == parent.open && cell as u32 == parent.cell {
                         continue;
                     }
@@ -825,9 +819,8 @@ impl Trip<'_> {
             }
             next += 1;
         }
-        // Work backwards through each feasible prefix. At `last` pick one
-        // winner, then find the latest earlier tick where any rival beats it.
-        // No enumeration of ticks, even when every spawn arrives differently.
+        // Each band ends at `last` and extends back until another route
+        // would arrive strictly earlier. Equal arrivals need no split.
         let mut rivals = Vec::<u32>::new();
         let shift = [Free {
             open: 0,
@@ -856,13 +849,12 @@ impl Trip<'_> {
                     return Err(DepartureError::Budget);
                 }
                 let route = if w.count == 1 {
-                    // The sole route wins the entire feasible prefix.
                     later = NONE;
                     w.longest
                 } else {
-                    // Routes feasible at `last`. An older one never has more
-                    // moves and wins ties, so with no higher floor it always
-                    // replaces a newer one, both as winner and as rival.
+                    // Among routes feasible at `last`, an older one has no
+                    // more moves and wins ties. With no higher floor it also
+                    // dominates the newer one at all earlier ticks here.
                     while let Some(&Profile {
                         latest,
                         floor,
@@ -892,8 +884,9 @@ impl Trip<'_> {
                 };
                 let best = profiles[route as usize];
                 let mut first = w.open;
-                // To beat max(f,t+d), beat f OR beat t+d. The latter can only
-                // be true at an earlier tick if true at the last shared one.
+                // A rival can improve on max(f, t+d) by arriving before f
+                // or before t+d. The latter is possible only if the rival
+                // also beats t+d at the last tick both routes support.
                 for &i in &rivals {
                     let rival = profiles[i as usize];
                     if rival.floor < best.floor {
@@ -943,8 +936,7 @@ impl Trip<'_> {
                 result.stride = std::num::NonZeroU32::new(step);
             }
         }
-        // A fragmented calendar can reserve far more slots than we use.
-        // Release scratch before compacting, without an infallible reallocation.
+        // Release calendar storage before allocating the compact route copy.
         drop((rows, free, profiles, rivals));
         if routes.capacity() > routes.len() {
             // If the first spawn never waits, neither can a later one on
@@ -968,11 +960,12 @@ impl Trip<'_> {
 }
 
 impl DepartureWindows {
-    /// Prepare one `start` to `goal` trip without rerouting any fixed agent.
-    /// Each nonempty fixed track begins at tick zero and holds its final cell
-    /// from first arrival through `horizon`. Only positions matter, not IDs.
-    /// A cardinal move or wait costs one tick regardless of toll. Sharing a
-    /// cell or swapping across an edge is forbidden; following is legal.
+    /// Find all feasible spawns in `0..=horizon` without rerouting fixed agents.
+    /// Each fixed track must be nonempty, begin at tick zero and hold its
+    /// final cell from first arrival through `horizon`. IDs are ignored.
+    /// A cardinal move or wait takes one tick regardless of terrain cost.
+    /// Sharing a cell or swapping across an edge is forbidden; following is
+    /// legal. If `start == goal`, the courier must be able to stay from spawn.
     ///
     /// # Errors
     ///
@@ -1002,8 +995,8 @@ impl DepartureWindows {
         .prepare()
     }
 
-    /// Sorted disjoint inclusive spawn ranges. Gaps within the horizon are
-    /// proven misses. Adjacent ranges may use different routes. No allocation.
+    /// Iterates over sorted, disjoint inclusive spawn ranges without allocating.
+    /// Gaps are infeasible. Adjacent ranges may use different routes.
     pub fn ranges(&self) -> impl ExactSizeIterator<Item = DepartureRange> + '_ {
         self.bands.iter().map(|b| DepartureRange {
             first: b.first as usize,
@@ -1013,7 +1006,6 @@ impl DepartureWindows {
         })
     }
 
-    /// The route to take at this spawn and when it arrives.
     #[inline(always)]
     fn quote(&self, spawn: usize) -> Result<Option<(u32, usize)>, DepartureError> {
         if spawn > self.horizon as usize {
@@ -1054,9 +1046,10 @@ impl DepartureWindows {
         Ok(self.quote(spawn)?.map(|(_, arrival)| arrival))
     }
 
-    /// One earliest path, with no tie guarantee. Positions start at spawn,
-    /// include waits through first arrival and hold the last point implicitly
-    /// through the horizon. A miss returns `Ok(None)` without allocating.
+    /// One earliest path, with no tie guarantee. `path[0]` is the position
+    /// at `spawn`, not necessarily tick zero. The path includes waits through
+    /// first arrival and implicitly holds the goal through the horizon.
+    /// An infeasible spawn returns `Ok(None)` without allocating.
     /// Returns [`DepartureError::Horizon`] beyond the horizon or
     /// [`DepartureError::Allocation`] if output storage is refused. Retry on
     /// the same snapshot after freeing memory.
@@ -1131,7 +1124,7 @@ mod tests {
         assert_eq!(ranges(&book), [(0, 15, 11, 1)]);
         assert_eq!(book.path(8), Ok(Some(vec![p(0), p(0), p(0), p(1)])));
 
-        // The van parks on our goal, but its earlier collision still matters.
+        // A fixed collision takes precedence over an occupied destination.
         fixed[1].positions[0] = p(1);
         assert_eq!(
             DepartureWindows::prepare(&grid, &fixed, p(0), p(3), 16).unwrap_err(),
@@ -1191,8 +1184,8 @@ mod tests {
 
     #[test]
     fn alternating_gate_meets_the_same_budget() {
-        // A courier blocks the middle on every other tick. All work is charged
-        // even where it is skipped, so the last affordable shift is fixed.
+        // Alternating occupancy fragments the middle cell's calendar.
+        // Skipped dominance comparisons still count against the probe limit.
         let grid = Grid::try_from_rows(["...", "#.#", "#.#"]).unwrap();
         let bands = |horizon: usize| {
             let mut gate: Vec<_> = (0..=horizon - 2)

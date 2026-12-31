@@ -1,4 +1,5 @@
-//! Any-angle story-lab gates: hand-authored multi-query discrimination (Anya vs Theta*).
+//! Compare Anya path lengths with four-way A* hop counts on open and walled
+//! grids. Only the open queries require Theta* to match Anya's cost.
 
 use condor_grid::{AStar, AnyAnglePathfinder, Anya, Pathfinder, Point, SearchRequest, ThetaStar};
 use condor_harness::any_angle::load_any_angle_hand_authored_benchmark;

@@ -1,23 +1,19 @@
-//! Navmesh correctness, practical, discriminator, dynamic-update, and benchmark corpora.
+//! Navmesh query fixtures, routing witnesses, and dynamic availability traces.
 //!
-//! Private owner of embedded fixtures under `fixtures/navmesh/`. Materializes public
-//! `condor_navmesh` types plus harness-only oracle/expectation shapes
-//! (`DynamicNavmeshQueryExpectation`, `NavmeshDiscriminatorOracle`, …).
-//! The published runtime crate has no embedded repository corpus or
-//! [`CorpusError`] boundary — that stays here.
+//! The harness embeds conformance packs from `fixtures/navmesh/`. Loaders
+//! resolve portal cell IDs, validate the mesh, and check query outcomes.
+//! For path witnesses they check endpoints, walkability, and length within
+//! `1e-9` of the declared cost. They do not compute a shortest path.
 //!
 //! # Pack roles
 //!
 //! | Loader | Role |
 //! |--------|------|
-//! | `load_navmesh_fixture_pack` | Exact starter correctness |
-//! | `load_practical_navmesh_fixture_pack` | Productization / practical meshes |
-//! | `load_navmesh_exact_discriminator_pack` | Exactness discrimination seeds |
-//! | `load_dynamic_navmesh_update_trace_pack` | Dynamic portal update traces |
-//! | `load_navmesh_benchmark_pack_from_str` | Capture scenarios (bench supplies bytes) |
-//!
-//! Do not put Criterion estimate wiring here; `condor_bench::navmesh` owns the
-//! capture-facing load entry and fixture include.
+//! | [`load_navmesh_fixture_pack`] | Starter routing cases |
+//! | [`load_practical_navmesh_fixture_pack`] | Practical meshes |
+//! | [`load_navmesh_exact_discriminator_pack`] | Exactness cases and generator seeds |
+//! | [`load_dynamic_navmesh_update_trace_pack`] | Cell and portal updates |
+//! | [`load_navmesh_benchmark_pack_from_str`] | Connected queries supplied by `condor_bench::navmesh` |
 
 use std::collections::BTreeMap;
 
@@ -38,9 +34,7 @@ const DYNAMIC_UPDATE_MANIFEST: &str =
 const PRACTICAL_MANIFEST: &str = include_str!("../fixtures/navmesh/practical-conformance.toml");
 const EXACTNESS_MANIFEST: &str = include_str!("../fixtures/navmesh/exactness-discriminator.toml");
 
-/// Expected connectivity kind for dynamic navmesh fixture steps.
-///
-/// Mirrors [`NavmeshQueryResult`] variants using stable cell ids instead of indices.
+/// Connectivity or endpoint status from [`NavmeshQueryResult`], without cell indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DynamicNavmeshQueryOutcomeKind {
     Connected,
@@ -51,7 +45,8 @@ pub enum DynamicNavmeshQueryOutcomeKind {
 
 /// Fixture expectation for a dynamic navmesh connectivity query.
 ///
-/// Cell ids are optional for invalid-endpoint kinds and required for connected/no-path.
+/// Connected and no-path outcomes require both cell IDs. Invalid-endpoint
+/// outcomes retain neither ID.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicNavmeshQueryExpectation {
     pub kind: DynamicNavmeshQueryOutcomeKind,
@@ -100,7 +95,11 @@ impl DynamicNavmeshQueryExpectation {
         }
     }
 
-    /// Projects a live [`NavmeshQueryResult`] into id-stable fixture expectation form.
+    /// Resolves cell indices to stable IDs using the mesh that produced `result`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a result index is outside the supplied mesh's cell array.
     #[must_use]
     pub fn from_result(navmesh: &Navmesh, result: NavmeshQueryResult) -> Self {
         match result {
@@ -126,8 +125,8 @@ impl DynamicNavmeshQueryExpectation {
 
 /// One dynamic availability update plus expected raw and rebuilt query outcomes.
 ///
-/// `expected_raw_result` is after materialization without prepared indexing;
-/// `expected_rebuilt_prepared_result` is after a full prepared rebuild—parity is required.
+/// The loader checks each result against its own expectation: first on the
+/// materialized mesh, then after rebuilding the prepared index from that mesh.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshUpdateStep {
     pub step_id: String,
@@ -136,10 +135,7 @@ pub struct DynamicNavmeshUpdateStep {
     pub expected_rebuilt_prepared_result: DynamicNavmeshQueryExpectation,
 }
 
-/// Dynamic navmesh scenario: base mesh, query, initial disables, and ordered update steps.
-///
-/// Loaded from the embedded dynamic update pack; drives harness traces that prove
-/// availability changes flip connectivity and mark prepared data stale correctly.
+/// A fixed query replayed after each cumulative cell or portal availability change.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshUpdateTrace {
     pub trace_id: String,
@@ -177,7 +173,7 @@ pub struct DynamicNavmeshUpdateTracePack {
 /// Correctness oracle for a navmesh fixture (exact path witness or no-path).
 #[derive(Debug, Clone, PartialEq)]
 pub enum NavmeshFixtureOracle {
-    /// Known optimal (or witness) cost and polyline for exact-routing checks.
+    /// Walkable witness polyline and the cost expected from the solver.
     ExactPath {
         expected_cost: f64,
         witness_path: Vec<Point2>,
@@ -207,23 +203,23 @@ pub struct NavmeshFixturePack {
 /// Oracle assertion level for navmesh exactness discriminator fixtures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavmeshDiscriminatorOracleLevel {
-    /// Exact path shape and exact cost.
+    /// The fixture specifies both the path shape and cost.
     ExactPath,
-    /// Exact optimal cost; path shape may vary.
+    /// Only the cost is prescribed; equal-cost alternatives may differ in shape.
     ExactCost,
-    /// Reachability / no-path only.
+    /// No path or invalid endpoint, with no witness or cost.
     Reachability,
 }
 
 /// Correctness oracle for a navmesh discriminator fixture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum NavmeshDiscriminatorOracle {
-    /// Known optimal (or witness) cost and polyline for exact-routing checks.
+    /// The witness supplies the expected point sequence and cost.
     ExactPath {
         expected_cost: f64,
         witness_path: Vec<Point2>,
     },
-    /// Known optimal cost; witness path is a proof only.
+    /// The witness demonstrates the declared cost without prescribing a route.
     ExactCost {
         expected_cost: f64,
         witness_path: Vec<Point2>,
@@ -245,7 +241,9 @@ pub struct NavmeshDiscriminatorFixture {
     pub query: NavmeshQuery,
     pub oracle: NavmeshDiscriminatorOracle,
     pub oracle_level: NavmeshDiscriminatorOracleLevel,
+    /// Marks a case where the recorded TRA* cost exceeds the fixture cost by more than `1e-9`.
     pub tra_star_evidence: bool,
+    /// Frozen comparison cost from the manifest, not a fresh TRA* measurement.
     pub documented_tra_star_cost: Option<f64>,
 }
 
@@ -293,7 +291,7 @@ impl NavmeshBenchmarkScenario {
     }
 }
 
-/// Loads the embedded exact navmesh correctness fixture pack.
+/// Loads the starter routing cases from `starter-conformance.toml`.
 ///
 /// # Errors
 ///
@@ -302,7 +300,7 @@ pub fn load_navmesh_fixture_pack() -> Result<NavmeshFixturePack, CorpusError> {
     load_navmesh_fixture_pack_from_str(STARTER_MANIFEST)
 }
 
-/// Loads the practical/productization navmesh fixture pack.
+/// Loads the practical routing cases from `practical-conformance.toml`.
 ///
 /// # Errors
 ///
@@ -311,7 +309,7 @@ pub fn load_practical_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Corpu
     load_navmesh_fixture_pack_from_str(PRACTICAL_MANIFEST)
 }
 
-/// Loads the embedded exact-navmesh discriminator fixture pack.
+/// Loads `exactness-discriminator.toml`, including TRA* comparisons and generator seeds.
 ///
 /// # Errors
 ///
@@ -321,11 +319,12 @@ pub fn load_navmesh_exact_discriminator_pack() -> Result<NavmeshExactDiscriminat
     load_navmesh_exact_discriminator_pack_from_str(EXACTNESS_MANIFEST)
 }
 
-/// Loads the embedded dynamic navmesh update trace pack.
+/// Loads `dynamic-update-traces.toml` and replays each trace to check its expectations.
 ///
 /// # Errors
 ///
-/// Returns [`CorpusError`] when decoding or materialization fails.
+/// Returns [`CorpusError`] for malformed trace data, failed updates or rebuilds,
+/// or unexpected raw or prepared query results.
 pub fn load_dynamic_navmesh_update_trace_pack() -> Result<DynamicNavmeshUpdateTracePack, CorpusError>
 {
     load_dynamic_navmesh_update_trace_pack_from_str(DYNAMIC_UPDATE_MANIFEST)
@@ -393,10 +392,12 @@ fn load_navmesh_exact_discriminator_pack_from_str(
     })
 }
 
-/// Parses a bench-owned navmesh scenario manifest.
+/// Builds connected navmesh queries from a benchmark manifest supplied by `condor-bench`.
 ///
-/// Bench owns the bytes and reporting identity; harness owns shared
-/// materialization so correctness and capture use one parser.
+/// # Errors
+///
+/// Returns [`CorpusError`] for malformed or unsupported manifests, blank pack
+/// or scenario IDs, invalid meshes, or queries without connected endpoints.
 pub fn load_navmesh_benchmark_pack_from_str(
     manifest: &str,
 ) -> Result<NavmeshBenchmarkPack, CorpusError> {

@@ -1,18 +1,8 @@
-//! Private candidate contract: IDA* for static weighted 4-connected grids.
+//! Iterative-deepening A* (IDA*) candidate for weighted four-connected grids.
 //!
-//! **Hypothesis:** iterative-deepening A* with the family Manhattan heuristic
-//! reproduces the established A* path cost with O(path length) memory, useful
-//! where the open/closed arrays of A* are too heavy.
-//!
-//! **Non-negotiable behavior:** the same weighted cost model as
-//! [`super::astar::AStar`] (sum of entered-cell `traversal_cost`, Manhattan
-//! heuristic), identical optimal costs, standard invalid/found/no-path outcome,
-//! and budget enforcement counting cumulative node visits across thresholds.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route
-//! (`just test-fast grid_core`, `just clippy-target grid_core`); promotion
-//! requires cost parity against the A* baseline plus memory evidence. This
-//! remains private: no feature, fixture, target, or separate harness route.
+//! Each depth-first pass bounds entry cost so far plus Manhattan distance.
+//! The recursion stack and cycle checks cover the current path, not a
+//! grid-wide set of visited cells.
 
 use crate::{
     grid::Grid,
@@ -21,11 +11,10 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: weighted iterative-deepening A*.
+/// Searches for a minimum-cost path in [`Grid::neighbors4`] order.
 ///
-/// Cost model: sums per-cell `traversal_cost` on 4-connected edges with a
-/// Manhattan heuristic, matching [`super::astar::AStar`]. Optimal, with
-/// path-length-bounded memory in exchange for threshold re-expansion.
+/// Visits accumulate across passes. Every recursive call checks the budget
+/// before testing the threshold or goal, including calls pruned immediately.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct IterativeDeepeningAStar;
 

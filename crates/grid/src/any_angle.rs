@@ -1,16 +1,13 @@
-//! Any-angle grid search contracts for continuous endpoints on a blocked [`Grid`].
+//! Euclidean paths between grid vertices, with turns at visible waypoints.
 //!
-//! [`AnyAnglePathfinder`] implementations run one Euclidean search between mutually
-//! visible grid vertices. Invalid endpoints return [`AnyAngleSearchError`]; valid
-//! but disconnected endpoints return [`SearchOutcome::NoPath`]. Use [`crate::ThetaStar`],
-//! [`crate::LazyThetaStar`], or the curated [`crate::Anya`] entrypoint for one query;
-//! use [`crate::PreparedAnyAngleGrid`] when many exact queries share one static map.
-//! Geometry helpers and exact-oracle internals stay private to this owner crate.
+//! [`crate::ThetaStar`] and [`crate::LazyThetaStar`] extend local moves with
+//! line-of-sight shortcuts. [`crate::Anya`] searches the visibility graph over
+//! all grid vertices; [`crate::PreparedAnyAngleGrid`] stores it for repeated
+//! queries. [`shortcut_waypoints`] only removes stops from an existing route.
 
 mod bends;
 pub use bends::{ShortcutError, WaypointShortcut, shortcut_waypoints};
 
-/// Private continuous-on-grid geometry helpers (LOS, vertex snap, edge costs).
 pub(crate) mod geometry;
 
 use std::{error::Error, fmt};
@@ -24,20 +21,22 @@ use crate::{
 
 /// Start and goal endpoints for an any-angle grid search.
 ///
-/// Validity (grid-aligned free vertices) is checked at search time, not construction.
-/// Optional [`SearchBudget`] caps expansions and/or wall-clock time; default is unlimited.
+/// At search time, each coordinate must be finite, nonnegative and within
+/// `1e-9` of an integer. The snapped vertex may lie on the outer boundary
+/// (`0..=width`, `0..=height`) or touch only blocked cells.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnyAngleSearchRequest {
-    /// Continuous-space start (canonicalized to a grid vertex at search time).
+    /// First vertex of the route, before snapping.
     pub start: Point2,
-    /// Continuous-space goal (canonicalized to a grid vertex at search time).
+    /// Last vertex of the route, before snapping.
     pub goal: Point2,
-    /// Optional expansion / wall-clock caps for this query (default unlimited).
+    /// Expansion and time limits for [`AnyAnglePathfinder::search`], unlimited
+    /// by default. Prepared queries and [`crate::Anya::inspect`] ignore them.
     pub budget: SearchBudget,
 }
 
 impl AnyAngleSearchRequest {
-    /// Pairs continuous start and goal with an unlimited budget; validity is checked at search time.
+    /// Creates an unlimited request without validating the endpoints.
     #[must_use]
     pub fn new(start: Point2, goal: Point2) -> Self {
         Self {
@@ -55,7 +54,10 @@ impl AnyAngleSearchRequest {
     }
 }
 
-/// Non-empty polyline in grid coordinates with Euclidean traversal cost.
+/// Non-empty polyline in grid coordinates with a stored traversal cost.
+///
+/// Neither constructor checks grid bounds or line of sight. Search results
+/// use the Euclidean length of the polyline, independent of cell costs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyAnglePath {
     points: Vec<Point2>,
@@ -148,29 +150,25 @@ impl AnyAnglePath {
     }
 }
 
-/// Work counters from an any-angle search (algorithm-defined node visits).
-///
-/// Semantics of `visited_nodes` vary by solver (vertex pops vs interval states vs
-/// settled VG nodes) and must not be compared across algorithms without care.
+/// Solver-specific work counts for a completed query.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct AnyAngleSearchStats {
-    /// Nodes the solver counts as expanded or settled (see algorithm docs).
+    /// Counted frontier pops for the Theta* solvers or settled visibility-graph
+    /// vertices for Anya and prepared searches. Direct returns count one visit.
     pub visited_nodes: usize,
 }
 
 /// Invalid any-angle search request or budget hard stop.
 ///
-/// Unreachable but valid endpoints produce
-/// [`SearchOutcome::NoPath`], not these variants. Budget exhaustion does not
-/// prove unreachability.
+/// Budget exhaustion stops the search without establishing reachability.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AnyAngleSearchError {
-    /// Start is not a valid free-space position on the grid.
+    /// The start does not snap to an in-bounds grid vertex.
     InvalidStart { point: Point2 },
-    /// Goal is not a valid free-space position on the grid.
+    /// The goal does not snap to an in-bounds grid vertex.
     InvalidGoal { point: Point2 },
-    /// Caller search budget was exhausted before found/no-path completed.
+    /// An expansion or time limit stopped the search before completion.
     BudgetExhausted(BudgetExhausted),
 }
 
@@ -186,11 +184,10 @@ impl fmt::Display for AnyAngleSearchError {
 
 impl Error for AnyAngleSearchError {}
 
-/// Validated result of an any-angle search.
+/// Separates completed searches from endpoint and budget errors.
 pub type AnyAngleSearchResult =
     Result<SearchOutcome<AnyAnglePath, AnyAngleSearchStats>, AnyAngleSearchError>;
 
-/// Builds a successful found outcome for owner-crate solvers.
 pub(crate) const fn found(path: AnyAnglePath, visited_nodes: usize) -> AnyAngleSearchResult {
     Ok(SearchOutcome::found(
         path,
@@ -198,7 +195,6 @@ pub(crate) const fn found(path: AnyAnglePath, visited_nodes: usize) -> AnyAngleS
     ))
 }
 
-/// Builds a completed no-path outcome (valid endpoints, no route).
 pub(crate) const fn not_found(visited_nodes: usize) -> AnyAngleSearchResult {
     Ok(SearchOutcome::no_path(AnyAngleSearchStats {
         visited_nodes,
@@ -219,21 +215,21 @@ impl SearchVisitStats for AnyAngleSearchStats {
     }
 }
 
-/// Online any-angle algorithm entrypoint for static blocked grids.
+/// Searches a grid without retaining a prepared graph between queries.
 ///
-/// Implementations search continuous coordinates with Euclidean edge costs between
-/// mutually visible points (v0 no-corner-cut LOS, e.g. [`has_line_of_sight`]).
-/// Invalid endpoints or exhausted [`SearchBudget`] return [`AnyAngleSearchError`];
-/// unreachable but valid endpoints return [`SearchOutcome::NoPath`]. Prefer prepared
-/// any-angle for repeated queries.
+/// Each returned leg must satisfy [`has_line_of_sight`]. The Theta* solvers
+/// require an open cell for local moves, so they can return
+/// [`SearchOutcome::NoPath`] even when the visibility graph has a route.
 pub trait AnyAnglePathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
-    /// Runs one any-angle search on `grid` for `request`.
+    /// Returns a non-empty path or [`SearchOutcome::NoPath`] for this solver.
     ///
-    /// Returns `Err` for invalid endpoints or exhausted budgets, `Ok(NoPath)` when
-    /// no route exists, and `Ok(Found)` with a non-empty polyline when a route is found.
+    /// # Errors
+    ///
+    /// Returns [`AnyAngleSearchError`] for invalid endpoints or an exhausted
+    /// budget. The built-in solvers check limits after each counted non-goal visit.
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult;
 }
 
@@ -245,9 +241,10 @@ pub const fn budget_error(reason: BudgetExhausted) -> AnyAngleSearchError {
 
 /// Returns whether `start` and `end` are mutually visible on `grid`.
 ///
-/// Coordinates are canonicalized to grid vertices. The check walks the crossed
-/// cells one by one. It follows the same no-corner-cut contract as the exact
-/// oracle but shares no visibility code with it.
+/// Returns `false` for invalid [`AnyAngleSearchRequest`] endpoints. A segment
+/// may follow a grid line even between two blocked cells, but may not enter
+/// a blocked cell's interior. A sloped segment may start or end at a diagonal
+/// pinch (two opposite blocked cells), but may not pass through it.
 #[must_use]
 pub fn has_line_of_sight(grid: &Grid, start: Point2, end: Point2) -> bool {
     geometry::sampling_segment_is_legal(grid, start, end)

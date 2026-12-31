@@ -1,9 +1,8 @@
-//! Optional connected-component index for walkable cells on a [`Grid`].
+//! Four-way connected components of open cells on a [`Grid`].
 //!
-//! [`Grid::index_reachability`] builds it with the same 4-connected neighborhood as
-//! online search, letting solvers reject a valid but disconnected pair before their
-//! own work begins. It is an optimization only: rebuild it after a walkability edit,
-//! or omit it when queries are too sparse to justify preprocessing.
+//! [`Grid::index_reachability`] caches the index and drops it when walkability
+//! changes. [`GridReachabilityIndex::from_grid`] instead returns an independent
+//! snapshot. Neither uses entry costs.
 
 use super::{Cell, Grid};
 use crate::Point;
@@ -41,7 +40,7 @@ fn uf_union(parent: &mut [u32], a: u32, b: u32) {
     }
 }
 
-/// Maps each walkable cell to a 4-connected component id for cheap reachability.
+/// Labels open cells by component for constant-time connectivity checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridReachabilityIndex {
     width: usize,
@@ -59,7 +58,8 @@ impl GridReachabilityIndex {
     ///
     /// # Panics
     ///
-    /// Panics if the grid has more horizontal runs of open cells than `u32` can number.
+    /// Panics if a horizontal run index exceeds `u32::MAX`. The number of
+    /// components must also fit in `u32`.
     #[must_use]
     pub fn from_grid(grid: &Grid) -> Self {
         let width = grid.width();
@@ -178,7 +178,8 @@ impl GridReachabilityIndex {
         }
     }
 
-    /// Returns the component id for a walkable in-bounds cell; blocked and OOB cells return `None`.
+    /// Returns the component ID, or `None` for blocked or out-of-bounds cells.
+    /// IDs start at zero in order of each component's first row-major cell.
     #[must_use]
     pub fn component_id(&self, point: Point) -> Option<u32> {
         if point.x >= self.width || point.y >= self.height {

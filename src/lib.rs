@@ -1,70 +1,57 @@
 #![forbid(unsafe_code)]
 //! # Condor
 //!
-//! Condor is a pathfinding library with explicit public entrypoints for grids,
-//! polygonal scenes, repeated polygonal queries, navmesh routing, and
-//! replanning lanes.
+//! Find routes on tile maps, around polygonal obstacles or across a navmesh.
+//! Start with [`AStar`] for a four-way grid or use [`SolverPortfolio`] to look
+//! up a solver for your map and movement rules.
 //!
-//! The published package is `condor-for-games`; the Rust library name is
-//! `condor` (`cargo add condor-for-games --rename condor`). This crate is the
-//! **public facade**: it curates feature-gated re-exports from owner crates
-//! (`core`, `geometry`, `grid`, `navmesh`) and owns a small set of root contracts
-//! ([`solver_portfolio`], polygonal pack adapters, artifact error types).
-//! Application code should depend on `condor`, not on implementation crates
-//! directly.
+//! # Choose a map and a request
 //!
-//! Start with [`SolverPortfolio`] if you want the current recommended surface
-//! for a problem model, then move to the concrete solver or workflow type for
-//! that model. Project support catalogs, capture reports, and readiness
-//! checklists live outside this curated import surface.
-//!
-//! # Problem models
-//!
-//! | Model | Build and query with | How it relates to the other lanes |
+//! | Map | Request and solver trait | Path |
 //! | --- | --- | --- |
-//! | Discrete grid | [`Grid`], [`SearchRequest`], [`Pathfinder`] | Cell-based static, any-angle, prepared, replanning, and MAPF work |
-//! | Continuous free space | [`PolygonScene`], [`PolygonSearchRequest`], [`PolygonPathfinder`] | Uses world-coordinate [`Point2`] values and Euclidean polyline paths |
-//! | Navmesh | [`Navmesh`], [`NavmeshPathfinder`], [`PreparedNavmeshBuilder`] | Reuses the continuous `Point2` / polygon-path vocabulary over convex cells and portals |
-//! | Shared outcome | [`SearchOutcome`] | Online searches distinguish invalid requests (`Err`) from computed found/no-path outcomes with stats |
-//! | Search budget | [`SearchBudget`] on online requests | Optional `max_expansions` / `max_duration`; default unlimited; exhaustion is `Err`, not no-path |
+//! | [`Grid`] | [`SearchRequest`], [`Pathfinder`] | Four-way steps between cells |
+//! | [`Grid`] | [`AnyAngleSearchRequest`], [`AnyAnglePathfinder`] | Straight segments between visible grid vertices |
+//! | [`PolygonScene`] | [`PolygonSearchRequest`], [`PolygonPathfinder`] | A polyline around obstacles in world coordinates |
+//! | [`Navmesh`] | [`NavmeshQuery`], [`NavmeshPathfinder`] | A polyline through cells connected by portals |
 //!
-//! The grid and continuous/navmesh lanes deliberately use their own request and
-//! path types. Choose the model that matches the caller's world representation;
-//! [`SolverPortfolio`] maps that choice to the endorsed public entrypoint.
+//! A completed [`SearchOutcome`] includes statistics even when the solver
+//! returns no route. An invalid request or exhausted [`SearchBudget`] returns
+//! an error. Neither tells you whether the destination is reachable.
 //!
 //! # Features
 //!
-//! | Feature | Surface |
+//! | Feature | What it enables |
 //! | --- | --- |
-//! | `grid` | Grids, static search, ranked routes, turn budgets, backup routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, door visits, route pins, toll windows and shared-goal routing |
-//! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
-//! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
+//! | `grid` | Tile maps, any-angle search, reusable maps, route alternatives, edit previews, replanning and multi-agent scheduling |
+//! | `polygonal` | Polygonal scenes, visibility graphs, fixed-source shortest-path maps and scene packs |
+//! | `navmesh` | Cells, portals, corridor routing and availability updates (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
 //! | `full` | All of the above (**default**) |
 //!
 //! # Add Condor to an application
 //!
-//! Give the dependency the library name so application code can use
-//! `condor::{AStar, Grid, ...}` directly:
+//! Add the `condor-for-games` package under its Rust library name, `condor`:
 //!
 //! ```bash
 //! cargo add condor-for-games --rename condor
 //! ```
+//!
+//! This enables `full` by default. For a grid-only build, use this dependency instead:
 //!
 //! ```toml
 //! [dependencies]
 //! condor = { package = "condor-for-games", version = "0.7.2", default-features = false, features = ["grid"] }
 //! ```
 //!
-//! Omit the feature settings when you want Condor's complete curated surface;
-//! `full` is the default.
+//! Sections marked **checkout only** describe APIs in the repository that
+//! the published `0.7.2` package does not include.
 //!
 //! # Examples
 //!
-//! Choose an endorsed surface for a problem model. The catalog is always
-//! available; calling `Polyanya` requires the `polyanya` feature. For repeated
-//! queries, `PolyanyaBuilder` reuses the mesh indexes for exact search.
-//! `TRAStarBuilder` optimizes within a chosen corridor instead.
+//! Look up a solver without running a search. The catalog works with any
+//! feature set. Calling `Polyanya` requires the `polyanya` feature. For
+//! repeated queries, `PolyanyaBuilder` reuses the mesh indexes to search
+//! across corridors. `TRAStarBuilder` refines a route within one corridor.
 //!
 //! ```
 //! use condor::{SolverPortfolio, SolverUseCase};
@@ -120,16 +107,16 @@
 //! [`AllOptimalPaths::enumerate`] returns up to `max_paths` walks (default
 //! 64), all at that price. It follows predecessors depth first from the goal
 //! in `+y`, `-y`, `+x`, `-x` order. A full list may be a prefix: compare its
-//! length with the exact count as in `examples/courier_walks.rs`. A zero cap
-//! validates endpoints then gives `NoPath` without searching. Output costs
-//! memory and time but no extra visits. See [`OptimalPathCountResult`] and
+//! length with an unsaturated count as in `examples/courier_walks.rs`. A zero
+//! cap validates endpoints then gives `NoPath` without searching. Copying paths
+//! adds no visits but can hit the deadline. See [`OptimalPathCountResult`] and
 //! [`AllOptimalPathsResult`].
 //!
 //! ## Count routes by exact fare (`grid`, checkout only)
 //!
 //! [`FareMenu::count`] counts ordered four-way routes without repeated tiles
-//! at the minimum `u128` fare and each of the next eight fares. Pay for every
-//! entry after the free start. Only `FareCount::Exact(0)` rules out a fare.
+//! at the minimum `u128` fare and each integer price through `minimum + 8`.
+//! The start is free. Only `FareCount::Exact(0)` rules out a fare.
 //! [`FareCount::AboveCap`] means strictly more than the per-fare cap, even at
 //! zero or `u128::MAX`. `Ok(None)` proves disconnection. [`FareError`] reports
 //! invalid endpoints, insufficient storage or exhausted work without partial
@@ -153,8 +140,9 @@
 //!
 //! [`YenKShortest::k_shortest`] returns up to `k` distinct loopless routes
 //! in price order. The first matches unlimited [`Dijkstra`] steps and cost.
-//! A shared [`SearchBudget`] can stop the whole request. Only the reported
-//! visit count saturates at `usize::MAX`. Routes above that price are skipped.
+//! A shared [`SearchBudget`] can stop the whole request. The reported visit
+//! count saturates at `usize::MAX` and includes replayed visits for reused
+//! forks. The solver skips routes whose total price exceeds `usize::MAX`.
 //! With `k = 0`, valid endpoints yield `NoPath` without a search.
 //! See [`KShortestPathsResult`] and `examples/patrol_routes.rs`.
 //!
@@ -208,11 +196,9 @@
 //! reports invalid input or refusal without partial output. Rerun after
 //! edits. See `examples/door_cuts.rs`.
 //!
-//! ## Preview a fixed four-way trip (`grid`)
+//! ## Preview a fixed four-way trip (`grid`, checkout only)
 //!
-//! These previews are available in this checkout, not in the released
-//! `condor-for-games` 0.7.2. Preparation takes time and memory. Reuse the
-//! prepared instance across proposals for the same trip.
+//! Prepare the trip once and reuse it across independent proposals.
 //!
 //! Choose [`DoorAtlas`] for an owned snapshot and a complete list of door
 //! states in construction order. It matches unlimited [`AStar`] steps and
@@ -338,7 +324,9 @@
 //!
 //! ## Online search budgets
 //!
-//! Cap expansions or wall-clock time on any online search request:
+//! Set an expansion limit, an elapsed-time limit or both. Solvers check
+//! budgets during the search, so a deadline does not bound total call time.
+//! Here the expansion limit stops A* before it can reach the goal:
 //!
 //! ```
 //! use condor::{AStar, Grid, Pathfinder, Point, SearchBudget, SearchRequest};
@@ -350,67 +338,47 @@
 //! assert!(matches!(error, condor::GridSearchError::BudgetExhausted(_)));
 //! ```
 
-/// Shared search-budget types used across problem models (owner: core).
 pub use condor_core::{BudgetExhausted, BudgetWatch, SearchBudget};
 
 #[cfg(any(feature = "grid", feature = "navmesh"))]
 pub mod algorithms;
 #[cfg(feature = "grid")]
 pub mod any_angle;
-/// Continuous free-space geometry substrate and walkability primitives (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::continuous;
-/// Artifact and pack-boundary error types owned by the facade.
 #[cfg(feature = "polygonal")]
 pub mod error;
-/// Multi-agent same-goal flow-field amortization (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::flow_field;
-/// Discrete grid storage and cell model (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::grid;
-/// Hierarchical abstract-grid layers for multi-level search (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::hierarchical;
-/// Multi-agent pathfinding starter surface (owner: grid).
 #[cfg(feature = "grid")]
 pub mod mapf;
-/// Navmesh substrate and pathfinder re-exports (owner: navmesh).
 #[cfg(feature = "navmesh")]
 pub mod navmesh;
-/// Grid path reconstruction and cost types (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::path;
-/// Integer grid coordinates (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::point;
-/// Native Polyanya navmesh pathfinder (owner: navmesh, feature-gated).
 #[cfg(feature = "polyanya")]
 pub mod polyanya;
-/// Continuous polygonal pack adapters and scene pathfinder surface (owner: geometry + facade packs).
 #[cfg(feature = "polygonal")]
 pub mod polygonal;
-/// Prepared any-angle visibility graphs over grids (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::prepared_any_angle;
-/// Preprocessed static grid search substrates (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::preprocessed_grid;
-/// Incremental and interpolated grid replanning contracts (owner: grid).
 #[cfg(feature = "grid")]
 pub mod replanning;
-/// Continuous shortest-path maps for fixed-source polygonal queries (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::shortest_path_map;
-/// Online grid search traits and request/result contracts (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::search;
-/// Endorsed solver recommendations keyed by problem model / use case.
 pub mod solver_portfolio;
-/// Topological fracture search for continuous free space (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::topological_fracture_search;
-/// Visibility-graph exact polygonal shortest paths (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::visibility_graph;
 
@@ -571,7 +539,6 @@ pub use search::{
     GridSearchError, Pathfinder, SearchOutcome, SearchPathCost, SearchRequest, SearchResult,
     SearchStats, SearchVisitStats,
 };
-// SearchBudget / BudgetExhausted / BudgetWatch are re-exported unconditionally above.
 #[cfg(feature = "polygonal")]
 pub use shortest_path_map::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,

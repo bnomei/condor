@@ -1,5 +1,6 @@
-//! Anonymous parking through one packed door. Priorities and inclusive dates
-//! belong to physical bays, not couriers. Cardinal hops cost one, waits zero.
+//! Anonymous parking through a single exit from a fully occupied room. Each
+//! bay has an inclusive deadline and a weight applied to its final occupant's
+//! arrival tick. Interior shifts and exterior routes share one launch per tick.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -28,7 +29,9 @@ struct Room {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Movement {
+    // Keep the minimum hop count computed without deadlines. Waits add no hops.
     Minimum,
+    // Detours are allowed; the number of moves does not break price ties.
     Free,
 }
 
@@ -64,10 +67,9 @@ struct Shift {
 
 const NONE: u16 = u16::MAX;
 
-// Table prices are whole numbers held in floats: minima and sums run several
-// at a time on baseline x86, and infinity needs no separate test. Every sum is
-// below 2^51 on an accepted board, so f64 is exact. When the weights keep it
-// within 2^24, f32 is exact too and halves the table.
+// Table prices are integers; infinity marks an infeasible entry. The bound
+// in `interior` selects f32 only through 2^24, where every integer is exact.
+// With at most seven holes and 2^14 cells, the bound is below 2^52 for f64.
 trait Price: Copy + PartialOrd + std::ops::Add<Output = Self> {
     const FAR: Self;
     fn new(price: u64) -> Self;
@@ -95,7 +97,7 @@ impl Price for f64 {
 }
 
 const LANES: usize = 8;
-// Rounds of settling passes before the rest is settled by price.
+// Alternating edge sweeps before switching to a priority queue.
 const PASSES: usize = 3;
 
 const CHOOSE: [[usize; 8]; 8] = {
@@ -184,8 +186,8 @@ impl Floor {
     }
 }
 
-// Retained bays that shift for the same vacancies. A set never crosses
-// another, and a set inside another comes first.
+// Retained bays with the same set of descendant vacancies share their last
+// shift. In a tree these sets are disjoint or nested, with subsets first.
 struct Post {
     past: usize,
     weight: u64,
@@ -198,10 +200,10 @@ impl Post {
     }
 }
 
-// The lowest slots that `half` takes in any cheapest order of the whole set,
-// or None when every order is late.
+// Smallest slot mask assigned to `half` among minimum-price orders of `set`,
+// or None if every order misses a deadline.
 fn lowest_slots(posts: &[Post], set: usize, slots: usize, half: usize) -> Option<usize> {
-    // The bays whose last vacancy i is, once those in `done` are filled.
+    // Charge a bay when i completes its set of descendant vacancies.
     let pay = |done: usize, i: usize, tick: usize| {
         let mut posts = posts.iter().filter(|p| p.past >> i & 1 == 1);
         let closed = posts.by_ref().take_while(|p| p.past & set & !done == 0);
@@ -225,8 +227,8 @@ fn lowest_slots(posts: &[Post], set: usize, slots: usize, half: usize) -> Option
     if best[set] == u64::MAX {
         return None;
     }
-    // Walk every cheapest order back at once, latest slot first, and keep only
-    // those that leave a slot to the others whenever one does.
+    // Backtrack minimum-price orders from the highest bit. Assign that slot
+    // to `half` only if every remaining order requires it.
     let mut taken = 0;
     let mut front = 1u128 << set;
     for slot in (0..7).rev().filter(|s| slots >> s & 1 == 1) {
@@ -440,9 +442,8 @@ impl<'a, P: Price> Prices<'a, P> {
         table
     }
 
-    // Every path alternates runs toward and away from the door. One pass
-    // settles a whole run, and most rows need only a few. Minimum only ever
-    // moves toward the door.
+    // Edges are ordered by distance from the door. One reverse sweep covers
+    // all shortest routes toward it. Detours can require both directions.
     fn settle<const L: usize>(
         &self,
         cells: &mut [[P; L]],
@@ -467,8 +468,8 @@ impl<'a, P: Price> Prices<'a, P> {
         }
     }
 
-    // A cheap way out that keeps turning would cost a pass per turn. Settle
-    // what is left by price instead, starting from cells that still help.
+    // The sweep limit is not a detour limit. Propagate remaining price
+    // improvements through the heap until no neighbor can improve.
     fn finish<const L: usize>(
         &self,
         cells: &mut [[P; L]],
@@ -493,7 +494,7 @@ impl<'a, P: Price> Prices<'a, P> {
         }
     }
 
-    // Neighbors that one more shift along y may serve.
+    // In Minimum mode only neighbors closer to the door are eligible.
     fn next(&self, y: usize) -> impl Iterator<Item = usize> + use<P> {
         let bound = match self.mode {
             Movement::Minimum => y,
@@ -505,8 +506,8 @@ impl<'a, P: Price> Prices<'a, P> {
             .take_while(move |x| *x < bound)
     }
 
-    // Follow the cheapest plan and raise each cell to its latest slot. The
-    // trace certifies dates, not a safe execution order. Its paths may
+    // Recover the latest shift per cell from the minimum-price trace. These
+    // are deadline constraints, not an execution order: traced paths may
     // disagree about predecessors or use a hole as a transit vertex.
     fn limits(&self, tree: &mut [Shift]) -> Option<u64> {
         let full = (1 << self.m) - 1;
@@ -532,7 +533,7 @@ impl<'a, P: Price> Prices<'a, P> {
                 mark(v);
             }
             if !h.is_power_of_two() {
-                // Ties go to the lowest halves.
+                // Break ties by hole mask, then slot mask, both ascending.
                 let halves = subsets(h).flat_map(|a| subsets(slots).map(move |b| (a, b)));
                 let mut halves = halves.filter(|(a, b)| a.count_ones() == b.count_ones());
                 let (a, b) = halves
@@ -544,9 +545,7 @@ impl<'a, P: Price> Prices<'a, P> {
         price.map(P::whole)
     }
 
-    // Settle one row as far as the given cell, recording the order that decides
-    // between equal prices. Ties go to the lower cell on the board, not to our
-    // own numbering.
+    // Equal prices leave the heap in grid index order, not BFS order.
     fn trace(&self, slots: usize, to: usize, row: &mut [P], from: &mut Vec<u16>) {
         from.clear();
         from.resize(self.floor.cells.len(), NONE);
@@ -575,8 +574,8 @@ impl<'a, P: Price> Prices<'a, P> {
     }
 }
 
-// The route to one platform while the `closed` platforms are walls. Its cells
-// include the platforms in `through`; `depth` is NONE when there is no route.
+// Route to one exterior bay with `closed` bays blocked. `through` includes
+// every bay on the route; `depth` is NONE if the destination is unreachable.
 #[derive(Clone, Copy)]
 struct Launch {
     depth: u16,
@@ -594,9 +593,9 @@ impl Default for Launch {
     }
 }
 
-// The cheapest order that fills one set of platforms, then where its routes
-// to the remaining ones are kept. A set that no order can complete has no
-// price, and `last` names an open platform that it already lost.
+// Minimum-price launch order for a set of exterior bays. `routes` is a cache
+// index, OPEN before expansion or LOST if an open bay cannot be served.
+// `last` identifies that bay for LOST, otherwise the final launch for backtracking.
 #[derive(Clone, Copy)]
 struct Plan {
     price: u64,
@@ -607,8 +606,7 @@ struct Plan {
 const OPEN: u8 = u8::MAX;
 const LOST: u8 = u8::MAX - 1;
 
-// Breadth-first search outside the door. It resets only the cells it reached
-// and stops at the last wanted platform.
+// Exterior BFS reuses its queue to reset only previously reached cells.
 struct Flood {
     cells: Vec<Spot>,
     queue: Vec<u16>,
@@ -617,7 +615,7 @@ struct Flood {
 
 #[derive(Clone, Copy)]
 struct Spot {
-    // One bit for a platform, or PACKED.
+    // One bit for an exterior bay, PACKED for an interior cell, zero for transit.
     mark: u8,
     through: u8,
     parent: u16,
@@ -643,7 +641,7 @@ impl Flood {
         }
     }
 
-    // No route enters a platform whose neighbors are all walls.
+    // The door is the only packed neighbor that can supply a launch.
     fn sealed(&self, room: &Room, goal: usize, closed: usize) -> bool {
         let walls = PACKED | closed as u8;
         let mut sealed = true;
@@ -723,7 +721,6 @@ fn leave(cell: &mut u16) -> Result<u16, Failure> {
     }
 }
 
-// Offer each step's price in order and report whether any helped.
 fn pass<P: Price, const L: usize>(
     cells: &mut [[P; L]],
     charge: &[P],
@@ -744,9 +741,9 @@ fn pass<P: Price, const L: usize>(
 }
 
 impl Room {
-    /// Minimize weighted first parking times. Minimum fixes the undated
-    /// movement minimum; Free imposes no movement cap or secondary objective.
-    /// Only Ok(None) proves a miss at the requested dates and movement rule.
+    // Minimize the sum of weighted parking ticks under the movement rule.
+    // `Ok(None)` denotes a scheduling miss; unsupported layouts, resource
+    // limits and failed schedule checks are separate errors.
     fn solve(&self, mode: Movement) -> Result<Option<Schedule>, Failure> {
         let n = self.grid.cell_count();
         if self.packed.len() != n
@@ -793,12 +790,14 @@ impl Room {
         if floor.cells.len() != packed {
             return Err(Failure::Unsupported);
         }
-        // The accepted size is a contract. It counts every cell, not storage.
+        // Charge each equal-size hole/slot mask pair against the whole grid,
+        // including walls, even when the table stores fewer cells.
         let m = holes.len();
         let rows: usize = CHOOSE[m][1..].iter().map(|c| c * c).sum();
         let fits = rows <= (1 << 20) / n;
-        // The door shifts in every slot, so its date needs no search. A miss
-        // outside still comes before the size limit.
+        // A retained door bay gets its final occupant at tick m. If the
+        // table exceeds the budget, exterior infeasibility still takes
+        // precedence over reporting the limit.
         let root = self.bays[self.door].map_or(Some(0), |b| b.price(m));
         if fits && root.is_none() {
             return Ok(None);
@@ -872,9 +871,9 @@ impl Room {
                     break;
                 }
             }
-            // A platform that is cut off, late or a detour away only gets
-            // worse as others fill, so no order completes this set or any
-            // later one that still leaves it open.
+            // Later launches cannot shorten a route or leave earlier.
+            // An unreachable or late bay therefore rules out every superset
+            // leaving it open, as does a required detour in Minimum mode.
             let sealed = |j: &usize| flood.sealed(self, goals[*j], mask);
             hopeless = hopeless.or_else(|| bits(lost).find(sealed));
             let mut offers = [0; 7];
@@ -917,8 +916,8 @@ impl Room {
         if price == u64::MAX {
             return None;
         }
-        // Collect the launches last first. The latest search may still hold
-        // the last ones, and one repeat serves all that share its walls.
+        // Backtrack in reverse launch order. Routes with the same blocked
+        // bays can share one BFS predecessor tree.
         let mut steps = Vec::with_capacity(m);
         let mut mask = full;
         while mask != 0 {
@@ -951,9 +950,8 @@ impl Room {
     // Its price at x excludes x. Split there, or share another edge: the next
     // cell is charged once at the latest slot, not once per vacancy.
     //
-    // Only packed cells can carry a price, so a row spans just those, and the
-    // table keeps prices alone. The few rows on the optimal trace are rebuilt
-    // with their choices afterwards.
+    // The table stores only prices for packed cells. Reconstruction computes
+    // predecessors only for rows selected by the trace.
     fn interior(
         &self,
         root: u64,
@@ -968,7 +966,8 @@ impl Room {
                 paths: Vec::new(),
             }));
         }
-        // No table entry, sum of halves or further step exceeds this.
+        // Bound the price of up to m routes plus one further step. Each
+        // route can charge the packed bays at most m ticks of weight each.
         let bays = floor
             .cells
             .iter()
@@ -1037,17 +1036,15 @@ impl Room {
         Ok(Some(Order { price, paths }))
     }
 
-    // Every vacancy on a line shares the only way out. Whatever the slots, a
-    // cell shifts at least once for each vacancy past it, so filling the
-    // farthest first is cheapest and earliest at every cell together. Shifts
-    // never widen away from the door either, so the table's tree serves the
-    // same order, whichever equal price its trace followed.
+    // On a line each bay must shift once per vacancy beyond it. Processing
+    // the farthest vacancies first puts those shifts in consecutive slots
+    // starting at tick one, minimizing each bay's last shift.
     fn queue(&self, mut price: u64, m: usize, floor: &Floor) -> Option<Order> {
         let mut paths = Vec::with_capacity(m);
         for (depth, cell) in floor.cells.iter().enumerate().rev() {
             match self.bays[usize::from(cell.at)] {
                 None => paths.push(floor.cells[..=depth].iter().map(|c| c.at).collect()),
-                // The door is in the opening price.
+                // The initial price already includes the door.
                 Some(bay) if depth > 0 && !paths.is_empty() => price += bay.price(paths.len())?,
                 Some(_) => (),
             }
@@ -1055,13 +1052,10 @@ impl Room {
         Some(Order { price, paths })
     }
 
-    // Without a cycle every way out is fixed, so only the filling order is
-    // open. A bay shifts for the last time with the last vacancy past it.
-    //
-    // Among equal prices, the table's trace splits off the lowest set of
-    // vacancies it can, then gives it the lowest slots. Sets that shift one
-    // charging bay cannot split above it, which leaves the lowest of those
-    // sets and the slots it takes in some cheapest order.
+    // A tree fixes every route to the door. Group bays by descendant vacancy
+    // set, summing weights and taking the earliest deadline for the shared
+    // last shift. Resolve equal prices by the lowest eligible vacancy mask,
+    // then its lowest slot mask, as in the general table trace.
     fn branches(&self, root: u64, holes: &[usize], floor: &Floor) -> Option<Order> {
         let m = holes.len();
         let up = |v: usize| usize::from(floor.cells[v].near[0]);
@@ -1179,8 +1173,9 @@ impl Room {
         Ok(result)
     }
 
-    // Bind identities only after the full schedule exists. Reprice first visits
-    // and require the named-goal validator to certify every padded row.
+    // The final cell determines each agent's goal. Recompute weighted arrival
+    // ticks separately: the named-goal validator checks holds and collisions,
+    // but its SumOfCosts metric does not include bay weights.
     fn certify(&self, rows: Vec<Vec<Point>>) -> Result<Schedule, Failure> {
         let mut agents = Vec::with_capacity(rows.len());
         let mut paths = Vec::with_capacity(rows.len());

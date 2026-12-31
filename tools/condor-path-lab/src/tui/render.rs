@@ -1,4 +1,5 @@
-//! Responsive Path Lab canvas, browser, detail, timeline, and overlays.
+//! Composes Path Lab frames from the active LDtk level and the latest report.
+//! Route segments and preview edits are canvas overlays, not IntGrid patches.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,7 +33,8 @@ use super::{
     state::{BrowserNodeId, Overlay, PathFocus, PickerKind},
 };
 
-/// Renders the complete Path Lab shell and synchronizes viewport-derived state.
+/// Draws one frame and updates pane focus, the canvas viewport, and list
+/// navigation for the next input event.
 pub fn render(frame: &mut Frame<'_>, app: &mut App) {
     let area = frame.area();
     let timeline_available = app.playback.timeline.is_some();
@@ -185,7 +187,7 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                     let text = if let Some(walk) = &order.repaired {
                         format!("Issued {} → {}", window(&order.issued), window(walk))
                     } else {
-                        // No repair timeline to scrub. Collapse long final holds.
+                        // No repair timeline: summarize long final holds by count.
                         let trip = order.issued.trim_end_matches('.');
                         let waits = order.issued.len() - trip.len();
                         let text = if waits > 8 {
@@ -331,8 +333,8 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 if hits.len().max(pause.len()) > width
                     && let Some(id) = plan.required.get(plan.ticket)
                 {
-                    // A ticket can occur on both endpoints. Page by required ID,
-                    // never by the number of digits that happen to fit.
+                    // Page by required ID because the same ticket can affect
+                    // both the original and replacement walks.
                     let hit = |set: &[usize]| if set.contains(id) { "yes" } else { "no" };
                     hits = format!(
                         "Old {}  New {}  [,] [.] IDs",
@@ -477,7 +479,7 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 } else {
                     title.push_str(&format!(" · ≤{} nodes", cap.node_limit));
                 }
-                // Keep even the largest ceiling exact in 40 columns.
+                // Omitting the label leaves 39 digits for a u128 in 40 columns.
                 let each = format!("Each ≤{}", cap.ceiling);
                 hint = if each.chars().count() + 3 + hint.chars().count() <= width {
                     format!("{each} · {hint}")
@@ -781,6 +783,8 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 if entity.grid != (x as i64, y as i64) {
                     continue;
                 }
+                // Hide the courier's authored start even before spawn, when
+                // the courier has no playback position.
                 if entity.identifier == app.world.assignment.config.agent_identifier
                     && (moving.contains(entity.iid.as_str())
                         || courier == Some(entity.iid.as_str()))
@@ -822,8 +826,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 if point.as_grid_cell_in_layer(surface.grid_size, surface.layer_offset)
                     == Some((x, y))
                 {
-                    // The usual hashed Agent letters include X and M, both
-                    // reserved for monitor evidence on shared-goal walks.
+                    // Shared previews reserve X and M for cuts and monitors.
                     glyph = if shortcut
                         || clearance
                         || bay_agent == Some(agent)
@@ -1125,7 +1128,7 @@ fn render_context_footer(frame: &mut Frame<'_>, area: Rect, app: &App, focus: Pa
     } else {
         &[]
     };
-    // Keep a shortcut and its key together, even on a narrow canvas.
+    // Omit a whole hint rather than separating a key from its action.
     let mut room = usize::from(area.width);
     let mut line = Line::default();
     for binding in pane.iter().chain(edit).chain(GLOBAL) {
@@ -1464,6 +1467,8 @@ struct RouteCell {
 
 type RouteConnections = BTreeMap<(i64, i64), (Vec<(i64, i64)>, bool, RouteQuality, bool)>;
 
+// Overlapping routes share a glyph. Any elapsed segment marks the cell as
+// visited, but the selected Agent's route quality takes precedence for color.
 fn rasterize_routes(
     timeline: &RouteTimeline,
     turn: usize,

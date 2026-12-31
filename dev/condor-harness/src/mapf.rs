@@ -1,11 +1,8 @@
-//! MAPF starter fixture pack for multi-agent plan validation.
+//! Condor's `4-way-with-wait` fixtures for multi-agent plan validation.
 //!
-//! Loads Condor-owned `fixtures/grid/mapf-conformance.toml` into `MapfFixturePack`: each
-//! fixture carries a static problem, a plan under test, an expected validity bit, and
-//! provenance. Movement model is fixed to `4-way-with-wait` at the pack contract.
-//!
-//! Re-exports `condor_grid::mapf` runtime types. Does not run solvers or own community
-//! MAPF benchmark suites — only local starter conformance.
+//! `fixtures/grid/mapf-conformance.toml` includes invalid endpoints, moves,
+//! and agent conflicts. The loader preserves these cases and their provenance
+//! so tests can compare the validator's result with `expected_valid`.
 
 pub use condor_grid::mapf::*;
 
@@ -34,7 +31,7 @@ pub struct MapfFixture {
     pub fixture_id: String,
     /// Story/family grouping label.
     pub family: String,
-    /// Slice within the family (e.g. smoke / conflict).
+    /// Conformance slice: `foundation` or `planner` in the starter pack.
     pub slice: String,
     /// Movement model string (pack requires `4-way-with-wait`).
     pub movement_model: String,
@@ -48,7 +45,7 @@ pub struct MapfFixture {
     pub provenance: MapfFixtureProvenance,
 }
 
-/// Manifest-backed fixture pack for the MAPF foundation.
+/// Starter fixtures for the MAPF validator and planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfFixturePack {
     /// Stable pack identifier.
@@ -63,8 +60,9 @@ pub struct MapfFixturePack {
 ///
 /// # Errors
 ///
-/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
-/// fixture violates the MAPF data contract.
+/// Returns [`ArtifactLoadError`] for malformed TOML, an unsupported format
+/// version or movement model, a blank pack ID, or invalid grid dimensions
+/// or blocked-cell coordinates.
 pub fn load_mapf_fixture_pack() -> Result<MapfFixturePack, ArtifactLoadError> {
     load_mapf_fixture_pack_from_str(MAPF_MANIFEST).map_err(ArtifactLoadError::mapf)
 }

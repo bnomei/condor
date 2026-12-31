@@ -1,4 +1,4 @@
-//! Maintainer-side inspection of the complete solver-selection catalog.
+//! Print one `use_case|solver|integration_surface|status` line per solver recommendation.
 
 use condor::SolverPortfolio;
 

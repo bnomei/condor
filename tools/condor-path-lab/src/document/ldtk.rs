@@ -1,10 +1,8 @@
-//! LDtk project session: world resolution, active surface, and atomic save.
+//! LDtk project loading, active-level views, and single-file saves.
 //!
-//! [`WorldSession`] is the mutable document root for Path Lab: one resolved
-//! process-world (implicit root levels or sole explicit world), level handles
-//! (embedded or external), the active IntGrid surface, patch history, and
-//! assignment state. Saves are atomic and revision-checked so concurrent disk
-//! edits fail closed instead of silently overwriting.
+//! [`WorldSession`] keeps the project and external level bodies as ordered JSON.
+//! Edits target the file that owns the active level body. Terrain overrides and
+//! inferred Goal assignments affect the session without changing that file.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -24,12 +22,12 @@ use super::{
     schema::{hash_bytes, validate_level_value, validate_project_value},
 };
 
-/// How the one process-world was resolved from the project.
+/// Which level list supplies the session's world order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorldScope {
     /// Project uses root `levels` without an explicit multi-world layout.
     ImplicitRootLevels,
-    /// Exactly one explicit world was selected as the process world.
+    /// The project has one explicit world, with levels under `worlds[0]`.
     SoleExplicitWorld {
         /// World iid.
         iid: String,
@@ -116,20 +114,15 @@ pub enum TerrainKind {
     },
 }
 
-/// Authored IntGrid value definition: optional identifier, LDtk color, and
-/// auto-derived or placeholder [`TerrainKind`].
-///
-/// Colors always come from the project layer def for heat tint. Semantic
-/// walkability/cost is resolved separately: auto identifiers
-/// (`Blocked`, `Walkable`, `Walkable_H{n}_C{m}`), session manual overrides, or
-/// the corpus convention that a bare positive IntGrid value is its walk cost.
+/// Display color and initial terrain classification for an IntGrid value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TerrainClass {
     /// Optional LDtk IntGrid value identifier used for auto terrain derivation.
     pub identifier: Option<String>,
-    /// Layer-def color used for heat-tint rendering.
+    /// Canvas color; the active surface uses the level background for zero.
     pub color: Rgb,
-    /// Resolved walkability/cost semantics for projection.
+    /// Initial classification, with `Blocked` as a placeholder for unknown identifiers.
+    /// Use [`IntGridValueMapping::resolve`] for solver costs and walkability.
     pub kind: TerrainKind,
 }
 
@@ -142,12 +135,11 @@ pub struct IntGridValueMapping {
 }
 
 impl IntGridValueMapping {
-    /// Resolve an IntGrid cell value to terrain.
+    /// Resolves terrain for projection without changing the authored cell.
     ///
-    /// Order: session manual override → empty `0` (open cost 1) → auto
-    /// identifiers on project defs → **value-as-cost** for any remaining
-    /// positive integer (weighted corpus packs stamp cost into the cell value
-    /// without always registering `Walkable_H*_C*` defs).
+    /// Manual overrides take precedence, even for zero. Otherwise zero is open
+    /// at cost 1 and `Blocked`, `Walkable`, or `Walkable_H{n}_C{m}` supply the
+    /// terrain for named values. Other positive values are their own walk cost.
     pub fn resolve(&self, value: i32) -> Option<TerrainKind> {
         if let Some(kind) = self.manual.get(&value) {
             return Some(kind.clone());
@@ -160,8 +152,6 @@ impl IntGridValueMapping {
         {
             return Some(kind);
         }
-        // In-between glue for transported harness levels: keep LDtk cells as
-        // authored; treat unmapped positive values as walkable with cost=value.
         if value > 0 {
             return Some(TerrainKind::Walkable {
                 height: 0,
@@ -185,10 +175,7 @@ impl IntGridValueMapping {
             .unwrap_or(Rgb::new(40, 40, 40))
     }
 
-    /// Ensures every IntGrid value present in the layer CSV can resolve to terrain.
-    ///
-    /// Negative values (invalid for value-as-cost) still fail closed until a
-    /// manual override exists.
+    /// Reports the first present value without a terrain mapping.
     pub fn is_complete_for(&self, present: &BTreeSet<i32>) -> Result<(), String> {
         for value in present {
             if self.resolve(*value).is_none() {
@@ -211,9 +198,10 @@ impl IntGridValueMapping {
         })
     }
 
-    /// Walkable IntGrid values ordered by `(height, cost, value)` for paint cycling.
+    /// Paint cycle for declared and manually mapped walkable IntGrid values.
     ///
-    /// Always includes empty `0` when no other walkable entry supplies it.
+    /// Sorts by `(height, cost, value)` and includes zero even if a manual
+    /// override marks it blocked.
     pub fn walkable_cycle_order(&self) -> Vec<i32> {
         let mut items: Vec<(u32, u32, i32)> = Vec::new();
         let mut seen = BTreeSet::new();
@@ -265,7 +253,7 @@ pub struct EntityView {
     pub fields: Vec<FieldView>,
 }
 
-/// One entity field instance with def metadata needed for safe patch validation.
+/// One entity field instance and the definition constraints used to check edits.
 ///
 /// `value` is LDtk `__value`; `real_editor_values` must stay coherent with it
 /// on writes. Array bounds and nullability come from the entity field def.
@@ -282,13 +270,11 @@ pub struct FieldView {
     pub real_editor_values: Value,
 }
 
-/// Typed read model for the active level surface.
+/// Snapshot of the active level's first IntGrid layer, entities, and level fields.
 ///
-/// Grid fields are always present for canvas sizing, but
-/// [`ActiveSurface::has_authored_int_grid`] is false when the level has no
-/// IntGrid layer (polygon/navmesh-only continuous surfaces). Projection and
-/// grid solvers must require an authored IntGrid; a blank canvas must not act
-/// as a carrier grid for compatibility.
+/// Without an IntGrid, the project grid size supplies a coordinate frame for
+/// the canvas and point fields. Those dimensions do not supply terrain for
+/// [`crate::projection::project_grid`].
 #[derive(Debug, Clone)]
 pub struct ActiveSurface {
     pub level_iid: String,
@@ -307,22 +293,22 @@ pub struct ActiveSurface {
     pub value_mapping: IntGridValueMapping,
     pub entities: Vec<EntityView>,
     pub present_values: BTreeSet<i32>,
-    /// Hard generated contract when `CorpusSchemaVersion` is present.
+    /// Parsed solver requirements, if the version and required fields are recognized.
     pub contract: Option<crate::corpus::LevelContract>,
-    /// Soft LevelMeta when any meta field is present on a generated level.
+    /// Descriptive fields, defaulted when a contract exists without metadata.
     pub meta: Option<crate::corpus::LevelMeta>,
-    /// Parse / contract diagnostics (strict for generated, soft for legacy).
+    /// Contract errors for solver compatibility checks, not project load errors.
     pub diagnostics: Vec<String>,
 }
 
-/// Level-aware identity for prepared/replanner/flow/TRA* session owners.
+/// Cache key for solver state within one loaded project.
 ///
-/// Level switches do not bump [`WorldSession::document_revision`]. Cache keys
-/// must therefore include `level_iid` so state from level A cannot be reused on
-/// level B at the same document revision.
+/// Level switches leave [`WorldSession::document_revision`] unchanged, so the
+/// level iid distinguishes surfaces at the same revision. Keys can repeat after
+/// reopening the project.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SurfaceKey {
-    /// Epoch for this open project session (bumps on open/reload).
+    /// Session epoch. Opening or reopening a project initializes it to 1.
     pub project_epoch: u64,
     /// Active level iid.
     pub level_iid: String,
@@ -352,9 +338,9 @@ pub struct WorldSession {
     pub active_level: usize,
     /// External level JSON roots keyed by level iid.
     pub external_docs: BTreeMap<String, Value>,
-    /// Geometry revision for the loaded project; does not change on level switch.
+    /// Tracks edits, undo/redo, discard, and terrain remaps, not level switches.
     pub document_revision: u64,
-    /// Open/reload epoch for [`SurfaceKey`] (distinct from document revision).
+    /// Session component of [`SurfaceKey`], not a persistent file identity.
     pub project_epoch: u64,
     pub undo: PatchHistory,
     /// Which storage document is dirty, if any (`None` = clean).
@@ -399,7 +385,11 @@ pub fn resolve_project_path(positional: Option<&str>) -> Result<PathBuf, Documen
 }
 
 impl WorldSession {
-    /// Loads a project, resolves world scope, and activates the first level.
+    /// Opens an LDtk 1.5.3 project and resolves assignments for its first level.
+    ///
+    /// Reads every nonempty `externalRelPath` before returning. External bodies
+    /// must have distinct canonical paths and match their project headers by
+    /// `iid`, `uid`, and `identifier`. Empty worlds and multiple worlds are rejected.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, DocumentError> {
         let root_path = fs::canonicalize(path.as_ref()).map_err(|source| DocumentError::Io {
             path: path.as_ref().to_path_buf(),
@@ -423,9 +413,7 @@ impl WorldSession {
                 found: version.to_string(),
             });
         }
-        // World cardinality is Path Lab's own top-level contract and should
-        // produce its precise error even when an unsupported multi-world file
-        // also has schema problems elsewhere.
+        // Report unsupported world counts before unrelated schema errors.
         let _ = resolve_world_scope(&project)?;
         validate_project_value(&project)?;
         validate_project_semantics(&project)?;
@@ -466,7 +454,6 @@ impl WorldSession {
                         )));
                     }
                     let (doc, revision) = load_external_level(&path)?;
-                    // Identity check: external iid must match header.
                     let ext_iid = doc.get("iid").and_then(|v| v.as_str()).unwrap_or("");
                     if ext_iid != iid {
                         return Err(DocumentError::Semantic(format!(
@@ -545,7 +532,7 @@ impl WorldSession {
         }
     }
 
-    /// Assignment/case revision, independent of geometry [`SurfaceKey`].
+    /// Assignment seed revision. Refreshing assignments alone does not advance it.
     pub fn case_revision(&self) -> u64 {
         self.assignment.revision
     }
@@ -555,10 +542,7 @@ impl WorldSession {
         self.dirty_owner.is_some()
     }
 
-    /// Returns the JSON document that owns the active level body (read-only).
-    ///
-    /// Embedded levels are pointed inside the root project; external levels
-    /// come from `external_docs`.
+    /// Returns the level object inside the project or the external body, not its header.
     pub fn active_level_value(&self) -> Result<&Value, DocumentError> {
         let handle = self.active_handle();
         match &handle.storage {
@@ -591,8 +575,8 @@ impl WorldSession {
 
     /// Activates a level by index under the session world.
     ///
-    /// Refuses when another level's document is dirty. Refreshes Agent→Goal
-    /// assignment against the new surface.
+    /// Unsaved edits block a switch even between embedded levels in the same file.
+    /// Selecting the current level refreshes assignments without switching.
     pub fn select_level(&mut self, index: usize) -> Result<(), DocumentError> {
         if index >= self.levels.len() {
             return Err(DocumentError::Semantic(format!(
@@ -607,7 +591,7 @@ impl WorldSession {
         Ok(())
     }
 
-    /// Builds a typed read model of the active IntGrid layer, entities, and mapping.
+    /// Builds the active surface from the level body and project definitions.
     ///
     /// Session-only manual IntGrid overrides are merged into the value mapping;
     /// they never appear in the LDtk JSON tree.
@@ -628,9 +612,8 @@ impl WorldSession {
 
     /// Validates and applies a [`DocumentPatch`] to the active level document.
     ///
-    /// Sets `dirty_owner` for the active storage, pushes the forward patch onto
-    /// the undo stack (clearing redo), bumps `document_revision`, and
-    /// re-resolves Agent→Goal assignments. Does not write to disk.
+    /// Checks old values before marking the file dirty. A new edit clears redo,
+    /// advances the document revision, and refreshes assignments without saving.
     pub fn apply(&mut self, patch: DocumentPatch) -> Result<(), DocumentError> {
         self.validate_patch_for_active(&patch)?;
         self.ensure_dirty_owner_for_active()?;
@@ -644,8 +627,7 @@ impl WorldSession {
 
     /// Inverts and applies the latest undo patch; returns `false` if the stack is empty.
     ///
-    /// Leaves `dirty_owner` set until save or discard even if the undo stack
-    /// becomes empty (in-memory history is not a disk-identity proof).
+    /// Undoing every edit leaves the file marked dirty until save or discard.
     pub fn undo(&mut self) -> Result<bool, DocumentError> {
         let Some(patch) = self.undo.pop_undo() else {
             return Ok(false);
@@ -656,9 +638,7 @@ impl WorldSession {
         self.undo.record_undo_result(patch);
         self.document_revision = self.document_revision.wrapping_add(1);
         if self.undo.is_empty() {
-            // Still dirty until save/discard if we had other changes — undo stack empty means clean memory if we started clean.
-            // Keep dirty_owner until save; history empty after full undo still leaves dirty if not saved from disk identity.
-            // Spec: undo restores values; dirty remains until save/discard matching disk.
+            // History depth does not establish equality with the file on disk.
         }
         self.refresh_assignments()?;
         Ok(true)
@@ -677,13 +657,11 @@ impl WorldSession {
         Ok(true)
     }
 
-    /// Reloads the dirty owning document from disk, clears history, and drops dirty state.
+    /// Discards patch history and rereads only the dirty file, if any.
     ///
-    /// Root dirty reloads the project JSON; external dirty reloads that `.ldtkl`.
-    /// Assignment config/seed and manual IntGrid mapping are not reset here
-    /// (only the LDtk tree is restored).
+    /// Retains level handles, identifier mappings, and the assignment seed.
+    /// Use [`Self::reload_after_external_edit`] to rebuild the project structure.
     pub fn discard(&mut self) -> Result<(), DocumentError> {
-        // Reload the dirty owning document from disk.
         match self.dirty_owner.clone() {
             None => {}
             Some(DirtyOwner::Root) => {
@@ -723,7 +701,12 @@ impl WorldSession {
         Ok(())
     }
 
-    /// Atomic single-document save for the dirty owner.
+    /// Replaces the dirty project or external level with validated, staged JSON.
+    ///
+    /// Returns an error if clean or [`DocumentError::Conflict`] if the file's
+    /// revision changed. The check precedes staging and does not lock the file
+    /// through the same-directory rename. Directory sync or revision capture
+    /// can fail after replacement, leaving the session dirty.
     pub fn save(&mut self) -> Result<(), DocumentError> {
         let owner = self
             .dirty_owner
@@ -789,9 +772,9 @@ impl WorldSession {
         }
     }
 
-    /// Blocks while dirty, then runs `$VISUAL` or `$EDITOR` on the owning file.
+    /// Opens the owning file in `$VISUAL` or `$EDITOR` only when the session is clean.
     ///
-    /// After a successful editor exit, reloads the project via
+    /// Waits for a successful editor exit before reloading the project via
     /// [`reload_after_external_edit`](Self::reload_after_external_edit).
     pub fn open_in_external_editor(&mut self) -> Result<(), DocumentError> {
         if self.is_dirty() {
@@ -832,13 +815,12 @@ impl WorldSession {
         Ok(())
     }
 
-    /// Full project reopen after an external edit, preserving session-only state.
+    /// Reopens the project and all external levels after an external edit.
     ///
     /// Keeps assignment config/seed, manual IntGrid mapping, and the active
     /// level iid when it still exists. Clears dirty/undo because the tree is
     /// rebuilt from disk.
     pub fn reload_after_external_edit(&mut self) -> Result<(), DocumentError> {
-        // Full project reload preserving assignment seed/config.
         let config = self.assignment.config.clone();
         let seed = self.assignment.seed;
         let manual_int_grid_mapping = self.manual_int_grid_mapping.clone();
@@ -881,7 +863,7 @@ impl WorldSession {
         self.apply(patch)
     }
 
-    /// Moves an existing entity while retaining both LDtk position encodings.
+    /// Patches `px` and `__grid` together. The caller supplies both positions.
     pub fn move_entity(
         &mut self,
         entity_iid: &str,
@@ -904,9 +886,9 @@ impl WorldSession {
         })
     }
 
-    /// Patches one supported existing field and derives its matching LDtk
-    /// `realEditorValues`; callers cannot create fields or edit unsupported
-    /// shapes through this API.
+    /// Updates an existing field and its LDtk `realEditorValues` together.
+    /// Non-null writes support scalar values and `Array<Point>`; use
+    /// [`Self::set_goal_link`] to assign a Goal EntityRef.
     pub fn set_entity_field(
         &mut self,
         entity_iid: &str,
@@ -1346,9 +1328,7 @@ fn build_int_grid_mapping(
                 .and_then(|v| v.as_str())
                 .and_then(Rgb::parse_hex)
                 .unwrap_or(Rgb::new(80, 80, 80));
-            // Keep color for heat. Semantic kind still comes from resolve()
-            // (auto identifiers, manual, or value-as-cost); placeholder here is
-            // only for callers that read TerrainClass.kind directly.
+            // Preserve the display color even when terrain needs a fallback.
             let kind = auto_terrain_kind(identifier.as_deref()).unwrap_or(TerrainKind::Blocked);
             mapping.classes.insert(
                 value,
@@ -1494,8 +1474,7 @@ fn build_active_surface(
             present_values,
         )
     } else {
-        // Continuous-only level: size a blank canvas from level pixels. This is
-        // display geometry only — not an authored IntGrid for projection.
+        // Point fields still need a pixel scale when no IntGrid supplies one.
         let grid_size = default_grid_size;
         let grid_width = if grid_size > 0 {
             (px_wid + grid_size - 1) / grid_size
@@ -1552,7 +1531,7 @@ fn build_active_surface(
     })
 }
 
-/// Parse hard LevelContract + soft LevelMeta from LDtk level fieldInstances.
+/// Only an integer `CorpusSchemaVersion` opts a level into contract checks.
 fn parse_level_contract_and_meta(
     level: &Value,
 ) -> (
@@ -1969,8 +1948,7 @@ fn atomic_write_json(
     value: &Value,
     validate: fn(&Value) -> Result<(), DocumentError>,
 ) -> Result<(), DocumentError> {
-    // Validate the in-memory owner before creating any staged file.  The staged
-    // bytes are validated again below, before rename.
+    // Check both the in-memory tree and the bytes read back before replacement.
     validate(value)?;
     let parent = path.parent().unwrap_or(Path::new("."));
     let file_name = path
@@ -1989,7 +1967,6 @@ fn atomic_write_json(
         source,
     })?;
 
-    // Preserve permissions when source exists.
     let perms = fs::metadata(path).ok().map(|m| m.permissions());
 
     let write_result = (|| -> Result<(), DocumentError> {
@@ -2111,7 +2088,7 @@ impl ActiveSurface {
         self.value_mapping.resolve(value)
     }
 
-    /// True when every value present in `int_grid_csv` has a terrain mapping.
+    /// Requires an authored IntGrid and a mapping for every value present in its CSV.
     pub fn mapping_complete(&self) -> Result<(), String> {
         if !self.has_authored_int_grid {
             return Err("level has no authored IntGrid layer".into());
@@ -2135,7 +2112,7 @@ impl ActiveSurface {
             .collect()
     }
 
-    /// True when a generated contract is present but invalid/unsupported.
+    /// Distinguishes a rejected level contract from a level with no contract.
     pub fn has_contract_error(&self) -> bool {
         !self.diagnostics.is_empty()
             && self
@@ -2210,8 +2187,6 @@ mod tests {
 
     #[test]
     fn value_as_cost_maps_unregistered_positive_intgrid_cells() {
-        // Weighted corpus packs stamp cost into the cell value without always
-        // registering Walkable_H*_C* defs — resolve must still project.
         let mapping = IntGridValueMapping::default();
         assert_eq!(
             mapping.resolve(0),
@@ -2237,7 +2212,7 @@ mod tests {
             },
         );
         assert_eq!(with_blocked.resolve(1), Some(TerrainKind::Blocked));
-        // Def present but no auto identifier → still value-as-cost.
+        // An unrecognized identifier does not make the placeholder kind authoritative.
         with_blocked.classes.insert(
             9,
             TerrainClass {
@@ -2250,7 +2225,6 @@ mod tests {
             with_blocked.resolve(9),
             Some(TerrainKind::Walkable { height: 0, cost: 9 })
         );
-        // Manual still wins over value-as-cost.
         with_blocked
             .manual
             .insert(9, TerrainKind::Walkable { height: 2, cost: 3 });

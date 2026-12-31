@@ -1,7 +1,7 @@
-//! Minimum ticket clearance for changing one fixed, simple four-way delivery to another.
-//! A tick is a route rank, not an animation frame. A swap replaces one corner by
-//! an unused open corner of equal entry toll. No waits before arrival or map edits.
-//! The prepared pair borrows the unchanged inputs, never the changing bookings.
+//! Identifies the tickets to pause when transforming one simple four-way walk
+//! into another by equal-toll corner swaps. Booking ticks index positions in
+//! a walk, not edits in a script. The prepared pair borrows the grid and both
+//! walks; each clearance query checks an independent batch of bookings.
 
 use std::collections::{HashMap, HashSet};
 
@@ -78,7 +78,8 @@ impl Booking {
     }
 }
 
-/// Ticket IDs in ascending order without duplicates. The two endpoint sets may overlap.
+/// Minimum edit count and ticket IDs to pause for a route change.
+/// Each list is sorted and duplicate-free. The two walks may hit the same ticket.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Clearance {
     /// Minimum number of corner edits from the original to the replacement.
@@ -87,8 +88,9 @@ pub struct Clearance {
     pub original: Vec<usize>,
     /// All IDs hit on the replacement. Keep these paused after the last edit.
     pub replacement: Vec<usize>,
-    /// Least set to pause through the whole edit, including both walks.
-    /// Every script needs these IDs. Every shortest script needs only these IDs.
+    /// IDs required by every edit script, including hits on the original,
+    /// intermediate and replacement walks. This set suffices for any shortest
+    /// script; longer scripts can require additional tickets.
     pub required: Vec<usize>,
 }
 
@@ -138,14 +140,16 @@ fn index(grid: &Grid, p: Point) -> usize {
 }
 
 impl<'a> RouteEdit<'a> {
-    /// Check two nonempty simple four-way walks, including their starts. Neither
-    /// needs to be cheapest. Each edit swaps consecutive perpendicular moves,
-    /// replacing their middle cell with an unused open cell of equal entry toll.
-    /// No waits or repeated cells are allowed. A singleton walk is valid.
+    /// Checks whether corner swaps connect two nonempty simple four-way walks.
+    /// Neither needs to be cheapest. Each edit swaps two consecutive
+    /// perpendicular moves, replacing their middle cell with an unused open
+    /// cell of equal entry toll. No waits or repeated cells are allowed.
+    /// A singleton walk is valid.
     ///
-    /// For N cells and D edits, preparation uses O(N) space and expected O(N + D)
-    /// time. D can be quadratic. With reversals on both axes this may simulate
-    /// all edits but never stores the script. Prepare again if the grid or walks change.
+    /// For walks of `N` cells and a minimum of `D` edits, preparation uses
+    /// `O(N)` space and expected `O(N + D)` time. `D` can be quadratic in `N`.
+    /// With reversals on both axes, preparation may simulate all edits without
+    /// storing the script. Prepare again if the grid or walks change.
     ///
     /// # Errors
     /// Returns [`RouteEditError::InvalidRoute`] for a bad walk or
@@ -189,13 +193,15 @@ impl<'a> RouteEdit<'a> {
                 }
             }
         } else {
-            // Signed lists and matching tolls alone do not certify a detour.
+            // Matching axis moves and tolls do not establish whether
+            // intermediate walks avoid repeated cells.
             pair.play(|_| {})?;
         }
         Ok(pair)
     }
 
-    // Parse the two words. Only prepare returns a certified index to the caller.
+    // A swap preserves the order of signed moves on each axis and the toll
+    // at each tick. These are necessary conditions, not a connectivity proof.
     fn read(
         grid: &'a Grid,
         before: &'a [Point],
@@ -286,6 +292,8 @@ impl<'a> RouteEdit<'a> {
                 return Err(RouteEditError::DifferentClass);
             }
             counts.push((a, b));
+            // One swap changes the horizontal count at exactly one tick by one.
+            // This sum is a lower bound until connectivity is established.
             edits = edits
                 .checked_add(a.abs_diff(b))
                 .ok_or(RouteEditError::DistanceOverflow)?;
@@ -332,8 +340,8 @@ impl<'a> RouteEdit<'a> {
     // At least one signed track is straight on this span: otherwise both
     // contain an inverse pair and the two routes reverse their locked order.
     // Thus Chebyshev distance fixes the only possible offset. Check the other
-    // coordinate too; that track can double back. For a forced event, the
-    // same unique counts also tell us which endpoint walks hit it.
+    // coordinate too; that track can double back. The same counts identify
+    // hits on the original and replacement walks.
     fn forced(&self, booking: Booking) -> Option<(bool, bool)> {
         let t = booking.tick;
         if t >= self.before.len() - 1 || self.edits == 0 {
@@ -369,10 +377,9 @@ impl<'a> RouteEdit<'a> {
         }
     }
 
-    /// Check one complete batch without retaining it or pausing anything.
-    /// Pause `required` before playback. After a shortest script, restore all
-    /// paused IDs except `replacement`. Longer scripts may need more tickets.
-    /// Pass an empty slice for just the minimum edit count.
+    /// Computes the tickets needed for any shortest script without retaining
+    /// the batch or pausing tickets. Pause `required` before playback and keep
+    /// `replacement` paused afterward. An empty batch gives just the edit count.
     ///
     /// Each record takes constant time, plus sorting the hits. Storage scales
     /// with hits before deduplication, including up to three IDs per record.
@@ -437,11 +444,11 @@ impl<'a> RouteEdit<'a> {
     /// `t`, replace the current walk's `walk[t]` by the other common four-way
     /// neighbor of `walk[t - 1]` and `walk[t + 1]`. Indices may repeat.
     /// Identical walks give an empty script. This method checks no bookings.
+    /// Storage is linear in the walk length plus one `usize` per edit.
     ///
     /// # Errors
-    /// Uses linear scratch in the walk length plus one `usize` per edit.
-    /// [`RouteEditError::Capacity`] can prevent playback even if clearance
-    /// succeeded. No partial script escapes; retry or keep querying the pair.
+    /// [`RouteEditError::Capacity`] can prevent script construction even if
+    /// clearance succeeded. The pair remains usable; no partial script is returned.
     pub fn script(&self) -> Result<Vec<usize>, RouteEditError> {
         let mut ranks = buffer(self.edits)?;
         if self.edits == 0 {
@@ -455,11 +462,9 @@ impl<'a> RouteEdit<'a> {
         let straight_x = straight(&self.x);
         let straight_y = straight(&self.y);
         if (straight_x && straight_y) || self.straight_changes() {
-            // Inside the sweep each cell belongs to one rank, so vacancies
-            // cannot block a swap. The stack visits starts from right to left
-            // and retries the right flank first. Each move going later thus
-            // crosses all intervening perpendicular moves in one run. Match
-            // moves by their preserved order on each axis, counting from the end.
+            // Each cell in the sweep belongs to one rank, so occupancy cannot
+            // block a swap. Matching moves from the end lets each move that
+            // shifts later cross all intervening perpendicular moves in one run.
             let targets = self.after.windows(2).enumerate().rev();
             let mut horizontal = targets.clone().filter(|(_, w)| w[0].x != w[1].x);
             let mut vertical = targets.filter(|(_, w)| w[0].x == w[1].x);
@@ -496,9 +501,8 @@ impl<'a> RouteEdit<'a> {
                     let gap = 1 + usize::from(axis[i - 1] == axis[i + 1]);
                     stop = stop.max(positions[i - 1].0 + gap);
                 }
-                // Each earlier shift frees the next packed move. The stack
-                // retries it first, one rank on (two across a separator).
-                // Later moves are already at goal or packed against this one.
+                // Each earlier shift frees the next packed move. Shift the
+                // packed suffix together to preserve the spacing at reversals.
                 for _ in stop..here {
                     for (at, target) in &mut positions[i..] {
                         if *at <= *target {
@@ -516,9 +520,9 @@ impl<'a> RouteEdit<'a> {
         Ok(ranks)
     }
 
-    // If connected, any legal improvement can go
-    // first. Revisit only changed flanks and corners targeting the vacancy.
-    // No history of routes or edits is retained by the connectivity pass.
+    // Each accepted swap reduces the remaining distance bound by one.
+    // Only neighboring ranks and corners targeting the newly vacant cell
+    // can become eligible after a swap.
     fn play(&self, mut emit: impl FnMut(usize)) -> Result<(), RouteEditError> {
         let n = self.before.len();
         let index = |p| index(self.grid, p);

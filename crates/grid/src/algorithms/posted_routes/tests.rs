@@ -17,7 +17,7 @@ fn board(rows: &str) -> (Grid, Vec<Point>) {
     (grid, doors)
 }
 
-// Play each route from scratch. Charge every arrival, even on shared floor.
+// Recompute both fares independently, charging shared arrivals on each walk.
 fn play(g: &Grid, doors: &[Point], s: Point, t: Point, plan: &BackupRoutes) -> [u128; 2] {
     let mut seen = vec![0u8; g.cell_count()];
     let mut paid = [0; 2];
@@ -44,8 +44,7 @@ fn play(g: &Grid, doors: &[Point], s: Point, t: Point, plan: &BackupRoutes) -> [
 
 #[test]
 fn night_shift() {
-    // Before the alarm we can print exactly two maps at the depot. When a
-    // door jams, the courier can pick a map but cannot reroute en route.
+    // For each single closure, at least one precomputed route must remain open.
     for (rows, a, b, expected) in [
         ("1A2/2A1", 0, 5, 8),
         ("7A5/4A2", 0, 5, 15), // The four-coin walk would claim both doors.
@@ -101,7 +100,7 @@ fn ferry_tickets_minimize_the_sum_within_each_wallet() {
         BackupRoutes::find_capped(&grid, s, t, &doors, 22, 64),
         Ok(None)
     );
-    // At 24 neither the cheapest uncapped pair nor the best-balanced pair wins.
+    // At 24, [13, 26] exceeds the ceiling and [20, 23] costs more in total.
     for (cap, expected) in [
         (23, [20, 23]),
         (24, [18, 24]),
@@ -155,8 +154,8 @@ fn capped_fares_can_exceed_a_word_and_reverse_asymmetrically() {
 fn an_uncertified_pair_is_not_a_capped_answer() {
     let (grid, doors) = board("111#111/1A111A1");
     let (s, t) = ((0, 1).into(), (6, 1).into());
-    // Each bypass adds two. After finding 10 + 6, the search still has
-    // to check the branch that puts one bypass on each card.
+    // Each bypass adds two. Finding 10 + 6 does not eliminate the branch
+    // with one bypass per route.
     for nodes in [1, 3] {
         assert_eq!(
             BackupRoutes::find_capped(&grid, s, t, &doors, 10, nodes),

@@ -1,4 +1,6 @@
-//! Interchangeable targets: rectangular matching and dated bay reservations.
+//! Assignment and scheduling for interchangeable goals. Rectangular matching
+//! minimizes total hop distance. [`BayDelays`] uses that minimum as a movement
+//! constraint when scheduling bays with deadlines.
 
 use std::collections::VecDeque;
 
@@ -24,20 +26,20 @@ pub enum TargetAssignmentError {
     Infeasible,
 }
 
-/// Complete minimum-total-distance agent→goal assignment.
+/// A minimum-distance pairing of all starts with distinct goal indices.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetAssignment {
     /// `goal_of[agent]` is the index into the input goal slice.
     pub goal_of: Vec<usize>,
-    /// Sum of assigned start→goal shortest hop distances.
+    /// Sum of the individual shortest hop distances, excluding waits.
     pub total_distance: usize,
 }
 
-/// Minimum total cardinal hops to interchangeable goals, ignoring traversal prices.
+/// Matches starts to interchangeable goals by total cardinal hops, ignoring terrain costs.
 ///
-/// This lower bound supplies no paths or collision, arrival-time or makespan
-/// guarantees. Only change a named order if reassignment is allowed. Ties do
-/// not prefer the original pairing or a pairing that's easier to schedule.
+/// The minimum is a lower bound on total movement, not a conflict-free plan.
+/// The matching does not account for waits, deadlines or makespan. Ties need
+/// not preserve the input order or favor a pairing that can be scheduled.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MapfTargetAssignment;
 
@@ -50,10 +52,11 @@ impl MapfTargetAssignment {
 
     /// Assigns each start a distinct goal minimizing total hop distance.
     ///
-    /// Goals are distinct by index: a cell listed twice can serve two agents.
-    /// Starts may repeat, surplus goals can go unused, and no starts gives an
-    /// empty assignment after endpoint validation. With `n` starts and `m`
-    /// goals this runs one BFS per start and an O(n²m) Hungarian search.
+    /// Starts and goals may repeat. Two entries for the same goal cell can
+    /// both be assigned, even though two agents cannot hold that cell together.
+    /// Surplus goals go unused. No starts gives an empty assignment after
+    /// endpoint validation. With `n` starts and `m` goals this runs one BFS
+    /// per start and an O(n²m) Hungarian search.
     ///
     /// # Errors
     ///
@@ -127,9 +130,8 @@ impl MapfTargetAssignment {
             }
         }
 
-        // `dist` is valid only where `stamp` holds the current agent's number, so
-        // neither buffer is cleared between agents. A breadth-first distance is
-        // final once stamped, so each search stops at the last goal cell.
+        // Distances are final when stamped for the current start. A repeated
+        // goal occupies several columns but counts once for BFS termination.
         let mut stamp = vec![0u32; cell_count];
         let mut dist = vec![0u32; cell_count];
         let mut frontier: VecDeque<(Point, usize)> = VecDeque::new();
@@ -179,10 +181,8 @@ impl MapfTargetAssignment {
 /// forbidden entry costs at most 2^52, leaving headroom for i64 potentials.
 const FORBIDDEN: u64 = 1 << 40;
 
-/// Rectangular Kuhn-Munkres over forbidden-aware costs (rows <= columns).
-///
-/// Classic potential formulation in O(rows^2 * columns); unreachable entries use
-/// `FORBIDDEN` and are rejected if any row must use one.
+// Rectangular Kuhn-Munkres with rows <= columns. A FORBIDDEN entry in the
+// minimum matching means no complete matching uses only reachable pairs.
 fn hungarian(
     cost_matrix: &[u64],
     rows: usize,
@@ -296,7 +296,7 @@ mod tests {
             .assign(&grid, &starts, &goals)
             .expect("assignment is feasible");
 
-        // Swapped assignment (1 + 1) beats the naive order (8 + 8).
+        // Pairing by input order would cost 8 + 8 hops.
         assert_eq!(assignment.goal_of, vec![1, 0]);
         assert_eq!(assignment.total_distance, 2);
     }

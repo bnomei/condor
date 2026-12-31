@@ -1,4 +1,7 @@
-//! Ordered deletion on tiny authored routes. Only compare identical answers.
+//! Waypoint shortcutting versus exhaustive ordered deletion on 3×3 grids.
+//! Each iteration solves every supplied snapshot and reads the cost, kept
+//! indices and points. `edit-undo` uses three prebuilt snapshots; no grid
+//! mutation is timed. The two methods must agree before timing.
 
 use std::hint::black_box;
 
@@ -19,8 +22,8 @@ fn visible(grid: &Grid, a: Point2, b: Point2) -> bool {
         })
 }
 
-// Enumerate every subset of the interior occurrences, not just local cuts.
-// The winners here are well separated except for identical repeated stops.
+// The reference compares floating-point lengths directly, then breaks ties
+// by waypoint count and original index sequence, including repeated stops.
 fn deletions(grid: &Grid, route: &[Point2]) -> (Vec<usize>, AnyAnglePath) {
     let end = route.len() - 1;
     let (kept, _) = (0..1usize << (end - 1))
@@ -93,7 +96,7 @@ pub(super) fn run(c: &mut Criterion) {
         .map(|(x, y)| Point2::new(x.into(), y.into()));
     let [start, first, second, bend, farthest, last, goal] = route;
 
-    // The farthest visible stop can reach the goal but loses to stop 3.
+    // The route via the farthest visible stop is longer than the one via stop 3.
     let far = (1..route.len())
         .rfind(|&i| visible(&blocked, start, route[i]))
         .unwrap();
@@ -102,8 +105,8 @@ pub(super) fn run(c: &mut Criterion) {
     let via = |p: Point2| start.distance_to(p) + p.distance_to(goal);
     assert!(via(route[far]) > via(bend));
 
-    // Closing the center breaks a skipped leg even though the shortcut
-    // stays clear. Neither a longer answer nor an error enters a pair.
+    // Closing the center invalidates a skipped leg even though the shortcut
+    // stays clear. This validation error is checked outside the timed cases.
     let invalidated = [start, first, goal, second];
     assert_eq!(
         shortcut_waypoints(&open, &invalidated)

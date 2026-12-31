@@ -1,26 +1,20 @@
-//! Optional wall-clock and expansion budgets for online search requests.
+//! Limit search work by expansion count, elapsed time or both.
 //!
-//! Budgets are **caller-supplied** and **unlimited by default**. When a limit is
-//! hit mid-search, owners return domain `Err(…BudgetExhausted…)` rather than
-//! [`crate::SearchOutcome::NoPath`]: the search did not prove unreachability.
-//!
-//! Prepared preprocess budgets (for example prepared any-angle node/edge caps)
-//! remain separate fail-closed build limits in owner crates.
+//! Solvers check limits during search. Exhaustion leaves reachability unknown.
+//! These limits do not bound the cost of building a prepared map.
 
 use std::time::{Duration, Instant};
 
-/// Caller-chosen expansion and/or wall-clock limits for one search.
+/// Independent limits for one search. Both default to unlimited.
 ///
-/// Both fields are independent optional caps. Default / [`Self::UNLIMITED`] means
-/// the solver runs until found, no-path, or an owner-defined hard stop.
+/// A solver polls the budget at its own checkpoints. A duration limit does
+/// not interrupt work between checks or bound the total call time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SearchBudget {
-    /// Maximum algorithm-defined expansions (see lane `visited_nodes` docs).
-    ///
-    /// When set, the solver may expand at most this many nodes. Finding the goal
-    /// on the last allowed expansion still returns found.
+    /// Stop when the solver checks a count at or above this threshold.
+    /// A solver that accepts the goal before checking can finish at the limit.
     pub max_expansions: Option<usize>,
-    /// Maximum wall-clock duration measured from search start ([`BudgetWatch::start`]).
+    /// Elapsed time allowed from [`BudgetWatch::start`].
     pub max_duration: Option<Duration>,
 }
 
@@ -70,7 +64,7 @@ impl SearchBudget {
     }
 }
 
-/// Why a search stopped for budget rather than completing found/no-path.
+/// The limit that stopped the search before it could return a result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BudgetExhausted {
@@ -104,11 +98,9 @@ impl std::fmt::Display for BudgetExhausted {
 
 impl std::error::Error for BudgetExhausted {}
 
-/// One-shot wall-clock deadline for a single search invocation.
+/// Tracks one search's deadline and checks the expansion count supplied by the solver.
 ///
-/// Create with [`BudgetWatch::start`] at the beginning of `search` and call
-/// [`BudgetWatch::check`] after each counted expansion when the node is not the
-/// goal (or before continuing after an expansion that did not finish the search).
+/// Copies share the original deadline. Starting a new watch resets the timer.
 #[derive(Debug, Clone, Copy)]
 pub struct BudgetWatch {
     budget: SearchBudget,
@@ -132,20 +124,19 @@ impl BudgetWatch {
         self.budget
     }
 
-    /// Fast path when both caps are unset.
+    /// Whether the solver can skip budget checks.
     #[must_use]
     pub const fn is_unlimited(&self) -> bool {
         self.budget.is_unlimited()
     }
 
-    /// Checks expansion and wall-clock caps against the work done so far.
+    /// Checks the solver's cumulative expansion count and the current time.
     ///
-    /// Call after incrementing the expansion counter when the search has not yet
-    /// terminated as found. Unlimited budgets always return `Ok(())`.
+    /// # Errors
     ///
-    /// Expansion semantics: after `expansions` counted nodes, if
-    /// `expansions >= max_expansions` the budget is exhausted (the caller should
-    /// only invoke this when the current node is not an accepted goal).
+    /// Returns [`BudgetExhausted::Expansions`] at or above the count limit,
+    /// even if the deadline has also passed. Otherwise returns
+    /// [`BudgetExhausted::Duration`] at or after the deadline.
     pub fn check(&self, expansions: usize) -> Result<(), BudgetExhausted> {
         if let Some(limit) = self.budget.max_expansions
             && expansions >= limit
@@ -160,7 +151,7 @@ impl BudgetWatch {
         Ok(())
     }
 
-    /// Whether any budget limit is configured (used to skip watch setup cost).
+    /// Whether the caller configured either limit, even if the deadline is out of range.
     #[must_use]
     pub const fn has_limits(&self) -> bool {
         !self.budget.is_unlimited()
@@ -215,7 +206,6 @@ mod tests {
     #[test]
     fn duration_limit_trips_after_deadline() {
         let watch = BudgetWatch::start(SearchBudget::max_duration(Duration::from_millis(0)));
-        // Zero-duration deadline is already due once Instant advances past start.
         let result = watch.check(0);
         assert!(matches!(result, Err(BudgetExhausted::Duration { .. })));
     }

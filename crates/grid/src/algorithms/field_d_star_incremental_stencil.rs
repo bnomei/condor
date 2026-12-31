@@ -1,21 +1,8 @@
-//! Private candidate: incremental stencil repair for Field D* (scaffold).
+//! Edit diagnostics for the private Field D* stencil candidate.
 //!
-//! **Hypothesis:** retaining interpolation labels and a repair frontier across
-//! updates can reduce recomputation while preserving the declared stencil
-//! recurrence contract.
-//!
-//! **Current implementation:** thin wrapper over
-//! [`super::field_d_star_exact_incremental_center_graph::FieldDStarExactIncrementalCenterGraph`]
-//! with a diagnostic dirty-cell log. No independent stencil state, label
-//! retention, or recompute reduction yet — answers are oracle quality by
-//! construction.
-//!
-//! **Non-negotiable behavior:** match the cold center-graph oracle for quality
-//! class, retaining partial/fallback/no-path distinctions. Uses only public
-//! [`crate::replanning`] helpers.
-//!
-//! **Evidence and promotion:** ordinary `replanning` while developing; remains
-//! private.
+//! [`FieldDStarExactIncrementalCenterGraph`] owns the grid snapshot and
+//! recomputes the result on every replan. The frontier records edit attempts;
+//! it neither selects cells to expand nor retains interpolation labels.
 
 use crate::{
     algorithms::field_d_star_exact_incremental_center_graph::FieldDStarExactIncrementalCenterGraph,
@@ -24,10 +11,7 @@ use crate::{
     replanning::{InterpolatedGridReplanner, InterpolatedSearchRequest, InterpolatedSearchResult},
 };
 
-/// Incremental stencil-repair [`InterpolatedGridReplanner`] candidate.
-///
-/// Repair frontier is recorded for diagnostics; answer parity is pinned to the
-/// exact center-graph oracle.
+/// Records the sequence of cell and cost edits sent to the center-graph baseline.
 pub struct FieldDStarIncrementalStencil {
     oracle: FieldDStarExactIncrementalCenterGraph,
     repair_frontier: Vec<Point>,
@@ -38,8 +22,7 @@ impl FieldDStarIncrementalStencil {
     pub const CANDIDATE_ID: &str =
         "interpolated-dynamic-replanning/C001-incremental-stencil-repair";
 
-    /// Scaffold constructor: thin oracle wrapper with an empty diagnostic repair
-    /// frontier (no independent stencil state yet).
+    /// Starts with an empty frontier and no grid snapshot.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -48,7 +31,8 @@ impl FieldDStarIncrementalStencil {
         }
     }
 
-    /// Cells marked dirty since the last successful plan (diagnostics).
+    /// Edit positions in call order, including duplicates and rejected edits.
+    /// Both `initialize` and `replan` clear the log even on error.
     #[must_use]
     pub fn repair_frontier(&self) -> &[Point] {
         &self.repair_frontier

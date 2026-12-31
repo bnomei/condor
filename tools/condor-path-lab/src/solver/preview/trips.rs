@@ -1,4 +1,6 @@
-//! One wallet-selected walk or two cards posted before a door closes.
+//! Turn-budget and backup-route previews for a single Agent. The former
+//! minimizes bends within a fare limit, then price. The latter minimizes
+//! combined fare for two walks that share no listed door.
 
 use condor_grid::{BackupRoutes, BackupRoutesError, TurnBudget, TurnBudgetError};
 
@@ -30,12 +32,16 @@ Door marks: 1 or 2 uses it, – neither.
 One Agent: A or --agent · 16,384 cells
 Node limit? Retry with more nodes.";
 
+/// Fare at which a bend count becomes affordable. Browsing thresholds does
+/// not replace the walk selected by the requested wallet.
 #[derive(Debug, Clone, Serialize)]
 pub struct Threshold {
     pub(crate) fare: String,
     pub(crate) bends: usize,
 }
 
+/// Wallet choice. `Unaffordable` means all menu prices exceed the wallet;
+/// `NoPath` means it has no representable route at any price.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum TurnResult {
@@ -127,6 +133,8 @@ fn decimal<S: serde::Serializer>(value: &u128, serializer: S) -> Result<S::Ok, S
     serializer.collect_str(value)
 }
 
+/// One backup walk's exact fare and the listed doors it uses, in input order.
+/// Both walks may share cells outside that list.
 #[derive(Debug, Clone, Serialize)]
 pub struct BackupCard {
     pub fare: String,
@@ -152,6 +160,7 @@ pub(super) fn backups(
         Ok(Some(pair)) => pair,
         Ok(None) => return (Decision::NoPair, vec![]),
         Err(error) => {
+            // Reaching the node limit certifies neither a minimum pair nor its absence.
             let decision = match error {
                 BackupRoutesError::NodeLimit => Decision::Refused {
                     reason: "node limit reached; no proof".into(),

@@ -1,8 +1,7 @@
-//! Planar projections from an active LDtk surface.
+//! Converts the active LDtk surface into grid, polygon, or navmesh geometry.
 //!
-//! Turns authored IntGrid / Obstacle / NavCell data into Condor runtime inputs
-//! (`GridProjection`, `PolygonProjection`, `NavmeshProjection`). Solvers
-//! never read LDtk JSON directly—this is the sole document→domain boundary.
+//! Only grid projection requires an authored IntGrid. Polygon and navmesh
+//! geometry uses level pixels. Solver adapters select the query endpoints.
 
 mod grid;
 mod navmesh;
@@ -57,9 +56,8 @@ impl std::error::Error for ProjectionError {}
 
 /// Session-only remaps for projection entity/field identifiers.
 ///
-/// Defaults match Path Lab conventions (`Obstacle`/`Vertices`, `NavCell`/
-/// `NavPortal` with `CellA`/`CellB`/`Left`/`Right`/`Enabled`). Never written
-/// into LDtk; keep in memory beside assignment config.
+/// Defaults match `Obstacle`/`Vertices`, `NavCell`, and `NavPortal` with
+/// `CellA`/`CellB`/`Left`/`Right`/`Enabled`. Remapping does not rename LDtk data.
 #[derive(Debug, Clone)]
 pub struct ProjectionIdentifiers {
     /// Agent/Goal assignment identifier remaps.
@@ -107,15 +105,15 @@ impl Default for ProjectionIdentifiers {
     }
 }
 
-/// Entity `px` as a continuous level-pixel `Point2` (no grid snap).
+/// Uses the authored `px` pivot directly for polygon and navmesh endpoints.
 pub fn entity_px_point2(entity: &EntityView) -> condor_geometry::polygonal::Point2 {
     condor_geometry::polygonal::Point2::new(entity.px.0 as f64, entity.px.1 as f64)
 }
 
 /// Converts entity pixel position into an in-bounds IntGrid cell for grid solvers.
 ///
-/// Uses the active layer offset and grid size (`px` → cell via Euclidean
-/// division). Fails when the resulting cell lies outside the IntGrid extent.
+/// Subtracts the surface offset from `px` and divides by cell size, rounding
+/// down. Checks size and bounds, not `__grid`, walkability, or layer presence.
 pub fn grid_point_from_entity(
     entity: &EntityView,
     surface: &ActiveSurface,
@@ -136,10 +134,11 @@ pub fn grid_point_from_entity(
     Ok(condor_grid::Point::new(x as usize, y as usize))
 }
 
-/// LDtk Point field (`cx`/`cy` cell coords) → level-pixel `Point2`.
+/// Converts integer `cx`/`cy` point fields to level pixels for vertices and portals.
 ///
-/// Multiplies by `grid_size` and adds the active IntGrid layer offset so
-/// obstacle vertices and navmesh portals share the same continuous space.
+/// Points lie on grid lines, not cell centers. The surface supplies the first
+/// IntGrid's cell size and offset, or the project grid size and zero offset
+/// when there is no IntGrid.
 pub fn point_field_to_point2(
     value: &serde_json::Value,
     surface: &ActiveSurface,

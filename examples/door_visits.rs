@@ -1,4 +1,4 @@
-//! Inspect the fourth live expansion and dispatch with a four-expansion cap.
+//! Inspect live A* expansion ranks and apply a visit cap as gate tolls change.
 
 use std::num::NonZeroUsize;
 
@@ -11,7 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut gates = DoorVisits::new(yard, start, goal, &[p(1, 0), p(0, 1)])?;
     let cap = 4;
     let trip = SearchRequest::new(start, goal).with_budget(SearchBudget::max_expansions(cap));
-    // Supply both prices every time, east then south. Zero maps to a closed gate.
+    // Each edit replaces both gates in order: east, south. Zero closes a gate.
     for prices in [[1, 1], [0, 0], [usize::MAX - 1, usize::MAX - 2]] {
         gates.edit(&prices.map(NonZeroUsize::new))?;
         let answer = match gates.quote() {
@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 quote.result(Some(cap))
             }
             None => {
-                // The high tolls prevent a quote. Keep both edits and the cap.
+                // High tolls can prevent a quote without ruling out a route.
                 println!("No quote. Running A* on the edited yard.");
                 AStar.search(gates.grid(), trip)
             }

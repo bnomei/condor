@@ -1,9 +1,5 @@
-//! External `.ldtkl` path canonicalization and loading.
-//!
-//! Resolves `externalRelPath` relative to the project directory with hard escape
-//! guards (no absolute paths, no `..`), validates level JSON against the vendored
-//! LDtk 1.5.3 schema, and returns bytes plus a [`SourceRevision`] for conflict
-//! detection on save.
+//! Resolves project-relative `.ldtkl` paths and reads external level bodies.
+//! [`super::WorldSession::open`] checks each body's identity against its header.
 
 use std::{
     fs,
@@ -14,7 +10,10 @@ use serde_json::Value;
 
 use super::{DocumentError, SourceRevision, schema::validate_level_value};
 
-/// Resolves `externalRelPath` relative to the project directory with hard escape guards.
+/// Resolves an existing `externalRelPath` under the canonical project directory.
+///
+/// Rejects empty, rooted, prefixed, or parent-relative paths and symlinks that
+/// resolve outside the project directory at the time of the check.
 pub fn canonicalize_external_path(
     project_dir: &Path,
     external_rel_path: &str,
@@ -49,8 +48,6 @@ pub fn canonicalize_external_path(
         source,
     })?;
     let joined = project_dir.join(rel);
-    // External levels are loaded, never created. Canonicalizing the final
-    // existing file closes both directory and symlink escape routes.
     let canonical = fs::canonicalize(&joined).map_err(|source| DocumentError::Io {
         path: joined.clone(),
         source,
@@ -65,7 +62,9 @@ pub fn canonicalize_external_path(
     Ok(canonical)
 }
 
-/// Loads an external level JSON document and captures its source revision.
+/// Reads and schema-checks the level at the supplied path, then captures its
+/// revision in a separate read. Call [`canonicalize_external_path`] first for
+/// an `externalRelPath` from a project header.
 pub fn load_external_level(path: &Path) -> Result<(Value, SourceRevision), DocumentError> {
     let bytes = fs::read(path).map_err(|source| DocumentError::Io {
         path: path.to_path_buf(),

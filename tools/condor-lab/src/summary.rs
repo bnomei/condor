@@ -1,13 +1,10 @@
-//! Plain-text summary renderer for Condor Lab catalog rows.
-//!
-//! Non-interactive stdout path for `condor-lab --summary`. Deterministic
-//! section/row order matching [`CondorLabModel::sections`]; no ANSI codes.
+//! Plain-text catalog output for `condor-lab --summary`.
 
 use super::CondorLabModel;
 
-/// Renders deterministic grouped plain text from `model` (stdout-safe, no ANSI).
+/// Formats row titles, summaries, and all metadata in catalog order.
 ///
-/// Section order and row order match [`CondorLabModel::sections`].
+/// Omits the TUI's detail text and styling. The caller writes the result.
 #[must_use]
 pub fn render_summary(model: &CondorLabModel) -> String {
     let mut output = String::from("Condor Lab Summary\n");

@@ -1,17 +1,8 @@
-//! Navmesh runtime types re-exported from the navmesh owner crate.
+//! Route through convex cells connected by portals.
 //!
-//! # Facade role
-//!
-//! - **Owner:** `condor-pathfinding-navmesh` (`condor_navmesh::navmesh`).
-//! - **This module:** feature-gated (`navmesh`) thin compatibility facade for
-//!   mesh geometry, portals, static/dynamic prepared query surfaces, and the
-//!   [`NavmeshPathfinder`] contract types.
-//! - **Not owned here:** routing algorithms (`ChannelSearch`, `TAStar`,
-//!   `TRAStarBuilder`, optional `Polyanya`) are re-exported under
-//!   [`crate::algorithms`] and the crate root; this module is the mesh and
-//!   prepared-query substrate those solvers consume.
-//!
-//! Prefer crate-root imports (`condor::PreparedNavmeshBuilder`, …) in
-//! application code. Depend on the facade package, not `condor-pathfinding-navmesh`.
+//! [`Navmesh::query`] checks connectivity. To obtain a path, use a
+//! [`NavmeshPathfinder`] or a prepared solver such as [`crate::PreparedTRAStar`].
+//! [`DynamicNavmeshState`] tracks availability separately from the base mesh.
+//! Rebuild prepared maps when cells or portals change availability.
 
 pub use condor_navmesh::navmesh::*;

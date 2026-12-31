@@ -1,22 +1,14 @@
-//! Path Lab terminal UI: input, render, and terminal lifecycle.
+//! Interactive Path Lab editor for LDtk levels and returned routes.
 //!
-//! Routes overlays before focused-pane commands, paints the heat-tinted canvas
-//! plus stable project/result browser, and owns the Ratatui alternate-screen
-//! session. Domain mutation stays in the app/document layers.
+//! [`run_tui`] owns the terminal session. [`handle_key`] and [`render()`] can
+//! also drive the editor with a Ratatui test backend.
 
-/// Typed command metadata shared by dispatch, footer, and help.
 mod bindings;
-/// Stable project/result browser and picker projections.
 mod browser;
-/// Modal-first and focused-pane keyboard handlers.
 mod input;
-/// Responsive pane geometry.
 mod layout;
-/// Canvas / browser / detail / timeline frame composition.
 mod render;
-/// Stable interaction state for the redesigned Path Lab panes and overlays.
 pub mod state;
-/// Raw-mode alternate-screen lifecycle and event loop.
 mod terminal;
 
 pub use input::handle_key;

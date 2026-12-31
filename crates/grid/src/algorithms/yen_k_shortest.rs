@@ -1,4 +1,4 @@
-//! Yen's algorithm with shared storage for Dijkstra spur searches.
+//! Yen's algorithm for loopless routes, with shared Dijkstra spur storage.
 
 use std::{
     cmp::Ordering,
@@ -13,13 +13,14 @@ use crate::{
     search::{BudgetWatch, GridSearchError, SearchOutcome, SearchRequest, SearchStats},
 };
 
-/// Result type for ranked-path search: up to `k` paths or no-path, with stats.
+/// Up to `k` ranked paths or `NoPath`, with search statistics.
 pub type KShortestPathsResult = Result<SearchOutcome<Vec<Path>, SearchStats>, GridSearchError>;
 
 /// Ranks distinct four-way paths without repeated cells. Defaults to three.
 ///
-/// Each entered cell costs its traversal cost; the start is free. Routes
-/// can overlap. Use [`crate::AStar`] for a single route instead.
+/// Each move pays the destination cell's toll; the start is free. Routes
+/// can overlap and may cost more than the cheapest route. For cheapest
+/// walks only, use [`crate::AllOptimalPaths`].
 #[derive(Debug, Clone, Copy)]
 pub struct YenKShortest {
     /// Maximum number of ranked paths to return.
@@ -38,13 +39,13 @@ impl YenKShortest {
 
     /// Finds up to `k` ranked loopless paths for `request`.
     ///
-    /// Costs never decrease. The first path matches unlimited [`crate::Dijkstra`]
-    /// in steps and price. Other ties are deterministic, without a global
-    /// lexicographic guarantee. Totals through `usize::MAX` are valid; larger
-    /// totals are skipped. Fewer than `k` may exist. With no representable
-    /// route, returns `NoPath`. With `k == 0`, validates endpoints and returns
-    /// `NoPath` with zero visits regardless of connectivity. Otherwise a valid
-    /// stationary trip returns one path with one visit, without checking caps.
+    /// Paths appear in nondecreasing cost order. The first matches unlimited
+    /// [`crate::Dijkstra`] in steps and cost. Later ties are deterministic
+    /// but have no global lexicographic guarantee. Totals through `usize::MAX`
+    /// are valid; larger totals are skipped. Fewer than `k` routes may fit.
+    /// If none fit, the result is `NoPath`. With `k == 0`, valid endpoints
+    /// give `NoPath` with zero visits regardless of connectivity. Otherwise a
+    /// valid stationary trip returns one path with one visit, ignoring budgets.
     ///
     /// One budget spans the initial search and every fork. Counts include
     /// replayed visits for reused forks. `visited_nodes` saturates at
@@ -55,9 +56,10 @@ impl YenKShortest {
     ///
     /// # Errors
     /// Invalid endpoints or an exhausted shared search budget return
-    /// [`GridSearchError`] without partial results. Only a valid goal completing
-    /// the entire search wins at the visit cap. A moving trip checks even a
-    /// zero cap after counting the first visit.
+    /// [`GridSearchError`] without partial results. Reaching the goal at the
+    /// expansion limit succeeds only if the total fare fits in `usize` and
+    /// that visit completes the entire request.
+    /// A moving trip counts its first visit even with a zero expansion limit.
     pub fn k_shortest(&self, grid: &Grid, request: SearchRequest) -> KShortestPathsResult {
         crate::search::validate_request(grid, request)?;
 
@@ -100,7 +102,7 @@ impl YenKShortest {
             let (previous, earlier) = accepted.split_last().expect("at least the first path");
             let nodes = previous.nodes.as_slice();
             let mut visits = vec![0; nodes.len() - 1];
-            // Cells shared with the closest earlier paths, and where those go next.
+            // The longest shared prefix determines the first fork to search.
             let mut shared = 0;
             for (path, path_visits) in earlier.iter().zip(&fork_visits) {
                 let common = path.nodes.iter().zip(nodes);
@@ -126,7 +128,6 @@ impl YenKShortest {
             search.set_root(&nodes[..first_new], Parent::Root);
             let mut root_cost = segment_cost(grid, &nodes[..=first_new]);
 
-            // No more candidates than this can still be accepted.
             let wanted = self.k - accepted.len();
             for fork in first_new..nodes.len() - 1 {
                 if fork > first_new {
@@ -143,8 +144,7 @@ impl YenKShortest {
                     continue;
                 };
 
-                // Every accepted path with this root has its next step banned, so
-                // the route is new. Copy it only when it can still be accepted.
+                // The node sequence breaks cost ties between candidates.
                 let worst = candidates.last().filter(|_| candidates.len() == wanted);
                 if worst.is_some_and(|worst| cost > worst.cost) {
                     continue;
@@ -168,7 +168,6 @@ impl YenKShortest {
             accepted.push(next_best);
         }
 
-        // Release the search storage before building the answer.
         let visited_nodes = search.visited_nodes;
         drop((search, fork_visits, route));
         let paths = accepted
@@ -344,15 +343,15 @@ impl<'a> SpurSearch<'a> {
         let mut index = start;
         let mut waiting = 0u64;
         let mask = self.buckets.len().saturating_sub(1);
-        // A fork visits each cell at most once. Its count still fits even
-        // when the request total has saturated and cannot give us a delta.
+        // A fork visits each cell at most once. Its count remains exact even
+        // when the saturated request total can no longer measure the difference.
         let mut visits = 0;
         let check_at = self.first_check();
         let cost = loop {
             visits += 1;
             if index == self.goal {
                 let cost = root_cost.checked_add(cost_so_far);
-                // Only a valid goal that finishes the whole request wins at the cap.
+                // An overflowing route cannot finish the request at the cap.
                 if !last_fork || cost.is_none() {
                     self.check_budget(visits)?;
                 }
@@ -365,8 +364,8 @@ impl<'a> SpurSearch<'a> {
             self.expanded.start = self.expanded.start.min(index);
             self.expanded.end = self.expanded.end.max(index + 1);
 
-            // All steps into a cell cost the same, so the first cell to reach it
-            // in visit order is its cheapest parent and wins every tie.
+            // All arrivals pay the same toll, so the first settled neighbor
+            // supplies the cheapest parent, with row-major ties.
             let mut reach = |next: usize, parent: Parent| {
                 if self.parents.get(next) != Some(&Parent::Unseen)
                     || (index == start && banned_next.contains(&next))
@@ -441,8 +440,8 @@ impl<'a> SpurSearch<'a> {
         let mut cost = root_cost;
         let found = loop {
             if cost != root_cost && self.parents[self.goal] != Parent::Unseen {
-                // Count this price only through the goal. A finishing goal
-                // wins at the cap, but any earlier visit must still stop.
+                // Count this layer through the goal. Skip the cap check for
+                // that visit only if it completes the request.
                 visits += self.current.iter().filter(|&&i| i < self.goal).count() + 1;
                 if visits - usize::from(last_fork) >= check_at {
                     self.check_budget(check_at)?;
@@ -478,8 +477,8 @@ impl<'a> SpurSearch<'a> {
                     }
                 }
             };
-            // For each destination the cheapest parent with the lowest index
-            // wins: above, left, right, below. No need to sort the layer.
+            // Visiting incoming directions in parent index order (above, left,
+            // right, below) preserves row-major ties without sorting the layer.
             for &index in &self.current {
                 reach(index + width, Parent::Up);
             }
@@ -537,7 +536,7 @@ struct FrontierEntry {
 
 impl Ord for FrontierEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        // Compare cost, then row-major index, in one step.
+        // Reversed for the max-heap: lowest cost, then lowest row-major index.
         let rank =
             |entry: &Self| ((entry.cost_so_far as u128) << usize::BITS) | entry.index as u128;
         rank(other).cmp(&rank(self))
@@ -583,8 +582,8 @@ mod tests {
 
     #[test]
     fn equal_prices_preserve_fork_order_and_count_the_last_failed_fork() {
-        // A forced first step leads into a 3x3 room. Scaling all prices
-        // must not change which side wins each tie or how many visits we pay.
+        // Scaling this 3x3 room's tolls exercises unit layers, buckets and
+        // the heap with the same ties and visit counts.
         let mut grid = Grid::new(32, 32).unwrap();
         let cell = |i: usize| Point::new(i % 4, i / 4);
         for i in [0, 8, 12, 13, 14, 15] {

@@ -1,4 +1,5 @@
-//! Drive a fruit cart. Pass a wallet in coins (default 7) to protect the load on bends.
+//! Choose the fewest bends within a fare budget, breaking ties by lower cost.
+//! Pass the budget in coins as the first argument (default 7).
 
 use condor::{Point, TurnBudget};
 

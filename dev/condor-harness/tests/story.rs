@@ -1,8 +1,5 @@
-//! Cross-family **story** corpus gates (lab multi-query discrimination).
-//!
-//! Thesis/anti-thesis story packs for grid, weighted, any-angle, and continuous
-//! depth lanes. Pass/fail uses harness `story_gate` thresholds; capture reports
-//! and scorecard rows stay bench-owned under `target/condor/`.
+//! Story tests compare path costs and node visits across grid scenario families.
+//! Polygon scenes compare solver costs on reachable fixtures.
 
 #[path = "story/any_angle_lab.rs"]
 mod any_angle_lab;

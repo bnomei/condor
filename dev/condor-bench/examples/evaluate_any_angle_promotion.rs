@@ -1,4 +1,6 @@
-//! Report-only any-angle promotion gate: oracle exactness + promotion-corpus capture evidence.
+//! Print any-angle oracle comparisons and summarize existing v2 timing reports.
+//! Failed exactness checks cause a nonzero exit. Missing reports and scenario
+//! count mismatches are advisory. Even a successful run reports `promotable: false`.
 //!
 //! ```sh
 //! cargo run --example evaluate_any_angle_promotion

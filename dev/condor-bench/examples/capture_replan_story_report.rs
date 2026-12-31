@@ -1,4 +1,6 @@
-//! Capture replan story pack: D* Lite incremental replan vs restart A*.
+//! Compare D* Lite repairs with fresh A* searches on the replanning story pack.
+//! The JSON report separates search time from the visited-node counts used
+//! to score the first repair.
 //!
 //! ```sh
 //! cargo run --example capture_replan_story_report
@@ -65,6 +67,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Write per-step results. A first-repair win requires a path of matching cost
+/// with at most half as many visited nodes as a fresh A* search.
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let pack = load_replan_story_pack()?;
     let mut traces = Vec::new();

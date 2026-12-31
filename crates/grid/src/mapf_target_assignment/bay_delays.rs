@@ -1,8 +1,7 @@
-//! Postpone as few interchangeable bays as possible.
-//! A reservation buys exactly one tick, never extra movement. At the minimum
-//! assignment distance every hop goes downhill, so a final hold cannot hide a
-//! departure and return. Charge just for a hop into the extra terminal slot.
-//! No guarantee on the choice among tied sets, makespan or arrival sum.
+//! Minimum-cost flow for interchangeable bays with one-tick deadline extensions.
+//! At the minimum assignment distance, every move decreases the assignment
+//! potential by one. This rules out swaps and return visits, so only a move
+//! into a bay on its extra tick counts as a postponement.
 
 use super::{Grid, MapfTargetAssignment, Point, TargetAssignmentError};
 use crate::{MapfAgentPath, MapfPlan};
@@ -15,7 +14,7 @@ const SINK: u32 = 1;
 const FIRST_SLOT: u32 = 2;
 const NONE: u32 = u32::MAX;
 
-/// A refused shift or date request. A valid but impossible rescue is `Ok(None)`.
+/// A rejected shift or deadline request. A valid but infeasible rescue is `Ok(None)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum BayDelayError {
     /// Mismatched lengths, unusable endpoints or duplicates within one set.
@@ -41,12 +40,12 @@ pub struct BayRescue {
     pub moves: usize,
 }
 
-/// A prepared shift with interchangeable bays and editable final-occupant dates.
+/// A prepared shift with interchangeable bays and editable parking deadlines.
 ///
-/// Minimizes postponements among schedules attaining the minimum total hop
-/// distance. Any pairing at that distance is eligible, regardless of which
-/// pairing [`MapfTargetAssignment`] returns. Prices are ignored. No promise
-/// about ties, makespan, arrival sum or schedules requiring extra moves.
+/// [`Self::rescue`] minimizes postponements among schedules using the fewest
+/// total cardinal moves. It can use any minimum-distance pairing, not just
+/// the one returned by [`MapfTargetAssignment`]. Terrain costs are ignored.
+/// Ties are unspecified; neither makespan nor arrival sum is an objective.
 #[derive(Debug)]
 pub struct BayDelays<'a> {
     grid: &'a Grid,
@@ -70,6 +69,8 @@ impl<'a> BayDelays<'a> {
 
     /// Borrow a fixed grid, starts and bays for repeated [`Self::rescue`] calls.
     /// Each set must contain distinct walkable cells. A start can also be a bay.
+    /// Preparation computes the movement minimum, not whether a schedule
+    /// fits the inclusive horizon.
     ///
     /// # Errors
     ///
@@ -112,8 +113,8 @@ impl<'a> BayDelays<'a> {
             order: Vec::new(),
             downhill: Vec::new(),
         };
-        // No dates can change a stationary shift or make up a shortfall
-        // in the total number of ticks available for movement.
+        // No deadline can change a stationary shift or provide more than
+        // `horizon` moves per courier. Neither case needs the flow graph.
         if minimum == 0 || minimum > starts.len() * horizon {
             return Ok(shift);
         }
@@ -192,8 +193,8 @@ impl<'a> BayDelays<'a> {
             downhill[cell] = mask;
         }
         debug_assert!(order.is_sorted_by_key(|&cell| price[cell as usize]));
-        // Check the lower bound directly. Equality with the primal matching
-        // forces *every* move in *every* minimum schedule to drop exactly one.
+        // One hop decreases phi by at most one. If the total drop equals
+        // the matching cost, every hop of a minimum schedule must drop one.
         let sum = |points: &[Point]| {
             points
                 .iter()
@@ -211,23 +212,26 @@ impl<'a> BayDelays<'a> {
         Ok(shift)
     }
 
-    /// The minimum total hops before applying dates or the horizon.
+    /// Minimum total cardinal moves before applying deadlines or the horizon.
     #[must_use]
     pub const fn minimum_moves(&self) -> usize {
         self.minimum
     }
 
-    /// Supply one inclusive deadline per bay, in input bay order. The final
-    /// occupant must park by that tick or pay to arrive exactly one tick later.
-    /// Earlier visitors do not count. Dates at or beyond the horizon (including
-    /// `usize::MAX`) require no fee and never extend the horizon.
+    /// Find a schedule with the fewest one-tick postponements.
     ///
-    /// `Ok(None)` means even delaying every eligible bay cannot work at
-    /// [`Self::minimum_moves`]. Retry with new dates after any outcome.
+    /// `due[j]` is the inclusive deadline for the final occupant of bay `j`,
+    /// not its first visitor. A postponement allows exactly one extra tick
+    /// without extending the horizon. Deadlines at or beyond the horizon
+    /// (including `usize::MAX`) never require postponement.
+    ///
+    /// `Ok(None)` means no schedule using [`Self::minimum_moves`] fits even
+    /// with all permitted extensions. The shift can be reused with different
+    /// deadlines after any outcome.
     ///
     /// # Errors
     ///
-    /// Returns [`BayDelayError::Invalid`] for a wrong number of dates.
+    /// Returns [`BayDelayError::Invalid`] unless there is one deadline per bay.
     pub fn rescue(&self, due: &[usize]) -> Result<Option<BayRescue>, BayDelayError> {
         if due.len() != self.bays.len() {
             return Err(BayDelayError::Invalid);
@@ -268,7 +272,7 @@ impl<'a> BayDelays<'a> {
         self.grid.index_of(p).unwrap() - self.origin
     }
 
-    // Visit the neighbors one unit closer to the bays in `neighbors4` order.
+    // Neighbors one unit lower in assignment potential, in `neighbors4` order.
     #[inline(always)]
     fn descend(&self, cell: usize, mut visit: impl FnMut(usize)) {
         let mask = self.downhill[cell];
@@ -287,9 +291,9 @@ impl<'a> BayDelays<'a> {
         }
     }
 
-    // Waiting makes the useful ticks of each cell one interval: from the first
-    // possible visit until the last departure that still meets an open bay.
-    // None if some courier or bay has no such tick, so no full flow exists.
+    // Ignoring other couriers, waits make feasible cell times contiguous.
+    // Intersect forward reachability with the latest time a downhill route
+    // can still reach a bay. An empty endpoint window rules out a full flow.
     fn windows(&self, due: &[usize]) -> Option<Vec<Window>> {
         let index = |p: &Point| self.index(*p);
         let mut windows = vec![Window::default(); self.downhill.len()];
@@ -365,7 +369,8 @@ impl<'a> BayDelays<'a> {
                 let slot = slots.len() as u32;
                 slots.push(Slot::new(arcs.len(), Arc::new(slot, 0)));
                 if kind != PASSAGE && t + 1 == end {
-                    // All sinks have to fill. No one can pass after closing.
+                    // Full flow must use every bay's final slot. Only its
+                    // final occupant can remain there after closing.
                     arcs.push(Arc::new(SINK, 0));
                     continue;
                 }
@@ -377,7 +382,7 @@ impl<'a> BayDelays<'a> {
                 self.descend(cell as usize, |next| {
                     let next = &windows[next];
                     if t + 1 < next.end {
-                        // Waiting across the original date is free. A new
+                        // Waiting across the original deadline is free. A new
                         // occupant on the extra tick consumes one delay.
                         let to = next.slot + (t + 1 - next.open);
                         arcs.push(Arc::new(to, i16::from(t + 1 == next.kind)));
@@ -457,13 +462,13 @@ impl<'a> BayDelays<'a> {
     }
 }
 
-// Ticks in which a cell can lie on a full schedule, and its first slot.
+// Candidate ticks `open..end` and the first network slot for this cell.
 #[derive(Clone)]
 struct Window {
     open: u32,
     end: u32,
     slot: u32,
-    // PASSAGE, FIXED, or the extra tick that a movable bay may buy.
+    // PASSAGE, FIXED, or the tick when entering this bay costs one delay.
     kind: u32,
 }
 
@@ -486,8 +491,8 @@ impl Default for Window {
 #[derive(Clone, Copy)]
 struct Arc(u32);
 
-// No search enters the source again. This holds the place of a hop from which
-// no bay can be reached in time, because places decide ties between paths.
+// Searches never re-enter the source. This placeholder for an infeasible
+// hop preserves the arc order used to break ties between paths.
 const DEAD: Arc = Arc::new(SOURCE, 0);
 
 impl Arc {
@@ -506,8 +511,8 @@ impl Arc {
 
 // One cell at one tick, split so that a single courier passes. An entrance has
 // one arc: to its own exit while free, else back to the exit that filled it.
-// A path takes one arc from every exit it crosses and returns one, so the
-// lists starting at `first` never change length. Prices are flow duals.
+// Augmentation replaces one arc at each intermediate exit, preserving its
+// list length. Only the source list shrinks. Prices are flow duals.
 struct Slot {
     first: u32,
     entrance: Arc,
@@ -547,9 +552,9 @@ impl Network {
         self.slots[slot].first as usize..self.slots[slot + 1].first as usize
     }
 
-    // Keep reduced costs nonnegative. Augment only on tight arcs; a failed
-    // cut buys the cheapest increase in the marginal price, not a guess about
-    // which bay to postpone. Reversing a paid arc can refund an earlier choice.
+    // Augment only along zero reduced-cost arcs. A reverse arc can cancel
+    // an earlier postponement, so the choice of delayed bays is not final
+    // until the flow fills every bay.
     fn cheapest(&mut self, count: usize) -> Option<usize> {
         let mut queue = Vec::with_capacity(self.slots.len());
         let mut cost = 0;
@@ -693,7 +698,9 @@ impl Network {
         }
     }
 
-    // Raise everything the last search missed by the smallest useful step.
+    // Raising unreached potentials by the minimum slack makes at least one
+    // crossing arc tight without introducing negative reduced costs. No
+    // crossing arc means the remaining flow cannot reach the sink.
     fn raise(&mut self) -> Option<()> {
         let mut delta = i16::MAX;
         for (u, slot) in self.slots.iter().enumerate() {

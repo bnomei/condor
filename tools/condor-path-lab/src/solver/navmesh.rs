@@ -31,11 +31,8 @@ use super::{
 use crate::document::ActiveSurface;
 use crate::projection::{NavmeshProjection, entity_px_point2};
 
-/// Dispatches navmesh descriptors: Channel Search, TA*, Polyanya, or TRA*.
-///
-/// Endpoints are level-pixel entity pivots. When `runtime` is present, TRA*
-/// reuses or rebuilds [`TraRuntime`] under `runtime.tra` when the cache policy
-/// changes. Returns Euclidean float costs and level-pixel routes.
+/// Routes between entity pivots in level pixels, without snapping to IntGrid
+/// cells. The expansion budget applies to each query, not TRA* preparation.
 pub(crate) fn run_navmesh(
     desc: &SolverDescriptor,
     projection: &NavmeshProjection,
@@ -55,10 +52,11 @@ pub(crate) fn run_navmesh(
     }
 }
 
-/// Session-owned prepared TRA* (and optional waypoint/portal cache) for navmesh.
+/// Prepared TRA* navmesh and any portal or waypoint cache for one policy.
 ///
-/// Built from [`TraCachePolicy`]; held on [`SolverRuntime::tra`] and cleared
-/// when the document input revision changes or policy switches.
+/// A cold run shares this preparation within the batch. A session also reuses
+/// it across batches until surface invalidation or a policy mismatch. Applying
+/// an IntGrid-only delta leaves the navmesh intact.
 pub(crate) enum TraRuntime {
     None(PreparedTRAStar),
     PortalTransitionEager(PreparedTRAStarPortalTransitionCache),

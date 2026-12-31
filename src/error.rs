@@ -1,27 +1,9 @@
-//! Root-owned structured errors for embedded polygon-pack loading.
+//! Identify which pack failed and what went wrong during loading.
 //!
-//! # Facade role
-//!
-//! This module is **root-owned** on the public facade (not a re-export from an
-//! owner crate). [`crate::polygonal`] uses it to preserve typed parser,
-//! validation, and oracle failures while loading embedded public polygon packs.
-//! Domain build errors it wraps (`GridBuildError`, `PolygonValidationError`,
-//! `NavmeshValidationError`, …) remain owned by their domain crates.
-//!
-//! # Error layers
-//!
-//! Pack loading surfaces errors at two layers:
-//! - [`ArtifactLoadError`] is the **public load boundary**: which embedded pack
-//!   family failed while preserving the concrete source chain.
-//! - [`ArtifactDataError`] is the **data/contract failure**: I/O, parse, domain build,
-//!   or a typed [`ArtifactContractError`] when a decoded payload violates its schema.
-//!
-//! Prefer matching on the load-boundary family at API edges, then drill into
-//! `ArtifactDataError::Contract` / [`ArtifactContractError::kind`] for stable
-//! machine-readable categories without string-parsing display text.
-//!
-//! The public loader is gated by `polygonal`; nested source variants also follow
-//! their domain feature requirements.
+//! The embedded scene loaders return [`ArtifactLoadError::Polygon`]. Match
+//! its source to distinguish malformed TOML from invalid geometry or a failed
+//! fixture check. For [`ArtifactDataError::Contract`], use
+//! [`ArtifactContractError::kind`] to classify the failure without parsing text.
 
 use crate::polygonal::PolygonValidationError;
 #[cfg(feature = "grid")]
@@ -32,11 +14,7 @@ use crate::{
     navmesh::{DynamicNavmeshError, NavmeshValidationError},
 };
 
-/// Concrete parser, I/O, validation, or materialization failure behind a loader.
-///
-/// Domain build failures (`GridBuild`, `NavmeshValidation`, …) and
-/// [`ArtifactContractError`] (via [`Self::Contract`]) both live here so loaders
-/// can unify transport/format errors with payload-contract violations.
+/// The underlying read, parse, validation or construction error for a pack.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactDataError {
@@ -58,15 +36,15 @@ pub enum ArtifactDataError {
     /// JSON decode failed for a pack document.
     #[error("invalid JSON: {0}")]
     Json(#[from] serde_json::Error),
-    /// Domain grid construction rejected the decoded payload.
+    /// The grid could not be built from the decoded data.
     #[cfg(feature = "grid")]
     #[error("grid construction failed: {0}")]
     GridBuild(#[from] GridBuildError),
-    /// Domain grid edit rejected a decoded mutation.
+    /// The grid rejected an edit from the pack.
     #[cfg(feature = "grid")]
     #[error("grid edit failed: {0}")]
     GridEdit(#[from] GridEditError),
-    /// Domain grid search failed while materializing pack-backed work.
+    /// A search on a grid from the pack failed.
     #[cfg(feature = "grid")]
     #[error("grid search failed: {0}")]
     GridSearch(#[from] GridSearchError),
@@ -81,11 +59,11 @@ pub enum ArtifactDataError {
     #[cfg(feature = "navmesh")]
     #[error("dynamic navmesh validation failed: {0}")]
     DynamicNavmesh(#[from] DynamicNavmeshError),
-    /// Prepared navmesh preprocess failed after decode.
+    /// The decoded mesh could not be prepared for queries.
     #[cfg(feature = "navmesh")]
     #[error("prepared navmesh construction failed: {0}")]
     PreparedNavmesh(#[from] PreparedNavmeshBuildError),
-    /// Flow-field build failed for a pack-backed story/fixture.
+    /// A flow field could not be built for the scenario.
     #[cfg(feature = "grid")]
     #[error("flow-field construction failed: {0}")]
     FlowField(#[from] FlowFieldBuildError),
@@ -116,7 +94,7 @@ pub enum ArtifactContractKind {
     InvalidValue,
 }
 
-/// Typed artifact-contract failure with machine-readable identity and values.
+/// A decoded field that violates a pack rule, with its name and diagnostic context.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactContractError {
@@ -257,10 +235,7 @@ impl ArtifactContractLocation {
 }
 
 impl ArtifactContractError {
-    /// Stable category for this error, independent of field names and display text.
-    ///
-    /// Use for routing, metrics, and fixture assertions without matching every
-    /// payload-bearing variant arm.
+    /// Classifies the error independently of field names and display text.
     pub const fn kind(&self) -> ArtifactContractKind {
         match self {
             Self::UnsupportedVersion { .. } => ArtifactContractKind::UnsupportedVersion,
@@ -276,7 +251,6 @@ impl ArtifactContractError {
 }
 
 impl ArtifactDataError {
-    /// Contract factory: unsupported `format_version` for a named artifact pack.
     pub(crate) fn unsupported_version(artifact: impl Into<String>, value: impl ToString) -> Self {
         Self::Contract(Box::new(ArtifactContractError::UnsupportedVersion {
             artifact: artifact.into(),
@@ -285,7 +259,6 @@ impl ArtifactDataError {
         }))
     }
 
-    /// Contract factory: required schema field absent from a decoded pack.
     pub(crate) fn missing_required_field(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -296,7 +269,6 @@ impl ArtifactDataError {
         }))
     }
 
-    /// Contract factory: identifier field present but empty/whitespace-only.
     pub(crate) fn empty_identifier(artifact: impl Into<String>, field: impl Into<String>) -> Self {
         Self::Contract(Box::new(ArtifactContractError::EmptyIdentifier {
             artifact: artifact.into(),
@@ -304,7 +276,6 @@ impl ArtifactDataError {
         }))
     }
 
-    /// Contract factory: field value points at a missing or foreign entity.
     pub(crate) fn invalid_reference(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -319,7 +290,6 @@ impl ArtifactDataError {
         }))
     }
 
-    /// Contract factory: related fields disagree at an optional location.
     pub(crate) fn inconsistent_data(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -334,7 +304,6 @@ impl ArtifactDataError {
         }))
     }
 
-    /// Contract factory: field present but not a legal domain value.
     pub(crate) fn invalid_value(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -350,64 +319,60 @@ impl ArtifactDataError {
     }
 }
 
-/// Public loading boundary: identifies the artifact family and preserves its source.
-///
-/// Variants name the **loader surface** (atlas maps, benchmark packs, story/fixture
-/// packs for polygon/navmesh/MAPF/replanning/any-angle, …). The nested
-/// [`ArtifactDataError`] holds parse, I/O, materialization, or contract detail.
+/// The pack family that failed to load and its underlying [`ArtifactDataError`].
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactLoadError {
-    /// Moving AI `.map`/`.scen` atlas loader surface failed.
+    /// Moving AI `.map` and `.scen` data.
     #[error("failed to load Moving AI atlas data: {source}")]
     Atlas {
         /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
-    /// Grid benchmark scenario pack loader surface failed.
+    /// Grid benchmark scenarios.
     #[error("failed to load benchmark scenario data: {source}")]
     Benchmark {
         /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
-    /// Continuous polygon scene pack loader surface failed.
+    /// Polygonal scenes, including their expected outcomes.
     #[error("failed to load polygon scene data: {source}")]
     Polygon {
         /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
-    /// Navmesh pack loader surface failed.
+    /// Navmesh data.
     #[error("failed to load navmesh data: {source}")]
     Navmesh {
         /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
-    /// Flow-field story/fixture pack loader surface failed.
+    /// Flow-field scenarios.
     #[error("failed to load flow-field data: {source}")]
     FlowField {
         /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
-    /// Multi-agent pathfinding pack loader surface failed.
+    /// Multi-agent pathfinding scenarios.
     #[error("failed to load MAPF data: {source}")]
     Mapf {
         /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
-    /// Incremental replanning pack loader surface failed.
+    /// Incremental replanning scenarios.
     #[error("failed to load replanning data: {source}")]
     Replanning {
         /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
-    /// Any-angle benchmark pack loader surface failed.
+    /// Any-angle benchmarks.
     #[error("failed to load any-angle benchmark data: {source}")]
     AnyAngle {
         /// Nested data/contract failure for this load.
@@ -417,7 +382,6 @@ pub enum ArtifactLoadError {
 }
 
 impl ArtifactLoadError {
-    /// Load-boundary factory for the polygon pack family.
     pub(crate) const fn polygon(source: ArtifactDataError) -> Self {
         Self::Polygon { source }
     }

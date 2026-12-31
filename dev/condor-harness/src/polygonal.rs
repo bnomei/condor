@@ -1,26 +1,10 @@
-//! Polygon scene pack loading and oracle validation.
+//! Polygon scene fixtures with path-cost witnesses or boundary separators.
 //!
-//! [`condor_geometry`] owns the polygon-scene runtime substrate. This
-//! transitional facade module owns only the embedded pack kinds, manifests,
-//! loaders, and pack-specific oracle validation while their adapter is reduced.
-//!
-//! ## Geometry contracts
-//!
-//! - `PolygonScene::is_walkable`: a point is inside world bounds and not strictly
-//!   inside any obstacle interior. Obstacle boundary points (non-sealed) count
-//!   as free space.
-//! - `PolygonScene::segment_is_walkable`: every sample of the open segment
-//!   (endpoints, edge intersections, interval midpoints) must be traversable.
-//! - **Sealed edges**: obstacle edges that lie on the world boundary are
-//!   non-traversable. Endpoints on sealed edges fail
-//!   `PolygonScene::validate` / `validate_source` / `validate_goal` even when
-//!   they pass the looser point predicate used by some online checks.
-//!
-//! ## Pack validation
-//!
-//! Geometry validates bounds, simple polygons, and endpoint traversability.
-//! Fixture loaders then enforce their pack oracles (exact path cost or
-//! structural no-path proofs) against that runtime geometry.
+//! [`PolygonScene::validate`] checks geometry and request endpoints before
+//! the loader tests each witness segment with [`PolygonScene::segment_is_walkable`].
+//! A point on a sealed obstacle edge along the world boundary can pass
+//! [`PolygonScene::is_walkable`] but cannot serve as a traversable endpoint.
+//! The loader checks the declared witness length, not shortest-path optimality.
 
 use serde::Deserialize;
 
@@ -51,7 +35,7 @@ impl PolygonScenePackKind {
         }
     }
 
-    /// Stable logical/report manifest identity for the embedded fixture.
+    /// Stable manifest key for reports, not the path used to embed the fixture.
     #[must_use]
     pub const fn manifest_path(self) -> &'static str {
         match self {
@@ -88,13 +72,12 @@ pub enum SeparationAxis {
     Horizontal,
 }
 
-/// Structural certificate that no continuous free-space path exists.
-///
-/// Used by fixture oracles; solvers still prove no-path by search exhaustion.
+/// Structural evidence for a no-path expectation, checked without running a solver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoPathProof {
-    /// Obstacle touches both opposite world boundaries on `axis` and endpoints
-    /// lie on opposite sides of that separator.
+    /// The indexed obstacle's bounding box spans the world along `axis`
+    /// within `1e-9`. The endpoints lie strictly outside the box on opposite
+    /// sides along the other axis.
     BoundarySeparator {
         obstacle_index: usize,
         axis: SeparationAxis,
@@ -104,12 +87,13 @@ pub enum NoPathProof {
 /// Expected search outcome attached to a polygon benchmark fixture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PolygonSceneOracle {
-    /// Reachable: witness polyline must be walkable and match `expected_cost` within epsilon.
+    /// A walkable polyline of at least two points must match the request endpoints
+    /// and have Euclidean length within `1e-9` of `expected_cost`.
     ExactPathCost {
         expected_cost: f64,
         witness_path: Vec<Point2>,
     },
-    /// Unreachable: structural separator proof checked at load time.
+    /// The fixture identifies a separating obstacle instead of a path.
     NoPath { proof: NoPathProof },
 }
 

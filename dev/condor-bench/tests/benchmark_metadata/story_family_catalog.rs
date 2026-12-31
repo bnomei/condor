@@ -1,3 +1,6 @@
+//! Active story IDs must map to families in the loaded scenario packs. Seed
+//! rows participate in catalog checks but not in the fixture lookup.
+
 use condor::polygonal::load_polygon_scene_stress_pack;
 use condor_bench::any_angle_packs::load_any_angle_hand_authored_benchmark;
 use condor_bench::story_family_catalog::{
@@ -52,7 +55,6 @@ fn story_family_catalog_has_unique_ids_and_seed_rows() {
             && row.status == StoryFamilyStatus::Active
     }));
 
-    // Continuous actives use *-lab ids (not *-seed).
     for id in [
         "poly-macro-boulder-lab",
         "poly-pillar-forest-lab",

@@ -1,34 +1,9 @@
-//! Private candidate: TFS incumbent search with an exact-proof companion.
+//! Private comparison of a fracture detour with an independent visibility search.
 //!
-//! # Invariants
-//!
-//! - A TFS-derived incumbent is **guidance only**. It must never be published as
-//!   a final exact [`SearchOutcome::Found`](condor_core::SearchOutcome::Found)
-//!   without a closed admissible proof under the same free-space predicates.
-//! - The proof lower bound (here: full
-//!   [`crate::visibility_graph::VisibilityGraph`] re-solve) is admissible and
-//!   exact under Condor's floating walkability model; the published path and
-//!   cost always come from that closed proof (or from the VG exact fallback when
-//!   the incumbent is missing or incomplete).
-//! - Typed endpoint errors, no-path classification, Euclidean cost, and legal
-//!   polyline witnesses are preserved. Incumbent generation, proof search, and
-//!   fallback work all count toward any runtime claim.
-//!
-//! # Hypothesis and contract
-//!
-//! A fast TFS-derived incumbent can guide exact polygonal search if a separate,
-//! admissible proof mechanism establishes that no shorter free-space witness
-//! remains. Until the proof closes, the candidate continues exact search via
-//! the established visibility-graph fallback.
-//!
-//! # Evidence and promotion
-//!
-//! Use `just test-fast continuous` and `just clippy-target continuous` while
-//! implementing. Promotion requires exact geometry conformance
-//! (`just test-geometry-conformance`) and reproducible end-to-end evidence
-//! through `just bench-continuous-core`, with `just bench-continuous-stress` for
-//! stress claims. This candidate creates no feature, fixture, target, or
-//! separate harness route.
+//! Unlike [`crate::topological_fracture_search::TopologicalFractureSearch`],
+//! this candidate does not seed the goal with the detour. The searches use
+//! separate budgets. Exhausting the fracture budget leaves no incumbent;
+//! only the [`VisibilityGraph`] run contributes visits and the final result.
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
 use crate::polygonal::{PolygonScene, PolygonSearchRequest};
@@ -37,24 +12,12 @@ use crate::visibility_graph::VisibilityGraph;
 
 const EPSILON: f64 = 1e-9;
 
-/// Online hybrid: TFS incumbent + visibility-graph exact proof / fallback.
-///
-/// Search flow:
-/// 1. Validate endpoints (same typed errors as other polygon pathfinders).
-/// 2. Run TFS to obtain an optional incumbent polyline.
-/// 3. Always close the answer with [`VisibilityGraph`]:
-///    - If both Found and costs match within epsilon, publish the **proof** path
-///      (VG), not the raw incumbent alone.
-///    - If the incumbent is missing, incomplete, or disagrees, publish the VG
-///      exact result (Found or NoPath).
-///
-/// There is no public API that returns a TFS incumbent as final exact Found
-/// without step 3.
+/// Returns the visibility graph's path even when the fracture candidate ties it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TopologicalFractureSearchIncumbentExactProof;
 
 impl TopologicalFractureSearchIncumbentExactProof {
-    /// Stable portfolio identity for the online exact hybrid.
+    /// Stable portfolio identity for the unseeded proof comparison.
     pub const CANDIDATE_ID: &str = "exact-polygonal-scene/tfs-incumbent-exact-proof";
 }
 
@@ -75,10 +38,8 @@ impl PolygonPathfinder for TopologicalFractureSearchIncumbentExactProof {
             });
         }
 
-        // Guidance only — never published as final Found without the proof below.
         let incumbent = tfs_incumbent_without_proof(scene, request);
 
-        // Closed admissible proof / exact fallback.
         let proof = VisibilityGraph.search(scene, request)?;
         let proof_path = proof.path();
         let proof_cost = proof.cost();
@@ -86,9 +47,7 @@ impl PolygonPathfinder for TopologicalFractureSearchIncumbentExactProof {
 
         match (incumbent.as_ref(), proof_path, proof_cost) {
             (Some(inc), Some(proven), Some(proven_cost)) => {
-                // Incumbent exists and proof Found: publish proof path only.
-                // Cost agreement documents that the incumbent was admissible;
-                // disagreement still trusts the VG proof, never the incumbent alone.
+                // Agreement is neither asserted nor used to select the returned path.
                 let _incumbent_agrees = (inc.cost() - proven_cost).abs() <= EPSILON;
                 let _ = _incumbent_agrees;
                 crate::continuous::found(
@@ -98,7 +57,7 @@ impl PolygonPathfinder for TopologicalFractureSearchIncumbentExactProof {
                 )
             }
             (None, Some(proven), Some(proven_cost)) => {
-                // Incomplete / missing incumbent → exact VG fallback.
+                // A missing detour can mean a budget stop, not an unreachable goal.
                 crate::continuous::found(
                     PolygonPath::from_points_with_cost(proven.points().to_vec(), proven_cost)
                         .expect("polygon path contains at least one point"),
@@ -172,11 +131,6 @@ mod tests {
         assert_eq!(result.cost(), None);
     }
 
-    /// Contract test: a raw TFS incumbent must not be treated as final exact Found.
-    ///
-    /// The public [`PolygonPathfinder::search`] always closes with a VG proof.
-    /// The private helper may surface an incumbent polyline for guidance, but
-    /// that alone is never the published exact outcome.
     #[test]
     fn incumbent_alone_is_never_final_exact_found() {
         let scene = PolygonScene {
@@ -216,8 +170,6 @@ mod tests {
             "published Found cost must match the closed VG proof, not an unproven incumbent alone"
         );
 
-        // Document: even if the incumbent cost matched, the published path is
-        // the proof path. The helper is not a public Found surface.
         let incumbent_cost = raw_incumbent.expect("incumbent").cost();
         assert!(
             (incumbent_cost - proof_cost).abs() <= 1e-9

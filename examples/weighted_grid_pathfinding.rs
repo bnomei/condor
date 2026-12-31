@@ -1,4 +1,4 @@
-//! Small caller-owned weighted grid search.
+//! Use Dijkstra to minimize total cell entry cost rather than step count.
 
 use condor::{Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 

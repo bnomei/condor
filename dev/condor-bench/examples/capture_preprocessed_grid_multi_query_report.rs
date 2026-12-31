@@ -1,18 +1,14 @@
-//! Capture preprocess-once / multi-query prepared-grid evidence on story maps.
+//! Compare one grid build plus repeated queries with running A* for each query.
+//! The JSON report includes only maps with at least two queries per `map_id`.
 //!
-//! Groups story-grid-lab scenarios by `map_id`, builds each prepared map once,
-//! then runs all queries on that map. Compares multi-query totals to online A*.
-//!
-//! Honesty: this is amortization *evidence*, not a claim that HPA*/subgoal win
-//! on lab-sized maps. See gap notes on the scorecard.
+//! The default selects non-stress `story-grid-lab` scenarios. `stress` instead
+//! selects `open-field-128` and the warehouse scale pack (`warehouse-128x96-a8`).
+//! Either mode accepts a trailing output path.
 //!
 //! ```sh
 //! cargo run --example capture_preprocessed_grid_multi_query_report
 //! cargo run --example capture_preprocessed_grid_multi_query_report -- stress
 //! ```
-//!
-//! Stress mode merges story open-field-128 stress with the S4 prep scale pack
-//! (warehouse-128×96 × 64 queries).
 
 use std::{
     collections::BTreeMap,
@@ -105,12 +101,13 @@ fn parse_args() -> (bool, PathBuf) {
     }
 }
 
-/// Lab multi-query capture (default artifact).
+/// Write the multi-query report for the lab maps only.
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     capture_report_with_options(false, output_path)
 }
 
-/// Optional stress multi-query amortization capture (open-field-128 + warehouse scale).
+/// Write static, HPA* and subgoal graph results for the lab or stress maps.
+/// Scenarios with the same `map_id` must share the first scenario's grid.
 pub fn capture_report_with_options(
     include_stress: bool,
     output_path: &Path,
@@ -153,7 +150,6 @@ pub fn capture_report_with_options(
     let hpa = HPAStarBuilder::new(HPA_STAR_CLUSTER_SIZE)?;
     let mut maps = Vec::new();
     for (map_id, scenarios) in by_map {
-        // Prefer multi-query maps (amortization signal).
         if scenarios.len() < 2 {
             continue;
         }

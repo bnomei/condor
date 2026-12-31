@@ -1,4 +1,4 @@
-//! Cross the ice in four turns without reusing a floe.
+//! Select and rank loopless crossings exactly two moves longer than the shortest route.
 
 use condor::{DetourRank, Grid, Point, TwoStepDetours};
 
@@ -15,7 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         crossings.count().value,
         crossings.optimum() + 2
     );
-    // Play rank 1, then recognize a player's independent D R U R crossing.
+    // Ranks start at zero and compare moves in left, right, up, down order.
     if let Some(walk) = crossings.select(1)? {
         for (turn, p) in walk.steps().iter().enumerate() {
             println!("Turn {turn}: ({}, {})", p.x, p.y);

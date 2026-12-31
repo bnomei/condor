@@ -1,28 +1,20 @@
-//! Distinct cheapest routes to one fixed goal.
+//! Reverse index of cheapest four-way walks grouped by equal-toll corner swaps.
 //!
-//! A reverse index can count and rank choices for many starts without listing
-//! every cheapest path. Four-way steps pay positive entry tolls; the start is
-//! free. Two cheapest routes share a class exactly when a sequence of swaps
-//! connects them. A swap replaces a two-step corner around a unit square with
-//! the other corner, whose middle cell must be open and equally priced.
-//!
-//! Count one representative per class, saturating at `u64::MAX`. Select only
-//! ranks below that count. Invalid endpoints are errors; an invalid rank,
-//! disconnection or a cheapest price above `usize::MAX` gives `None`. Rebuild
-//! after edits or a goal change. Ranks identify choices only for this request
-//! on this snapshot. No disjointness, persistent aisle identity or search budget.
+//! The index counts and ranks one representative per class for many starts
+//! and one goal, without enumerating the walks. Ranks apply only to the same
+//! endpoints and grid snapshot. Preparation and queries take no search budget.
 //!
 //! ## Why one representative suffices
 //!
 //! Orient swaps away from clockwise turns (rows increase downwards). Each
 //! rewrite changes signed area in the same direction, so it terminates. Two
-//! such turns cannot share an edge: that U would skip two positive tolls
-//! by taking the direct step. Disjoint rewrites commute, hence every swap
-//! component has exactly one normal route.
+//! clockwise turns cannot share an edge on a cheapest walk: a direct step
+//! across the resulting U would avoid two positive tolls. Disjoint rewrites
+//! commute, so each class has one normal route with no swappable clockwise turn.
 //!
-//! One count per cell is enough. Arriving at a cell forbids at most its
-//! clockwise exit. Turns cannot share an edge, so nothing restricts the routes
-//! behind that exit: the forbidden block is the whole count of the exit cell.
+//! An arrival can forbid only the clockwise exit. Since that exit cannot
+//! start another clockwise turn, excluding it removes all normal completions
+//! from its destination. Per-exit counts avoid subtracting from saturated totals.
 
 use std::collections::TryReserveError;
 
@@ -63,14 +55,14 @@ pub struct RouteClassCount {
 
 /// Cheapest four-way route choices from many starts to one goal.
 ///
-/// Two walks belong to the same class if a sequence of corner swaps connects
-/// them. A swap takes the other two-step turn around a unit square when the
-/// alternative middle cell is open and has the same toll. Different classes
-/// need not use separate aisles. Rebuild after edits or a change of goal.
+/// Two cheapest walks share a class exactly when a sequence of corner swaps
+/// connects them. A swap takes the other two-step turn around a unit square
+/// when the alternative middle cell is open and has the same toll. Routes in
+/// different classes may overlap. Rebuild after edits or a change of goal.
 pub struct RouteClasses<'a>(Storage<'a>);
 
 enum Storage<'a> {
-    /// Eight bytes per cell, when every index and price is known to fit.
+    /// Eight-byte labels, excluding the separate storage for large counts.
     Narrow(Index<'a, u32>),
     Wide(Index<'a, u64>),
 }
@@ -97,9 +89,10 @@ impl<'a> RouteClasses<'a> {
         ))
     }
 
-    /// Count choices without allocating. A blocked or out-of-bounds start
-    /// returns [`RouteClassError::Endpoint`]. `None` means disconnected or priced above `usize::MAX`.
-    /// Starting at the goal gives one choice at cost zero.
+    /// Counts corner-swap classes without allocating. A blocked or out-of-bounds
+    /// start returns [`RouteClassError::Endpoint`]. `None` means disconnection
+    /// or a minimum price above `usize::MAX`. At the goal the count is one
+    /// and the cost is zero.
     pub fn count(&self, start: Point) -> Result<Option<RouteClassCount>, RouteClassError> {
         match &self.0 {
             Storage::Narrow(index) => index.count(start),
@@ -149,14 +142,14 @@ struct Index<'a, W> {
     // `swaps` forbids the clockwise turn right after it. Price zero is a blocked
     // or unreached cell, or a start whose own toll overflows: never a way through.
     labels: Vec<(W, W)>,
-    // A count of `LARGE + n` stands for the total in `large[n]`. A clipped
-    // total cannot give back a forbidden block, so its parts follow it, one per
-    // set bit of `steps`.
+    // A count of `LARGE + n` refers to `large[n]`. For a saturated total,
+    // the following entries store one count per set bit of `steps`.
     large: Vec<u64>,
 }
 
 /// Monotone radix queue, linked through the unused counts of queued labels.
-/// Bucket `b` holds prices whose highest bit differing from `floor` is `b - 1`.
+/// Bucket zero holds `floor`; bucket `b > 0` holds prices whose highest bit
+/// differing from `floor` is `b - 1`.
 struct Queue {
     // One past the first cell of each bucket; zero is an empty bucket.
     heads: [u64; usize::BITS as usize + 1],
@@ -239,8 +232,8 @@ impl<'a, W: Word> Index<'a, W> {
                 }
             }
         } else if grid.max_assigned_cost() < usize::BITS as usize {
-            // All pending prices are within one maximum toll of the current
-            // price. None can alias this slot before we finish its level.
+            // The maximum toll is smaller than the ring, so newly queued
+            // prices cannot alias the slot currently being settled.
             const SLOTS: usize = usize::BITS as usize;
             let mut heads = [0; SLOTS];
             let mut slot = price as usize;
@@ -286,8 +279,8 @@ impl<'a, W: Word> Index<'a, W> {
         self.grid.traversal_costs()[i] as u64
     }
 
-    // Every neighbour is entered at this cell's price, so taking cells in
-    // price order makes each first label final and queues each cell once.
+    // A neighbour's reverse label adds its own toll to the settled price.
+    // The first offer is therefore minimal, so each cell is queued at most once.
     fn settle<const UNIT: bool>(
         &mut self,
         i: usize,
@@ -296,7 +289,6 @@ impl<'a, W: Word> Index<'a, W> {
         let price = self.price(i);
         let cost = price - if UNIT { 1 } else { self.toll(i) };
         let near = self.around(i);
-        // Spelled out: as a loop, this hot path is not reliably unrolled.
         let tight = self.visit::<UNIT>(near[0], price, cost, &mut push)
             | self.visit::<UNIT>(near[1], price, cost, &mut push) << 1
             | self.visit::<UNIT>(near[2], price, cost, &mut push) << 2
@@ -319,12 +311,12 @@ impl<'a, W: Word> Index<'a, W> {
             return Ok(1 << 8);
         }
         if tight.is_power_of_two() {
-            // A lone exit forbids nothing, so its count carries over. Forbidding
-            // it later leaves zero, even of a clipped total split elsewhere.
+            // A lone exit cannot start a swap. Its count can be shared even
+            // when saturated: excluding the only exit always leaves zero.
             let exit = near[tight.trailing_zeros() as usize & 3];
             return Ok(self.state(exit) >> 8 << 8 | tight);
         }
-        // Open floor: two adjacent exits, where only the first can swap.
+        // Only the first of two clockwise-adjacent exits can start a swap.
         let pair = match tight {
             0b0011 => Some(0),
             0b0110 => Some(1),
@@ -351,7 +343,7 @@ impl<'a, W: Word> Index<'a, W> {
         self.finish_any(i, near, cost, tight)
     }
 
-    /// The general case, kept out of the loop that settles cells.
+    /// Combines arbitrary exit sets and stores oversized counts separately.
     #[inline(never)]
     fn finish_any(
         &mut self,
@@ -491,6 +483,8 @@ impl<'a, W: Word> Index<'a, W> {
             let cost = self.price(i) - self.toll(i);
             (cost, self.completions(i, 0, None), self.state(i))
         } else {
+            // The reverse label includes the start's toll and may overflow
+            // even when the free-start price fits. Recover it from the exits.
             let near = self.around(i);
             let prices = near.map(|n| self.labels.get(n).map_or(0, |label| label.0.into()));
             let Some(cost) = prices.into_iter().filter(|&price| price != 0).min() else {
@@ -519,8 +513,8 @@ impl<'a, W: Word> Index<'a, W> {
         }
         let width = self.grid.width();
         let moves = [width.wrapping_neg(), 1, width, usize::MAX];
-        // Neither bound exceeds the route's length. They are exact for direct
-        // routes and for maps that never had a toll above one.
+        // Manhattan distance and cost divided by the maximum toll both
+        // lower-bound the move count; the latter is exact for a unit bound.
         let direct = start.x.abs_diff(self.goal.x) + start.y.abs_diff(self.goal.y);
         let least = summary.cost / self.grid.max_assigned_cost();
         let mut steps = reserved(direct.max(least) + 1)?;

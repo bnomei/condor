@@ -1,8 +1,4 @@
-//! NavCell / NavPortal entity → navmesh projection.
-//!
-//! Projects enabled NavCell polygons and NavPortal links into a validated
-//! [`Navmesh`](condor_navmesh::Navmesh) in level-pixel space. Disabled entities
-//! are skipped; portal endpoints must reference same-level cells.
+//! Builds a level-pixel navmesh from NavCell polygons and NavPortal links.
 
 use std::collections::BTreeMap;
 
@@ -32,10 +28,10 @@ pub struct NavmeshProjection {
 
 /// Projects enabled NavCell polygons and NavPortal links into a `Navmesh`.
 ///
-/// Vertices and portal endpoints use level-pixel space via
-/// [`point_field_to_point2`](super::point_field_to_point2). Disabled cells/portals
-/// (optional Bool fields) are skipped. Portal `CellA`/`CellB` must reference
-/// enabled same-level NavCells; the mesh is validated before return.
+/// Only a boolean `false` disables a cell or portal. `CellA` and `CellB` resolve
+/// by `entityIid` against enabled cells on this surface, not by level or world
+/// metadata. At least one cell is required. [`Navmesh::validate`] checks cell
+/// geometry and that each portal lies on both cell boundaries.
 pub fn project_navmesh(
     surface: &ActiveSurface,
     config: &NavmeshProjectionConfig,

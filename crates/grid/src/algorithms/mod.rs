@@ -43,10 +43,8 @@ pub(crate) mod terrain_skeleton;
 pub(crate) mod turn_budget;
 pub(crate) mod yen_k_shortest;
 
-// Private, not-ready candidates. They intentionally compile through the
-// ordinary owning family rather than a parallel experiment harness. Their
-// inline `#[cfg(test)]` tests run through `just test-grid-lib <filter>`;
-// `just test-fast <target>` runs only the integration aggregators.
+// Private candidates have inline tests: `just test-grid-lib <filter>`.
+// `just test-fast <target>` runs integration tests instead.
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
@@ -138,12 +136,8 @@ mod run_visits;
 )]
 mod weighted_bidirectional_radix_dijkstra;
 
-/// Crate-private any-angle visibility-graph oracle used by family tests.
 pub(crate) mod any_angle_visibility_graph;
-/// Visibility storage and Euclidean Dijkstra kernel for any-angle visibility graphs.
 pub(crate) mod any_angle_visibility_graph_kernel;
 
-/// Bounded A* candidate with an exact fallback.
 pub(crate) mod astar_bounded;
-/// Index-based Dijkstra candidate with reusable search storage.
 pub(crate) mod dijkstra_index_hotpath;

@@ -1,4 +1,4 @@
-//! Emit the external stability classification matrix as JSON.
+//! Write the stability classifications for public surfaces to `stability-matrix-v0.json`.
 
 use std::{error::Error, fs};
 

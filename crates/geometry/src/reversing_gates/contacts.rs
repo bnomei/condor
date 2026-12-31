@@ -1,12 +1,13 @@
-//! Certificates for ambiguous splits. A failed certificate is not evidence
-//! for either side. No new events, longer clock or relaxed boundaries.
+//! Resolves ambiguous gate contacts by affine alignment or rational replay.
+//! Replay follows the selected events within their original time and position
+//! bounds. A missing certificate establishes neither collision nor clearance.
 
 use super::*;
 
 impl Body {
-    // A corner lies on an affine track, even if its date is irrational. If
-    // the other endpoint lies on that same track in one axis, the whole
-    // flight does too. Only extrapolate the runner, never the obstacle.
+    // If both endpoints follow the same affine corner track on one axis,
+    // the straight flight does too, even for irrational contact times. This
+    // extends the courier's coordinate, not the gate's motion piece.
     pub(super) fn aligned(&self, id: u8, a: &Event, b: &Event, i: usize, t: i64) -> Option<i64> {
         let track = |e: &Event| {
             if let Site::Corner(owner, c) = e.site
@@ -71,8 +72,9 @@ impl Course {
             .try_fold(start, |s, j| self.extend(s, arena[j].0))
     }
 
-    // Re-solve the selected event, not a nearby rational in its box. With
-    // d<=1024 even back-extrapolated offsets are below 8 million in scale d.
+    // Re-solve the selected event rather than rounding to a nearby rational.
+    // The reduced denominator cap (1024) keeps back-extrapolated offsets
+    // below 8 million in units scaled by the incoming denominator.
     pub(super) fn extend(&self, a: Stamp, e: Event) -> Option<Stamp> {
         let (t, p, d) = match e.site {
             Site::Start => return None,

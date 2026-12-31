@@ -1,10 +1,12 @@
-//! Bounded text materialization for terminal cells.
-//!
-//! Truncates with a single ellipsis so inspector rows stay within column budgets.
+//! Single-line truncation by Unicode display width for terminal labels.
 
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-/// Truncates `text` to `max_width` display columns, appending `…` when needed.
+/// Returns fitting text unchanged, otherwise reserves one column for `…`.
+///
+/// If truncation is needed and no columns are available, returns an empty
+/// string. The prefix is measured character by character and may split a
+/// multi-character grapheme cluster.
 pub fn fit_width(text: &str, max_width: usize) -> String {
     if UnicodeWidthStr::width(text) <= max_width {
         return text.to_owned();

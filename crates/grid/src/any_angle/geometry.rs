@@ -1,10 +1,10 @@
 //! Grid-vertex legality for any-angle search and visibility graphs.
 //!
-//! `segment_is_legal` defines visibility for the exact oracle and prepared
-//! graph. `ShadowcastGrid` computes the same relation for whole vertex columns.
-//! [`crate::has_line_of_sight`] and the Theta* solvers use an independent
-//! cell-by-cell DDA traversal. All of them allow travel along grid lines and
-//! reject diagonal pinches inside a segment, not at its ends.
+//! Visibility graphs use row crossings for single rays and shadowcasting for
+//! batches. [`crate::has_line_of_sight`], the Theta* solvers and the sampling
+//! reference use a separate cell-by-cell DDA traversal. Both approaches snap
+//! endpoints to grid vertices, allow travel along grid lines and reject a
+//! diagonal pinch only in the interior of a sloped segment.
 
 use crate::{
     Grid, Point,
@@ -22,7 +22,7 @@ pub fn approximately_equal(a: f64, b: f64) -> bool {
     (a - b).abs() <= RELATIVE_EPSILON * scale
 }
 
-/// Whether `value` is within `1e-9` of a non-negative integer grid coordinate.
+/// Requires a finite, nonnegative value within `1e-9` of an integer.
 #[must_use]
 pub fn is_grid_vertex_coordinate(value: f64) -> bool {
     value.is_finite() && value >= 0.0 && (value - value.round()).abs() <= 1e-9
@@ -35,7 +35,8 @@ pub fn parse_grid_vertex(point: Point2) -> Option<(usize, usize)> {
     Some((canonical.x as usize, canonical.y as usize))
 }
 
-/// Rounds a near-integer coordinate to its canonical grid vertex.
+/// Snaps finite, nonnegative coordinates within `1e-9` of integers without
+/// checking grid bounds.
 #[must_use]
 pub fn canonicalize_grid_vertex(point: Point2) -> Option<Point2> {
     if !is_grid_vertex_coordinate(point.x) || !is_grid_vertex_coordinate(point.y) {
@@ -119,7 +120,7 @@ pub fn cell_is_blocked(grid: &Grid, cx: i32, cy: i32) -> bool {
     !grid.is_walkable(Point::new(cx, cy))
 }
 
-/// Reads quadrant occupancy around integer vertex `(vx, vy)`.
+/// Reads the four cells incident to `(vx, vy)`, treating the exterior as open.
 #[must_use]
 pub fn quadrant_occupancy(grid: &Grid, vx: i32, vy: i32) -> QuadrantOccupancy {
     QuadrantOccupancy {
@@ -171,11 +172,10 @@ pub fn retain_as_corner(grid: &Grid, vx: i32, vy: i32) -> bool {
     (1..=3).contains(&blocked)
 }
 
-/// Grid vertices retained by the corner-visibility oracle.
+/// Enumerates the full vertex lattice, including vertices surrounded by blocked cells.
 ///
-/// Emit all grid vertices in `(x, y)` order, including every turning corner,
-/// boundary endpoint and canonical query endpoint. This order breaks ties in
-/// the visibility graph, so it deliberately differs from cell storage order.
+/// The visibility graph uses `(x, y)` order for index-based ties, not the
+/// grid's row-major cell order.
 #[must_use]
 pub fn retained_visibility_vertices(grid: &Grid) -> Vec<Point2> {
     let mut vertices = Vec::with_capacity((grid.width() + 1) * (grid.height() + 1));
@@ -297,7 +297,7 @@ pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
 /// [`segment_is_legal`] for endpoints that are already canonical, in-bounds
 /// vertices. Shadowcasting must agree with this predicate on every pair.
 pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
-    // Grid lines follow cell boundaries and never cross a diagonal pinch.
+    // Grid lines remain legal even through a pinch or between blocked cells.
     if start.x == end.x || start.y == end.y {
         return true;
     }
@@ -356,10 +356,12 @@ pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -
     true
 }
 
-/// Independent DDA predicate behind [`crate::has_line_of_sight`] and the sampling oracle.
+/// Cell-by-cell visibility for [`crate::has_line_of_sight`] and the sampling oracle.
 ///
-/// Tests crossed cells and pinches in the same traversal on grids with at most
-/// `i32::MAX` cells. Larger grids use separate clipping and pinch checks.
+/// Shares endpoint validation with [`segment_is_legal`], but compares grid-line
+/// crossing times instead of scanning row spans. Above `i32::MAX` cells the
+/// traversal supplies candidates for clipping and a separate lattice walk
+/// checks interior pinches.
 #[must_use]
 pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     let Some(start) = canonicalize_grid_vertex(start) else {
@@ -381,8 +383,8 @@ pub(crate) fn sampling_vertex_segment_is_legal(grid: &Grid, start: Point2, end: 
     }
 
     // Integer endpoints separate distinct crossing times by at least
-    // 1 / (|dx| * |dy|) >= 1 / cell_count. Keep clipping for grids where
-    // i32 coordinates could saturate or a crossing could approach 1e-12.
+    // 1 / (|dx| * |dy|) >= 1 / cell_count. The direct indexing path needs
+    // coordinates that fit in i32 and crossings wider than the clipping tolerance.
     if grid.cell_count() > i32::MAX as usize {
         return !reference_segment_crosses_blocked_interior(grid, start, end)
             && !reference_segment_has_interior_pinch_violation(grid, start, end);
@@ -714,13 +716,13 @@ fn compute_dy_min(lo_n: u32, lo_d: u32, lo_incl: bool, dx_u: u32) -> usize {
     v.max(1)
 }
 
-/// Exact integer-slope shadowcast for one strict quadrant (`dx >= 1, dy >= 1`).
+/// Shadowcasts one strict quadrant (`dx >= 1, dy >= 1`) using rational slopes.
 ///
 /// `blocked_cols[cx]` shifted right by `y_shift` has bit `r` (`0 <= r < max_dy`)
 /// set iff the cell at local coordinates `(cx, r)` is blocked. Calls
 /// `emit(dx, dy_lo, dy_hi)` for inclusive ranges of visible vertices. Columns
-/// arrive out of order and a column can have several ranges. The result matches
-/// [`vertex_segment_is_legal`], including diagonal pinches.
+/// arrive out of order and a column can have several ranges. A pinched vertex
+/// can end a ray, but the ray must not continue through it.
 #[inline]
 fn shadowcast_quadrant<W: BitWord>(
     blocked_cols: &[W],
@@ -1007,9 +1009,8 @@ impl<W: BitWord> ShadowcastColumns<W> {
         &self.blocked_fwd
     }
 
-    /// Vertices that touch a blocked cell, one mask per vertex column. The grid
-    /// exterior does not count as blocked. A shortest path never needs to turn
-    /// at any other vertex.
+    /// Vertices touching a blocked cell, one mask per vertex column. A clear
+    /// bit lets the search skip the full quadrant lookup for turn pruning.
     pub(crate) fn non_open_cols(&self) -> Vec<W> {
         let mut out = vec![W::ZERO; self.width + 1];
         for (x, slot) in out.iter_mut().enumerate() {
@@ -1130,9 +1131,9 @@ impl<W: BitWord> ShadowcastColumns<W> {
     }
 }
 
-/// Exact visibility from any vertex of a grid whose vertex columns fit in one
-/// word. A column has `height + 1` vertices, so `u64` serves `height < 64` and
-/// `u128` serves `height < 128`.
+/// Batched visibility with one word per vertex column. Each column has
+/// `height + 1` vertices, so `u64` serves `height < 64` and `u128` serves
+/// `height < 128`.
 pub(crate) enum ShadowcastGrid {
     U64(ShadowcastColumns<u64>),
     U128(ShadowcastColumns<u128>),

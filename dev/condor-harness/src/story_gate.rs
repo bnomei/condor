@@ -1,42 +1,39 @@
-//! Shared discrimination helpers for story-lab multi-query families.
+//! Thresholds for comparing queries within a story family.
 //!
-//! A family passes when, on at least `MIN_FRACTION` of scenarios, its
-//! comparison pair differs by at least `MIN_RELATIVE` on the success metric
-//! (typically `visited_nodes`). Used by story integration tests — not by capture
-//! report writers. Thresholds are deliberate product gates; change them only with
-//! story-family catalog alignment.
+//! Each story test chooses its own predicate, such as a reduction in node
+//! expansions or a difference in path cost. [`assert_fraction_gate`] checks
+//! how often that predicate holds, not the average size of the difference.
 
 #![allow(dead_code)]
 
-/// Minimum fraction of scenarios that must meet the relative threshold.
+/// Minimum fraction of scenarios that must satisfy the story predicate.
 pub const MIN_FRACTION: f64 = 0.5;
 
-/// Minimum relative difference |a − b| / max(a, b, 1) for a "win".
+/// Inclusive threshold for relative differences and reductions.
 pub const MIN_RELATIVE: f64 = 0.15;
 
-/// Relative expansion reduction: `(counter − primary) / max(counter, 1)`.
-/// Positive when `primary` expands less than `counter`.
+/// Relative expansion reduction `(baseline - primary) / baseline`.
+/// A zero counter is treated as a baseline of one in both terms.
 #[must_use]
 pub fn expansion_reduction(primary_visited: usize, counter_visited: usize) -> f64 {
     let counter = counter_visited.max(1) as f64;
     (counter - primary_visited as f64) / counter
 }
 
-/// True when primary expands at least [`MIN_RELATIVE`] less than counter.
+/// Whether [`expansion_reduction`] reaches [`MIN_RELATIVE`].
 #[must_use]
 pub fn primary_expands_less(primary_visited: usize, counter_visited: usize) -> bool {
     expansion_reduction(primary_visited, counter_visited) >= MIN_RELATIVE
 }
 
-/// True when the two visited counts differ by at least [`MIN_RELATIVE`]
-/// relative to the larger count.
+/// Tests `|a - b| / max(a, b, 1)` against [`MIN_RELATIVE`] in either direction.
 #[must_use]
 pub fn expansions_differ(a: usize, b: usize) -> bool {
     let larger = a.max(b).max(1) as f64;
     (a as f64 - b as f64).abs() / larger >= MIN_RELATIVE
 }
 
-/// Fraction of items for which `predicate` holds.
+/// Fraction of items for which `predicate` holds, or zero for an empty slice.
 #[must_use]
 pub fn fraction_meeting<T, F>(items: &[T], mut predicate: F) -> f64
 where
@@ -54,9 +51,12 @@ where
     wins as f64 / items.len() as f64
 }
 
-/// Assert ≥ [`MIN_FRACTION`] of scenarios satisfy `predicate`.
+/// Checks the fraction of scenarios satisfying `predicate` for one family.
 ///
-/// On failure, reports wins/total and the family label.
+/// # Panics
+///
+/// Panics for an empty slice or a fraction below [`MIN_FRACTION`], reporting
+/// the family label and the number of matching scenarios out of the total.
 pub fn assert_fraction_gate<T, F>(family: &str, items: &[T], mut predicate: F, detail: &str)
 where
     F: FnMut(&T) -> bool,
@@ -79,7 +79,11 @@ where
     );
 }
 
-/// Median of a non-empty `f64` slice (sorts a copy).
+/// Median of the sample, averaging the two central values for even lengths.
+///
+/// # Panics
+///
+/// Panics if `values` is empty.
 #[must_use]
 pub fn median_f64(values: &[f64]) -> f64 {
     assert!(!values.is_empty(), "median_f64 requires a non-empty slice");
@@ -93,7 +97,8 @@ pub fn median_f64(values: &[f64]) -> f64 {
     }
 }
 
-/// Count blocked (non-walkable) cells in a rectangular grid slice.
+/// Counts non-walkable cells in `0..width` by `0..height`, including any
+/// positions outside the grid.
 #[must_use]
 pub fn count_blocked(grid: &condor_grid::Grid, width: usize, height: usize) -> usize {
     (0..height)

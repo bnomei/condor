@@ -1,4 +1,5 @@
-//! Replan story pack discrimination gates.
+//! A first repair counts as a win when D* Lite finds a path at the same cost
+//! as a fresh A* search with at most half as many node visits, regardless of time.
 
 #[path = "../../examples/capture_replan_story_report.rs"]
 #[allow(dead_code)]

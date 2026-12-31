@@ -1,4 +1,6 @@
-//! Plan the other named orders once, then browse one courier's spawn calendar.
+//! Departure windows for one courier against fixed, explicitly assigned traffic.
+//! A miss rules out only the queried spawn for this traffic and horizon.
+//! Starter failure or a refused query leaves feasibility unknown.
 
 use std::sync::Arc;
 
@@ -61,6 +63,9 @@ enum Choice {
     },
 }
 
+/// Fixed tracks and the selected spawn's result. Browsing reuses the prepared
+/// windows for this grid, traffic, trip, and horizon. Profiles include the
+/// feasible spawn ranges rather than the prepared search data.
 #[derive(Debug, Clone, Serialize)]
 pub struct Departure {
     courier: Order,
@@ -297,8 +302,8 @@ pub(super) fn run(
                 }
             }
             MapfStarterPlannerOutcome::Solved { mut plan, .. } => {
-                // Remove only final padding. An earlier visit followed by a move
-                // must reach the snapshot validator, not become a fictitious hold.
+                // Trim only trailing waits so validation still sees any earlier
+                // visit to the Goal followed by a departure.
                 for path in &mut plan.agent_paths {
                     let end = *path.positions.last().expect("validated path");
                     let arrival = path

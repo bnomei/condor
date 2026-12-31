@@ -1,15 +1,8 @@
-//! Oracle-grounded exactness harness for any-angle baseline comparisons.
+//! Compares any-angle solver results with the visibility graph over all grid vertices.
 //!
-//! Runs production solvers ([`BaselineSolverId`]) against the independent corner-visibility
-//! oracle and folds per-query records into [`BaselineExactnessSummary`] / [`BaselineHarnessReport`].
-//! Entry points select gate scope: full corpora, correctness-only, standalone promotion smoke,
-//! or the promotion gate that also exercises oracle-supervised Anya.
-//!
-//! # Boundary
-//!
-//! Pure in-memory evaluation over packs from the parent module. Does not read Criterion
-//! artifacts, write capture reports, or own corpus TOML (loaders stay in `any_angle`).
-//! Exactness authority is always the visibility-graph oracle — never production LOS alone.
+//! The harness checks reachability, segment legality, and cost, not which
+//! equal-cost path a solver returns. Public Anya search uses the same oracle;
+//! its records do not measure the interval candidate exposed by `Anya::inspect`.
 
 use condor_core::{Point2, SearchOutcome};
 use condor_grid::any_angle::exact_oracle_v0::{
@@ -30,11 +23,11 @@ const V2_DIRECT_LOS_ORACLE_SMOKE_ID: &str = "aa-v2-direct-los-short-32";
 /// How a baseline solver participates in correctness and timing evidence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BaselineSolverRole {
-    /// Independent one-shot solver (Theta*, LazyTheta*).
+    /// Theta* and Lazy Theta* search without consulting the reference solver.
     Standalone,
-    /// Public Anya: interval candidate certified by the exact oracle supervisor.
+    /// Public Anya search delegates to the visibility graph oracle.
     OracleSupervised,
-    /// Independent exact corner-visibility oracle (correctness authority).
+    /// The reference search itself, used for self-comparisons.
     Oracle,
 }
 
@@ -114,7 +107,10 @@ impl BaselineCorpusId {
     }
 }
 
-/// Per-query comparison against the exact oracle.
+/// One solver's result relative to the visibility graph oracle.
+///
+/// A solver error counts as not found with zero visited nodes. Only returned
+/// segments are checked for legality, so an absent path sets `path_legal` to true.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OracleComparisonRecord {
     pub corpus: BaselineCorpusId,
@@ -126,13 +122,20 @@ pub struct OracleComparisonRecord {
     pub path_legal: bool,
     pub oracle_cost: Option<f64>,
     pub solver_cost: Option<f64>,
+    /// Absolute cost difference when both searches found a path.
     pub absolute_cost_delta: Option<f64>,
+    /// Absolute difference divided by oracle cost, omitted when the oracle
+    /// cost is within `1e-12` of zero or either path is absent.
     pub relative_cost_delta: Option<f64>,
     pub path_point_count: Option<usize>,
     pub visited_nodes: usize,
     pub visited_nodes_label: &'static str,
+    /// Both results count as not found, or both paths have matching costs
+    /// within tolerance and the solver's segments are legal.
     pub exact_match: bool,
     pub suboptimal: bool,
+    /// Harness comparisons leave this false even when the solver misses a
+    /// route. Check `oracle_found && !solver_found` to detect that case.
     pub false_no_path: bool,
     pub illegal_path: bool,
 }
@@ -144,13 +147,16 @@ pub struct BaselineExactnessSummary {
     pub exact_matches: usize,
     pub exact_mismatches: usize,
     pub suboptimal_results: usize,
+    /// Missed routes contribute to `reachability_mismatches` instead of this count.
     pub false_no_paths: usize,
     pub illegal_paths: usize,
     pub reachability_mismatches: usize,
 }
 
 impl BaselineExactnessSummary {
-    /// Folds one oracle comparison into the aggregate exactness counters.
+    /// Counts a reachability disagreement in both mismatch totals. When
+    /// reachability agrees, suboptimal and illegal paths have separate counters
+    /// and do not increment `exact_mismatches`.
     pub fn absorb(&mut self, record: &OracleComparisonRecord) {
         self.queries_evaluated += 1;
         if record.reachability_match {
@@ -172,10 +178,11 @@ impl BaselineExactnessSummary {
     }
 }
 
-/// Full harness report for one evaluation pass.
+/// Per-query records in evaluation order, with one summary per corpus and solver.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BaselineHarnessReport {
     pub records: Vec<OracleComparisonRecord>,
+    /// Sorted by corpus name, then solver name.
     pub summaries: Vec<(BaselineCorpusId, BaselineSolverId, BaselineExactnessSummary)>,
 }
 
@@ -189,7 +196,11 @@ pub fn production_baseline_solvers() -> [BaselineSolverId; 3] {
     ]
 }
 
-/// Evaluates one solver query against the oracle on a grid request.
+/// Compares one solver with the oracle for the same grid and request.
+///
+/// # Panics
+///
+/// Panics if the oracle rejects the request. Solver errors count as not found.
 pub fn compare_solver_vs_oracle(
     corpus: BaselineCorpusId,
     scenario_label: &str,
@@ -352,7 +363,8 @@ fn cost_deltas(
     (Some(absolute), relative)
 }
 
-/// Evaluates production solvers across all baseline corpora.
+/// Evaluates the correctness and v2 packs, all 3×3 obstacle masks and vertex
+/// pairs, a 4×4 sample, and seeded differential cases.
 pub fn evaluate_all_baseline_corpora() -> BaselineHarnessReport {
     let mut records = Vec::new();
     records.extend(evaluate_correctness_pack());
@@ -375,7 +387,8 @@ pub fn evaluate_correctness_pack_baseline() -> BaselineHarnessReport {
     }
 }
 
-/// Evaluates standalone solvers on correctness plus fast v2 slices (CI smoke).
+/// Runs Theta* and Lazy Theta* on the correctness pack and the v2 short
+/// direct-LOS, no-path, and open-32 smoke cases.
 pub fn evaluate_standalone_promotion_smoke() -> BaselineHarnessReport {
     let standalone = [BaselineSolverId::ThetaStar, BaselineSolverId::LazyThetaStar];
     let mut records = Vec::new();
@@ -406,7 +419,7 @@ pub fn evaluate_standalone_promotion_smoke() -> BaselineHarnessReport {
     }
 }
 
-/// Evaluates standalone solvers on correctness + full v2 (offline gate scope).
+/// Runs Theta* and Lazy Theta* on the full correctness and v2 packs.
 pub fn evaluate_standalone_promotion_corpora() -> BaselineHarnessReport {
     let mut records = Vec::new();
     let standalone = [BaselineSolverId::ThetaStar, BaselineSolverId::LazyThetaStar];
@@ -418,11 +431,10 @@ pub fn evaluate_standalone_promotion_corpora() -> BaselineHarnessReport {
     }
 }
 
-/// Evaluates production solvers on correctness + v2 benchmark corpora (promotion gate scope).
+/// Adds public Anya comparisons to [`evaluate_standalone_promotion_smoke`].
 ///
-/// Standalone solvers use the bounded v2 smoke slice (short direct-LOS, no-path,
-/// and open-32) plus the correctness pack. Oracle-supervised `anya` is checked
-/// on correctness and the same short direct-LOS case only.
+/// Anya runs on the correctness pack and only `aa-v2-direct-los-short-32`
+/// from the v2 pack.
 pub fn evaluate_promotion_corpora() -> BaselineHarnessReport {
     let mut records = Vec::new();
     records.extend(evaluate_correctness_pack_for_solvers(&[

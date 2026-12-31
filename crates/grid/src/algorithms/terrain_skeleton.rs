@@ -1,4 +1,8 @@
 //! Four-way routing across runs of identical rows or columns.
+//!
+//! The search keeps both sides of each change in walkability or entry cost,
+//! plus the rows and columns of the endpoints. Runs between intersections
+//! expand back into individual steps when reconstructing the path.
 
 use std::{
     ops::Range,
@@ -13,26 +17,25 @@ use crate::{
     AStar, Cell, Grid, GridSearchError, Path, Pathfinder, Point, SearchOutcome, SearchRequest,
 };
 
-/// A reusable view of one grid for trips with varying starts and goals.
+/// Borrows a static grid for repeated queries with varying endpoints.
 ///
 /// Long runs of identical rows or columns let the search skip cells while
 /// preserving the exact walk of unlimited [`AStar`], including ties. The view
-/// indexes changes in walls and entry costs lazily. It can fall back to A* if
-/// there is nothing to skip. For short detours, scattered costs, visit counts
-/// or a search budget, prefer A* directly.
+/// indexes changes in walls and entry costs lazily and can fall back to A*
+/// when little can be skipped. Prefer A* for short detours, scattered costs,
+/// visit counts or search budgets.
 pub struct TerrainSkeleton<'a> {
     grid: &'a Grid,
-    /// Columns and rows of the whole board, found by the first trip that needs them.
+    /// Grid-wide breaks, initialized when neither a direct walk nor a local window suffices.
     faces: OnceLock<[Vec<usize>; 2]>,
-    /// Cells searched for short trips without them.
+    /// Cumulative area of local windows, not the number of cells expanded.
     spent: AtomicUsize,
 }
 
-/// Cells that are compared at once.
 const BLOCK: usize = 64;
 
-/// Whether two ranges of cells have the same walls and prices. Has no early exit,
-/// so that it compares vectors. Prices behind walls can still differ.
+/// Equal blocks need no further checks. Different stored costs behind walls
+/// can trigger a closer comparison but do not themselves create a break.
 #[inline(always)]
 fn same(grid: &Grid, a: Range<usize>, b: Range<usize>) -> bool {
     let (cells, costs) = (grid.cells(), grid.traversal_costs());
@@ -54,7 +57,6 @@ fn find_faces(grid: &Grid, [xs, ys]: [Range<usize>; 2]) -> [Vec<usize>; 2] {
     let (columns, rows) = marks.split_at_mut(width);
     let mut unmarked = width;
     let mut repeated = true;
-    // Without walls and prices there is nothing to find.
     let scanned = if grid.is_unit_cost() && grid.is_all_open() {
         0
     } else {
@@ -62,7 +64,7 @@ fn find_faces(grid: &Grid, [xs, ys]: [Range<usize>; 2]) -> [Vec<usize>; 2] {
     };
     for y in 0..scanned {
         let row = (ys.start + y) * stride + xs.start;
-        // Most rows repeat the one above them. That mostly goes on.
+        // A repeated row adds neither a row break nor any new column breaks.
         if y > 0 && repeated {
             repeated = same(row..row + width, row - stride..row - stride + width);
             if repeated {
@@ -115,8 +117,8 @@ fn find_faces(grid: &Grid, [xs, ys]: [Range<usize>; 2]) -> [Vec<usize>; 2] {
     [faces(columns, xs.start), faces(rows, ys.start)]
 }
 
-/// A small part of the board that holds every cheapest route, if there is one.
-/// Which of them A* takes only depends on the cells they share.
+/// Returns a window containing all cheapest routes, including ties, if one
+/// can be established within an eighth of the grid. `None` means search globally.
 fn window(grid: &Grid, start: Point, goal: Point) -> Option<[Range<usize>; 2]> {
     let small = |xs: &Range<usize>, ys: &Range<usize>| xs.len() * ys.len() <= grid.cell_count() / 8;
     let mut xs = start.x.min(goal.x)..start.x.max(goal.x) + 1;
@@ -124,7 +126,7 @@ fn window(grid: &Grid, start: Point, goal: Point) -> Option<[Range<usize>; 2]> {
     if !small(&xs, &ys) {
         return None;
     }
-    // Both routes with a single turn.
+    // Either walkable one-turn route supplies an upper bound on the cost.
     let turn = |y: usize, x: usize| {
         let level = xs.clone().map(|x| Point::new(x, y));
         let plumb = ys.clone().map(|y| Point::new(x, y));
@@ -137,9 +139,9 @@ fn window(grid: &Grid, start: Point, goal: Point) -> Option<[Range<usize>; 2]> {
     };
     let routes = [turn(start.y, goal.x), turn(goal.y, start.x)];
     let price = routes.into_iter().flatten().min()?;
-    // A route that leaves this part enters each ring around it on the way out, and
-    // all but the last again on the way back. The rest is a step longer than the
-    // distance, and each step costs at least one. Add rings while that can pay.
+    // A detour enters each inner ring at least twice and the outermost once.
+    // Even after paying those entries it needs at least Manhattan distance
+    // plus one unit step. Keep rings that could still tie the upper bound.
     let mut left = price - distance(start, goal);
     let wider = |xs: &Range<usize>, ys: &Range<usize>, by: usize| {
         [(xs, grid.width()), (ys, grid.height())]
@@ -167,7 +169,7 @@ fn window(grid: &Grid, start: Point, goal: Point) -> Option<[Range<usize>; 2]> {
         if low >= left {
             return Some([xs, ys]);
         }
-        // Give up early if it grows too large at this rate.
+        // If the projected area exceeds the cap, switch to the grid-wide index.
         let [far_xs, far_ys] = wider(&xs, &ys, left / (2 * low));
         if !small(&far_xs, &far_ys) {
             return None;
@@ -227,11 +229,10 @@ impl<'a> TerrainSkeleton<'a> {
             return Ok(Some(Path::from_steps(steps).expect("includes start")));
         }
         let digits = packed_digits(grid);
-        // A certified window already skips at least seven eighths of the board.
-        // Breaks outside it cannot affect any cheapest route or A*'s ties.
+        // Use local breaks only while the accumulated window area is below
+        // a quarter of the grid. This threshold affects indexing, not ties.
         if self.faces.get().is_none()
             && digits.is_some()
-            // Many trips pay for the index. It takes less time for a cell.
             && self.spent.load(Relaxed) < grid.cell_count() / 4
             && let Some([xs, ys]) = window(grid, start, goal)
         {
@@ -241,8 +242,8 @@ impl<'a> TerrainSkeleton<'a> {
         }
         let all = [0..grid.width(), 0..grid.height()];
         let faces = self.faces.get_or_init(|| find_faces(grid, all.clone()));
-        // Leave a board to ordinary A* if each of its lines is a break, an edge
-        // or within a step of an endpoint.
+        // Use ordinary A* if every row and column is a break, a grid edge
+        // or within one line of an endpoint on that axis.
         let near = |p: usize, a: usize, b: usize| p.abs_diff(a) <= 1 || p.abs_diff(b) <= 1;
         let full = |faces: &[usize], size: usize, a: usize, b: usize| {
             faces.len() == size
@@ -260,7 +261,6 @@ impl<'a> TerrainSkeleton<'a> {
         Ok(self.search(all, faces, start, goal, digits))
     }
 
-    /// Searches a part of the board with these faces.
     fn search(
         &self,
         part: [Range<usize>; 2],
@@ -270,13 +270,10 @@ impl<'a> TerrainSkeleton<'a> {
         digits: Option<usize>,
     ) -> Option<Path> {
         let grid = self.grid;
-        // Even inside a heavy block a cheapest route may enter on the goal's
-        // column or row, far from every old corner. So both endpoints need lines.
-        // The edges of the board need none: a route that turns on an edge without
-        // a break or an endpoint is cheaper one line further in. Neither do the
-        // lines beside an endpoint: between two lines all columns have the same
-        // tolls and the same way to the goal, so ties fall the same way in each
-        // and A* turns on one of the two lines or not at all.
+        // A cheapest route can enter an expensive region on the goal's row
+        // or column, away from any break. Add both endpoints. Between lines,
+        // identical costs and direction to the goal give the same A* tie order.
+        // A turn at an unmarked outer edge would be cheaper one line inward.
         let split = |faces: &[usize], part: Range<usize>, a: usize, b: usize| {
             // Lines count from one. The outer two are walls.
             let mut lines = Vec::with_capacity(faces.len() + 4);
@@ -295,7 +292,8 @@ impl<'a> TerrainSkeleton<'a> {
         let ys = split(&faces[1], ys, start.y, goal.y);
         let span = grid.width() + grid.height();
         let lines = xs.len().max(ys.len());
-        // Shorter keys are faster, most of all on 32-bit machines.
+        // Each axis needs two slots per line. The remaining bits must hold
+        // the Manhattan distance; otherwise use a wider key.
         let fits = |bits: u32, line: u32| 2 * lines <= 1 << line && span < 1 << (bits - 2 * line);
         match digits {
             Some(n) if fits(u32::BITS, SHORT) => {
@@ -370,19 +368,19 @@ impl Key for (usize, [usize; 2]) {
     }
 }
 
-/// Word sizes of prices.
+/// Storage and arithmetic for corner costs, parent directions and event indices.
 trait Words {
     /// An estimate or the number of an event.
     type Word: Copy + Default;
     /// Crossing of a row and a column. The default is a wall.
     type Corner: Copy + Default;
-    /// Keeps an estimate or a number. Every corner is left once and never back
-    /// to where it was entered from, so it adds at most three events.
+    /// Encodes an estimate or event index. Apart from the start, each settled
+    /// corner can enqueue at most three successors: its parent cannot improve.
     fn word(number: usize) -> Self::Word;
     fn number(word: Self::Word) -> usize;
     fn open(toll: usize) -> Self::Corner;
     fn toll(corner: Self::Corner) -> usize;
-    /// Best price less one, or higher than for any price before the first.
+    /// Best path cost so far minus one, or a sentinel for an unseen corner.
     fn limit(corner: Self::Corner) -> usize;
     /// Way to the previous corner of the best route.
     fn back(corner: Self::Corner) -> usize;
@@ -398,7 +396,7 @@ const UNSEEN: u32 = u32::MAX >> 2;
 
 /// Base-64 digits of the highest estimate, if every price fits `Packed`.
 fn packed_digits(grid: &Grid) -> Option<usize> {
-    // A route enters each cell at most once, which bounds every price.
+    // A cheapest path cannot repeat a cell because every entry cost is positive.
     let price = grid.cell_count().checked_mul(grid.max_assigned_cost())?;
     let span = grid.width() + grid.height();
     (price < UNSEEN as usize).then(|| (price + span).ilog2() as usize / 6 + 1)
@@ -565,10 +563,9 @@ struct Search<'a, K, W: Words> {
     corners: Vec<W::Corner>,
     /// Rows set up so far, from the first to the last. The others look like walls.
     rows: [usize; 2],
-    /// Estimate of the events that come up. It never falls.
+    /// Current estimate (`g + h`), which never decreases.
     now: usize,
-    /// Events of this estimate that come up in order, last one first. New ones come
-    /// up before the rest.
+    /// Events at `now` in reverse tie order, with the next event at the end.
     level: Vec<K>,
     /// Later events wait in a list by the highest base-64 digit in which their
     /// estimate differs from `now`. Numbers count from one, and zero ends a list.
@@ -588,7 +585,6 @@ fn beside([r, c]: [usize; 2], way: usize) -> [usize; 2] {
     }
 }
 
-/// Slot of a corner.
 #[inline(always)]
 fn slot([r, c]: [usize; 2]) -> [usize; 2] {
     [2 * r, 2 * c]
@@ -631,7 +627,7 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
         search.links = Vec::new();
         search.lists = Vec::new();
 
-        // Turn the ways back around, then write the route once and in order.
+        // Reverse the parent directions in place to emit the path from the start.
         let mut length = 1;
         let mut at = last;
         let mut on = UP;
@@ -697,7 +693,7 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
         }
     }
 
-    /// Price of the goal, or none if every event came up before.
+    /// Settles the goal cost or returns `None` when the frontier is exhausted.
     fn settle_goal(&mut self) -> Option<usize> {
         loop {
             while let Some(key) = self.level.pop() {
@@ -707,9 +703,8 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
                 }
                 self.visit::<true>(h, slots);
             }
-            // The order within an estimate only matters to runs that keep it, as
-            // equal offers compare arrivals. Leave the events with such runs for
-            // later and take the others as they come.
+            // Runs that preserve the estimate must follow A* tie order. Other
+            // runs can be processed immediately: `offer` compares tied arrivals.
             let mut at = self.advance()?;
             while let Some(link) = self.links.get_mut(W::number(at).wrapping_sub(1)) {
                 let key = link.key;
@@ -717,7 +712,7 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
                 self.free = at;
                 at = next;
                 let (h, slots) = key.read();
-                // Leaves out a corner that has a better price by now.
+                // A lower cost recorded since insertion makes this event stale.
                 let best = W::limit(self.corners[self.id(slots.map(|slot| slot / 2))]);
                 if best != self.now - h - 1 {
                     continue;
@@ -735,8 +730,8 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
         }
     }
 
-    /// Makes the offers of an event. Out of order it only tells whether there are
-    /// any that keep the estimate. Making the others twice changes nothing.
+    /// Relaxes outgoing runs. An unordered visit defers runs that preserve the
+    /// estimate and returns `true` if the corner needs an ordered visit.
     #[inline(always)]
     fn visit<const ORDERED: bool>(&mut self, h: usize, slots: [usize; 2]) -> bool {
         let g = self.now - h;
@@ -751,7 +746,7 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
             self.rows[1] += 1;
             self.set_up(at[0] + 1);
         }
-        // The last offer comes up first if the estimate stays.
+        // Push in reverse row-major order because `level` is a stack.
         self.offer::<DOWN, ORDERED>(at, id, g, h)
             | self.offer::<RIGHT, ORDERED>(at, id, g, h)
             | self.offer::<LEFT, ORDERED>(at, id, g, h)
@@ -798,14 +793,13 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
             return false;
         };
         if limit == W::limit(corner) {
-            // The one that reaches its last cell first counts, where the estimate
-            // on such a run is highest. That is two less if the goal lies back
-            // that way. Last cells of one estimate are equally far from the goal,
-            // and the ways are numbered in the order of these cells.
+            // On equal cost, compare the cells immediately before the corner.
+            // A predecessor closer to the goal has an estimate two lower than
+            // one farther away. Direction breaks the remaining tie by row, then column.
             let held = W::back(corner);
             let held_away = self.side(to, held).1;
             let first = (closer, 3 - WAY) < (!held_away, held);
-            // An event in order came up after all others as close to the goal.
+            // An ordered visit cannot displace an earlier arrival at this estimate.
             let arrived = || price - toll + to_h + 1 - 2 * usize::from(held_away) == self.now;
             if first && !(ORDERED && arrived()) {
                 W::enter(&mut self.corners[id], limit, 3 - WAY);
@@ -816,10 +810,8 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
         if !closer || toll != 1 {
             self.wait(estimate, far);
         } else {
-            // The estimate stays, and nothing that waits is closer to the goal.
-            // So A* walks on to the end of this run at once, or after all that
-            // follows a run up or to the side. None of that leads back here, so
-            // the end can have its price already.
+            // Unit steps toward the goal keep the estimate and reduce h.
+            // Process the run on the current stack in A* tie order.
             if !ORDERED {
                 return true;
             }

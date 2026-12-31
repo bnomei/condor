@@ -1,4 +1,4 @@
-//! A van crosses the top row and parks. Spawn later to arrive sooner.
+//! Compare earliest arrivals by spawn tick around a van on a fixed route.
 
 use condor::{DepartureError, DepartureWindows, Grid, MapfAgentPath, Point};
 
@@ -21,7 +21,7 @@ fn main() -> Result<(), DepartureError> {
             println!("Spawn {spawn}: impossible, the van occupies the start.");
             continue;
         };
-        // No positions before spawn. Play waits too, then park through tick 8.
+        // Positions include waits from spawn to arrival. Parking through tick 8 is implicit.
         let arrival = spawn + path.len() - 1;
         println!("Spawn {spawn}: arrive at {arrival}, hold through 8.");
         for (tick, point) in (spawn..).zip(path) {

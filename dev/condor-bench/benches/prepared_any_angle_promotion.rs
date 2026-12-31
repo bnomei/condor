@@ -1,4 +1,9 @@
-//! Criterion lane: prepared any-angle promotion build-once / warm-query surface.
+//! Prepared visibility graph timings for admitted v2 any-angle scenarios.
+//!
+//! `preprocess` builds and drops a graph per iteration. `repeated-query` runs
+//! one search and `batch-32` runs the same request 32 times on a shared graph.
+//! Both read cost and visit count; the batch retains only the last pair.
+//! Corpus loading, admission and batch construction are outside the timings.
 
 use std::hint::black_box;
 

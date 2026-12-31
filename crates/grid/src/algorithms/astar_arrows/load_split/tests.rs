@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 
 type Orders = BTreeMap<u64, Point>;
 
-// Independent wide Dijkstra, keyed by the free-start price, with ordinary
-// repeated relaxations. Closing the proof tiles must increase enough fares.
+// Reverse Dijkstra in u128 checks each free-start cost before and after
+// closing the cut, including detours that would overflow usize.
 fn distances(grid: &Grid, depot: Point, closed: &[Point]) -> Vec<u128> {
     let mut d = vec![u128::MAX; grid.cell_count()];
     let mut blocked = vec![false; d.len()];
@@ -87,8 +87,8 @@ fn check(
 
 #[test]
 fn three_ferries() {
-    // Seven parcel IDs at the pier plus one already at the depot. Walking
-    // around costs two extra steps; boarding the middle ferry costs 3.
+    // The two extra unit steps around the middle toll of 3 keep all three
+    // crossings tied. The additional monitor lies on every route from the pier.
     let board = Grid::try_from_rows(["...##", ".3...", "...##"]).unwrap();
     let p = Point::new;
     let depot = p(4, 1);
@@ -195,9 +195,8 @@ fn inclusive_overflow_does_not_erase_a_start_or_an_exit() {
 
 #[test]
 fn tied_assignments_stay_put() {
-    // Which optimal assignment comes back is part of the answer. The first
-    // verified solver gave these. A fully monitored yard with three gaps in
-    // its wall needs several limits and many detours.
+    // The fingerprints pin both route and cut order across tied assignments.
+    // Checking only the peak would miss changes in augmentation order.
     let p = Point::new;
     let mut yard = Grid::new(37, 19).unwrap();
     for y in (0..19).filter(|y| ![4, 8, 12].contains(y)) {

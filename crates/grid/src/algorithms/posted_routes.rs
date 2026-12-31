@@ -1,6 +1,6 @@
-//! A minimum-sum pair of posted routes surviving any one designated door outage.
-//! Only doors have unit capacity. Without a cap, a second unit of flow may
-//! cancel parts of the first. With a cap, split on doors the walks share.
+//! Pairs of routes that minimize the total fare without sharing listed doors.
+//! The uncapped search can reroute the first walk during flow augmentation.
+//! With a per-route fare ceiling, the search branches on shared doors instead.
 
 mod capped;
 
@@ -12,7 +12,9 @@ use std::{
     ops::{Add, Sub},
 };
 
-/// Two owned alternatives with minimum combined fare for one possible door closure.
+/// Two precomputed routes with minimum combined fare for a single door outage.
+/// Closing any one listed door leaves at least one usable route. The walks
+/// need not be distinct if neither uses a listed door.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackupRoutes {
     /// Four-way walks including both endpoints. Neither route has priority.
@@ -190,10 +192,10 @@ impl BackupRoutes {
         Ok((s, t, out))
     }
 
-    /// Plans both routes before any one listed door fails. Pick a surviving
-    /// route after the failure. Only listed doors are exclusive: ordinary
-    /// cells and even an entire door-free route can be shared. Each walk pays
-    /// for every entered cell except its start. Staying put costs zero twice.
+    /// Minimizes the sum of two fares, not the larger fare. Only listed doors
+    /// are exclusive. Each walk pays for every entered cell except its start,
+    /// including cells shared with the other walk. A stationary trip gives
+    /// two zero-fare walks.
     ///
     /// `Ok(None)` proves no pair exists, including when there is no walk.
     /// Ties and route order are unspecified. Use [`Self::find_capped`] to
@@ -251,8 +253,8 @@ impl BackupRoutes {
             return Ok(None);
         };
 
-        // Positive tolls exclude cycles. Consume the first arrow before
-        // the second at shared floor. With no used door, copy the first card.
+        // Positive tolls exclude cycles in a minimum-cost flow, so either
+        // outgoing arrow at a shared cell can continue the first walk.
         let mut take = || -> Result<_, BackupRoutesError> {
             let mut route = Self::card(start, goal)?;
             let mut fare = 0;
@@ -319,10 +321,9 @@ impl BackupRoutes {
             return Ok(Some(pair));
         };
         if start.x == goal.x || start.y == goal.y {
-            // A straight walk needs two extra steps around any door.
-            // The lower-index parallel lane wins. It first receives
-            // the start's offer or the last one before the door,
-            // depending on which lane the heap expands first.
+            // Bypassing a door on a straight route needs two extra steps.
+            // The lower-index parallel lane and departure point follow the
+            // residual search's row-major tie order.
             let beside = |mut p: Point| {
                 let lane = if start.x == goal.x {
                     &mut p.x
@@ -349,10 +350,9 @@ impl BackupRoutes {
             pair.fares[1] += 2;
             pair.total += 2;
         } else {
-            // The first walk hugs the upper edge. In an open rectangle
-            // a shortest backup can always pass inside that corner.
-            // Row-major priority keeps the longest legal prefix and
-            // rejoins as soon as the rest of the upper walk is clear.
+            // When the endpoints differ on both axes, shifting the bend one
+            // cell on each axis avoids all doors on the first walk without
+            // increasing its Manhattan length.
             let hi = first.iter().rposition(|&p| door(p)).unwrap();
             let bend = if start.y < goal.y {
                 start.x.abs_diff(goal.x)
@@ -369,7 +369,7 @@ impl BackupRoutes {
     }
 
     fn card(start: Point, goal: Point) -> Result<Vec<Point>, BackupRoutesError> {
-        // Skip the early growth steps without changing the final capacity.
+        // Manhattan distance plus the start bounds the point count from below.
         let points = start.x.abs_diff(goal.x) + start.y.abs_diff(goal.y) + 1;
         let mut route = Vec::new();
         route.try_reserve(points.next_power_of_two())?;
@@ -480,7 +480,7 @@ impl BackupRoutes {
         if constrained {
             // Subtract the first walk from any feasible pair. The difference
             // is a residual s-to-t walk plus cycles. Nonnegative reduced costs
-            // let us discard those cycles, so a cheapest augmentation is optimal.
+            // allow discarding those cycles without increasing the total.
             // Stop-at-goal potentials min(distance, distance[t]) keep all forward
             // costs nonnegative. Used edges are tight; their reversals cost zero.
             let limit = price[t];
@@ -496,9 +496,8 @@ impl BackupRoutes {
             let mut back = filled(n, UNDO)?;
             let zero = cost(0);
             let (mut low, mut high) = (n, 0);
-            // Each backward hop can force a rescan of one row, or two on
-            // a fold. Limit that to eight words per row; otherwise use the heap.
-            // On tiny grids the extra allocation costs more than the heap work.
+            // A backward hop can force a rescan of one row, or two on a fold.
+            // The width limit bounds the rescan distance in the bitset.
             let words = if n > 64 && width <= 8 * 64 {
                 n.div_ceil(64)
             } else {

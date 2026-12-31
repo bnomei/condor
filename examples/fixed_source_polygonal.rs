@@ -1,4 +1,4 @@
-//! Reuse a caller-owned polygonal map from one fixed source.
+//! Prepare a polygonal shortest-path map for goal queries from one fixed source.
 
 use condor::{
     ContinuousShortestPathMap, Point2, Polygon, PolygonScene, PolygonShortestPathMap,

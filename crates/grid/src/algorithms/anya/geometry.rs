@@ -1,7 +1,7 @@
-//! Interval geometry for the row-interval Anya candidate: keys, cones, flat spans.
+//! Span projections and goal probes for the interval search in [`super::Anya::inspect`].
 //!
-//! Independent of public Theta* LOS helpers except where sampling legality is
-//! intentionally shared. Used by [`super::successors`] and inspect-mode search.
+//! Projection bounds may be fractional. A probe must still snap to a grid
+//! vertex to pass the same visibility test as [`crate::has_line_of_sight`].
 
 use std::cmp::Ordering;
 
@@ -14,15 +14,12 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// Whether an interval state projects a flat span or a root cone.
-///
-/// Flat spans cover open runs with a root on the same row; cones project from a
-/// root on an adjacent row through turning geometry.
+/// How the interval candidate obtained a span on a vertex row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IntervalKind {
-    /// Open horizontal span visible from a co-row root (no cone projection).
+    /// Horizontal span rooted at the start or a turn on this row.
     Flat,
-    /// Visibility cone from an off-row root through an interval on another row.
+    /// Projection from an adjacent row that preserves the parent state's root.
     Cone,
 }
 
@@ -42,7 +39,7 @@ impl Ord for IntervalKind {
     }
 }
 
-/// Total order for `f64` keys; non-finite values sort after all finite keys.
+/// Orders finite priorities numerically and treats all non-finite values as tied last.
 #[must_use]
 pub fn compare_f64_total(left: f64, right: f64) -> Ordering {
     match (left.is_finite(), right.is_finite()) {
@@ -61,7 +58,8 @@ pub fn compare_f64_total(left: f64, right: f64) -> Ordering {
     }
 }
 
-/// Admissible lower bound for an interval state.
+/// Heap priority through the cheapest sampled point visible from the root.
+/// This is not a lower bound over the whole interval.
 #[must_use]
 pub fn interval_state_key(
     grid: &Grid,
@@ -82,7 +80,8 @@ pub fn interval_state_key(
     root_g + root.distance_to(best_p) + best_p.distance_to(goal)
 }
 
-/// Best point on `[left,right]` at `row` for a final leg to `goal` after reaching `root`.
+/// Cheapest sampled connection via the interval. The caller must still test
+/// visibility from the chosen point to the goal.
 #[must_use]
 pub fn best_interval_goal_candidate(
     grid: &Grid,
@@ -98,7 +97,7 @@ pub fn best_interval_goal_candidate(
     Some((best_p, cost))
 }
 
-/// Maximal open horizontal span from `corner`, clipped to `[clip_left, clip_right]`.
+/// Horizontal span visible from `corner`, clipped to `[clip_left, clip_right]`.
 #[must_use]
 pub fn visible_flat_span_from_corner(
     grid: &Grid,
@@ -166,10 +165,8 @@ fn minimizing_legal_point_on_interval(
     consider(Point2::new(left, row));
     consider(Point2::new(right, row));
 
-    // The reflected construction degenerates when either endpoint lies on the
-    // interval row.  Retain the projected endpoint positions explicitly: in
-    // particular, a state whose root and goal share a row may reach the goal
-    // directly, while the interval endpoints alone can be arbitrarily worse.
+    // Reflection gives no unique crossing when both points lie on the row.
+    // Include their clamped positions so a direct connection is considered.
     if approximately_equal(root.y, row) {
         consider(Point2::new(root.x.clamp(left, right), row));
     }
@@ -177,11 +174,9 @@ fn minimizing_legal_point_on_interval(
         consider(Point2::new(goal.x.clamp(left, right), row));
     }
 
-    // Unfold the final leg across this horizontal row.  The stationary point of
-    // |root-p| + |p-goal| is where `root -> reflect(goal, row)` crosses the
-    // row, not where the unreflected root-goal segment happens to cross it.
-    // The latter can overestimate the interval key and invalidate A*'s early
-    // termination condition.
+    // For points on the same side, reflection gives the minimum via the
+    // infinite line. The clamped intersection is only a probe: it may be
+    // off the lattice or hidden, and opposite-side points need no reflection.
     let reflected_goal_y = 2.0 * row - goal.y;
     let dy = reflected_goal_y - root.y;
     if dy.abs() > 1e-15 {
@@ -271,13 +266,11 @@ fn ray_intersect_row(origin: Point2, through: Point2, row_y: f64) -> Option<f64>
     Some(origin.x + t * (through.x - origin.x))
 }
 
-/// Whether the open segment from `start` to `end` is legal under Anya sampling LOS.
 #[must_use]
 pub fn segment_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     sampling_segment_is_legal(grid, start, end)
 }
 
-/// Whether every consecutive polyline segment is legal under Anya sampling LOS.
 #[must_use]
 pub fn validate_path(grid: &Grid, points: &[Point2]) -> bool {
     validate_sampling_path(grid, points)

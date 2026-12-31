@@ -1,3 +1,6 @@
+//! Quickstart workflows through `condor`, including direct use of re-exported
+//! plans, paths and errors without conversion to or from the owning crate's types.
+
 use std::error::Error;
 
 use condor::{

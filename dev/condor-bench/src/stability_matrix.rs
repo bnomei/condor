@@ -1,12 +1,8 @@
-//! External-facing stability classification over Condor's curated surfaces.
+//! Readiness for default use of selected Condor APIs, benchmarks, and catalogs.
 //!
-//! Turns solver-portfolio recommendation status, benchmark/capture evidence, and
-//! supporting docs into one **stable / watch-only / supporting** statement per
-//! surface. Complements the scorecard (coverage) and portfolio (which solver to
-//! call); this matrix answers “how ready is this surface for default use?”.
-//!
-//! Static catalog only — no filesystem reads. Export via the capture example
-//! documented on each row's evidence pointers.
+//! Classes are assigned independently of benchmark coverage and solver selection.
+//! For example, the portfolio recommends `DStarLite` for dynamic grids while
+//! this matrix marks it watch-only. Reading the matrix does not load evidence.
 //!
 //! # Examples
 //!
@@ -33,7 +29,8 @@ pub enum StabilityClass {
 }
 
 impl StabilityClass {
-    /// Returns the stable export label for this class.
+    /// Kebab-case display label for Condor Lab. Direct Serde serialization
+    /// of the matrix uses the Rust variant name.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -53,7 +50,7 @@ pub struct StabilityMatrixRow {
     pub stability_class: StabilityClass,
     /// Primary public entrypoint or doc anchor.
     pub entrypoint: &'static str,
-    /// Evidence sources that justify the current class.
+    /// References may be logical evidence IDs, paths, commands, or portfolio notes.
     pub evidence: &'static [&'static str],
     /// Optional clarifying note.
     pub note: Option<&'static str>,
@@ -250,10 +247,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
     },
 ];
 
-/// Static readiness matrix over Condor's curated public surfaces.
-///
-/// Rows are compile-time constants. Class labels feed release readiness and
-/// the condor-lab TUI; they do not gate compilation or CI by themselves.
+/// Advisory classifications shared by Condor Lab and the `capture_stability_matrix` export.
 ///
 /// # Examples
 ///

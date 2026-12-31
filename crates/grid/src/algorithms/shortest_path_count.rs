@@ -11,7 +11,7 @@ pub(crate) mod classes;
 pub(crate) mod detours;
 pub(crate) mod price_menu;
 
-/// Count summary: the optimal cost and how many distinct paths realize it.
+/// Minimum cost and saturating count of distinct walks at that cost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OptimalPathCount {
     /// Exact optimal path cost between the requested endpoints.
@@ -21,14 +21,14 @@ pub struct OptimalPathCount {
     pub paths: u64,
 }
 
-/// Result type for optimal-path counting.
+/// Cheapest-walk count or `NoPath`, with search statistics.
 pub type OptimalPathCountResult =
     Result<SearchOutcome<OptimalPathCount, SearchStats>, GridSearchError>;
 
 /// Counts cheapest point sequences without constructing paths.
 ///
-/// Equal-price corner swaps count separately. See [`crate::RouteClasses`]
-/// to group them or [`crate::AllOptimalPaths`] to play a bounded prefix.
+/// Equal-price corner swaps count separately. Use [`crate::RouteClasses`]
+/// to group them or [`crate::AllOptimalPaths`] to enumerate a bounded prefix.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct ShortestPathCount;
 
@@ -41,9 +41,9 @@ impl ShortestPathCount {
     /// price. Disconnection and overflow-only trips return `NoPath`.
     ///
     /// Visits count cells settled by increasing price, then row-major index,
-    /// through the goal inclusive or until the frontier empties. An accepted
-    /// goal wins at the expansion limit. A valid stationary trip gives one
-    /// zero-cost walk and one visit without checking the budget.
+    /// through the goal inclusive or until the frontier empties. Settling
+    /// the goal at the expansion limit succeeds. A valid stationary trip
+    /// gives one zero-cost walk and one visit without checking the budget.
     ///
     /// # Errors
     /// Invalid endpoints, budget exhaustion and failed storage reservations

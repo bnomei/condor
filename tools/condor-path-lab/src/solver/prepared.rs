@@ -1,8 +1,8 @@
-//! Prepared grid, flow-field, and prepared any-angle adapters.
+//! Grid, flow-field, and any-angle preparations shared across Agent queries.
 //!
-//! When a [`SolverRuntime`] is supplied, preprocess results are cached by
-//! descriptor (and HPA* cluster marker or flow Goal key) for the current input
-//! revision. Cold calls without runtime rebuild every time.
+//! A cold run retains preparations only for the batch. Within a session surface,
+//! discrete grids are keyed by descriptor, HPA* also checks the cluster size,
+//! and any-angle queries share one grid. Flow fields use Goal iid, not cell.
 
 use std::collections::BTreeMap;
 
@@ -20,13 +20,9 @@ use super::{
 use crate::document::ActiveSurface;
 use crate::projection::GridProjection;
 
-/// Runs prepared grid search, flow-field sampling, or prepared any-angle.
-///
-/// Descriptors: static prepared A*, HPA*, JPS+, subgoal graph, flow field, and
-/// prepared any-angle. Session cache side effects: inserts into
-/// `prepared_grids`, `prepared_any_angle`, or goal-keyed `flow_fields` when
-/// `runtime` is `Some`. Flow sampling uses `settings.flow_max_steps`; HPA*
-/// uses `hpa_cluster_size` as a cache invalidation marker.
+/// Runs queries against the current grid snapshot. Expansion budgets apply
+/// per search, not to preprocessing. Flow fields instead limit the number of
+/// steps sampled from each start with `flow_max_steps`.
 pub(crate) fn run_prepared(
     desc: &SolverDescriptor,
     projection: &GridProjection,

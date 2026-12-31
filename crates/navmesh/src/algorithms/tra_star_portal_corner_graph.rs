@@ -1,48 +1,8 @@
-//! Private candidate: prepared portal-corner seed table for TRA* routing.
+//! Private TRA* candidate that caches portal midpoints and corners by directed cell pair.
 //!
-//! # Current implementation
-//!
-//! Eager directed portal midpoint + corner cache on top of base TRA* corridor →
-//! funnel. Not a global portal-corner visibility graph search; cost parity with
-//! [`super::tra_star::TRAStarBuilder`] is expected when seeds match corridor
-//! portals. Global Euclidean exactness remains a hypothesis for a future redesign.
-//!
-//! # Hypothesis and contract
-//!
-//! A prepared portal-corner visibility graph with an exact query overlay can
-//! provide global Euclidean exactness and repeated-query wins where the current
-//! corridor-local refinement has no global proof. It implements the existing
-//! [`crate::PreparedNavmeshBuilder`] lifecycle: preprocess one valid static
-//! mesh, then run many queries against that immutable snapshot.
-//!
-//! The candidate is private: it is not re-exported from the crate root. Public
-//! callers continue to use the waypoint-database policies in [`super::tra_star`].
-//!
-//! # Non-negotiable constraints
-//!
-//! - Preserve typed invalid-endpoint errors, valid no-path results, and a
-//!   walkable witness from the requested start through the requested goal.
-//! - Search still runs the corridor → portal seed → funnel → walkability pipeline.
-//! - Prepared maps remain immutable snapshots. Availability changes materialize
-//!   a new static mesh and require preprocessing again.
-//!
-//! # Preprocess structure
-//!
-//! Preprocess wraps base TRA* adjacency preparation and materializes a
-//! **portal-corner graph**: every directed cell transition stores the portal
-//! midpoint plus both portal corner vertices. Search seeds the funnel from those
-//! stored midpoints and refines against the stored corners (not re-scanned raw
-//! portals), so the graph is used at query time.
-//!
-//! # Evidence and promotion
-//!
-//! Implement under the ordinary navmesh owner route: `just test-navmesh-lib`
-//! and `just clippy-navmesh-lib`. Before a public decision, require
-//! fixture-backed endpoint/walkability conformance (`just test-navmesh-conformance`),
-//! exact differential evidence (`just test-navmesh-oracles` or one declared
-//! `just test-navmesh-oracle <test>` case), and reproducible prepared-query
-//! evidence through `just bench-navmesh-prepared`. Promotion requires zero oracle
-//! mismatches and a declared preprocess/query break-even.
+//! BFS selects a minimum-hop corridor before the cache supplies funnel seeds
+//! and candidate turns. The cache is not a visibility graph: refinement compares
+//! routes seeded from that corridor, not Euclidean costs across corridors.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -56,11 +16,7 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
-/// Prepared portal-corner graph builder for exact-style multi-query navmesh routing.
-///
-/// Private candidate surface: preprocess clones a validated static mesh, indexes
-/// adjacency via base TRA*, and stores portal midpoints plus corner vertices for
-/// search-time funnel seeding.
+/// Adds a portal-corner table to the adjacency snapshot from [`TRAStarBuilder`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarPortalCornerGraphBuilder;
 
@@ -68,7 +24,6 @@ impl TRAStarPortalCornerGraphBuilder {
     /// Stable portfolio id while the candidate remains private.
     pub const CANDIDATE_ID: &str = "exact-navmesh-routing/C001-portal-corner-graph";
 
-    /// Returns a builder instance (same as [`Default`]).
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -96,27 +51,22 @@ struct PortalCornerTransition {
     end_corner: Point2,
 }
 
-/// Immutable prepared TRA* map with a portal-corner graph beside adjacency tables.
-///
-/// Preprocess once, then [`Self::search`] per query. Drop and rebuild when the
-/// source mesh or availability overlay changes; this type is not patched in place.
+/// Prepared TRA* map with one transition per directed cell pair.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarPortalCornerGraph {
     prepared: PreparedTRAStar,
-    /// Directed `(from_cell, to_cell)` → midpoint + portal corners.
+    /// Parallel openings use the first portal in mesh order, as in the corridor.
     corner_graph: BTreeMap<(usize, usize), PortalCornerTransition>,
-    /// Deduplicated portal corner vertices and midpoints (inspect / evidence).
+    /// Deduplicated points from all openings, including those absent from the table.
     corner_vertices: Vec<Point2>,
 }
 
 impl PreparedTRAStarPortalCornerGraph {
-    /// Returns a [`TRAStarPortalCornerGraphBuilder`] for preprocess entry.
     #[must_use]
     pub fn builder() -> TRAStarPortalCornerGraphBuilder {
         TRAStarPortalCornerGraphBuilder
     }
 
-    /// Underlying base TRA* prepared surface.
     #[must_use]
     pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
         &self.prepared
@@ -134,8 +84,8 @@ impl PreparedTRAStarPortalCornerGraph {
         self.corner_vertices.len()
     }
 
-    /// Routes using the prepared portal-corner graph for midpoint seeds and
-    /// corner refinement, then funnel string-pull with a walkable witness.
+    /// Keeps the midpoint route unless corner refinement yields a walkable
+    /// polyline shorter by more than epsilon.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
         let (start_cell, goal_cell) = match self.prepared.query(query) {
             NavmeshQueryResult::Connected {
@@ -172,7 +122,6 @@ impl PreparedTRAStarPortalCornerGraph {
             return crate::navmesh::search_not_found(visited_nodes);
         };
 
-        // Search-time use of the corner graph: seed midpoints and refine corners.
         let midpoint_seed = self.midpoint_seed_from_corner_graph(&cells, &corridor);
         let baseline_points = crate::navmesh::funnel::pull_string(
             self.prepared.navmesh(),

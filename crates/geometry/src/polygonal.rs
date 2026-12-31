@@ -1,24 +1,14 @@
-//! Polygon obstacle scenes and free-space predicates for the polygonal lane.
+//! Scene validation and visibility tests for polygonal obstacles.
 //!
-//! Substrate shared by online [`crate::continuous::PolygonPathfinder`] solvers
-//! and source-rooted prepared maps: a [`WorldBounds`] rectangle, simple
-//! [`Polygon`] obstacle rings, and walkability / segment legality under a
-//! geometry epsilon. **Free space** is the closed world rectangle minus strict
-//! obstacle interiors; points on sealed world-boundary edges (obstacle edges
-//! collinear with the world frame) are non-traversable for endpoints and
-//! segments. Embedded public packs and oracle adapters remain in the facade.
+//! Use finite scene coordinates and disjoint simple obstacle rings. Obstacle
+//! interiors block travel, but their boundaries allow contact except on sealed
+//! edges. An edge is sealed when both ends lie within `1e-9` of the same side
+//! of the world rectangle. [`PolygonScene::is_walkable`] alone does not test
+//! for seals; [`PolygonScene::validate`] checks them at both endpoints.
 //!
-//! # Contract
-//!
-//! Build a [`PolygonScene`] from a validated [`WorldBounds`] and disjoint
-//! [`Polygon`] obstacles, then use its walkability predicates as the shared
-//! legality rule for online solvers and prepared maps. This module owns runtime
-//! geometry only; embedded public packs are a facade concern.
-//!
-//! Segment legality requires a directed walk over the merged contacts of all
-//! obstacles. Reversing a near-graze can still change the answer. A merge
-//! cannot excuse physical contact with a sealed edge or a crossing of an
-//! obstacle's uncovered interior; see [`PolygonScene::segment_is_walkable`].
+//! Check each leg in travel order with [`PolygonScene::segment_is_walkable`].
+//! Near a grazing contact, rounding and contact merging can make the reverse
+//! direction differ.
 
 mod crossing;
 
@@ -31,9 +21,8 @@ pub use condor_core::Point2;
 
 /// Axis-aligned rectangular world extent that bounds a [`PolygonScene`].
 ///
-/// Free space is the closed rectangle minus obstacle interiors. Constructors
-/// do not enforce `min < max`; call [`WorldBounds::validate`] before search
-/// setup.
+/// Supply finite corners. [`WorldBounds::validate`] checks their ordering,
+/// not finiteness.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldBounds {
     /// Inclusive lower-left corner of the axis-aligned world rectangle.
@@ -43,9 +32,6 @@ pub struct WorldBounds {
 }
 
 /// Static geometry or endpoint validation failure for polygonal scenes.
-///
-/// Variants describe invariants required before online search or prepared-map
-/// preprocess.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolygonValidationError {
@@ -133,13 +119,13 @@ pub enum PolygonEndpoint {
 }
 
 impl WorldBounds {
-    /// Constructs bounds without validating area. Prefer [`WorldBounds::validate`].
+    /// Constructs bounds without checking the corner order.
     #[must_use]
     pub const fn new(min: Point2, max: Point2) -> Self {
         Self { min, max }
     }
 
-    /// Inclusive containment with geometry epsilon (points on the rectangle edge count as inside).
+    /// Tests inclusive bounds expanded by `1e-9` along each axis.
     #[must_use]
     pub fn contains(self, point: Point2) -> bool {
         point.x >= self.min.x - EPSILON
@@ -163,11 +149,11 @@ impl WorldBounds {
     }
 }
 
-/// Simple polygon obstacle: closed ordered vertex ring, not necessarily convex.
+/// Polygon obstacle with an implicit edge from the last vertex to the first.
 ///
-/// Does not auto-validate. Scene validation requires at least three distinct
-/// vertices, non-zero area, vertices inside world bounds, no self-intersections,
-/// and pairwise disjointness with other obstacles.
+/// Either winding is allowed, including for concave rings. Do not repeat the
+/// first vertex. [`Polygon::validate`] checks one ring against the bounds;
+/// [`PolygonScene::validate_static`] also checks that obstacles are disjoint.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Polygon {
     vertices: Vec<Point2>,
@@ -198,10 +184,9 @@ impl Polygon {
         area / 2.0
     }
 
-    /// Ray-cast interior test: true only for strict interior points.
+    /// Ray-cast interior test excluding points within the edge tolerance.
     ///
-    /// Points on any edge of the boundary ring return `false` (boundary is free
-    /// space unless the edge is sealed against the world boundary).
+    /// This test has no world bounds, so even sealed edges return `false`.
     #[must_use]
     pub fn contains_point_strict(&self, point: Point2) -> bool {
         self.blocks_point(point, None)
@@ -298,10 +283,8 @@ impl Polygon {
 
 /// Start/goal pair for online polygonal search.
 ///
-/// Coordinates are continuous scene space. Callers validate endpoints through
-/// the scene (or accept pathfinder-reported invalid-endpoint errors). Optional
-/// [`condor_core::SearchBudget`] caps expansions and/or wall-clock time; default
-/// is unlimited.
+/// [`PolygonScene::validate`] checks both endpoints and the static scene.
+/// The optional [`condor_core::SearchBudget`] applies during search expansion.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PolygonSearchRequest {
     /// Continuous start endpoint in scene coordinates.
@@ -333,15 +316,14 @@ impl PolygonSearchRequest {
 
 /// Bounded free space with polygon obstacles and walkability predicates.
 ///
-/// Public fields are the static scene snapshot: world rectangle plus obstacle
-/// rings. Pathfinders and prepared maps treat geometry as immutable for a query.
-/// Prefer [`Self::validate_static`] / [`Self::validate`] before trusting a hand-
-/// built scene; constructors do not enforce invariants.
+/// The point and segment predicates assume a valid scene. Check hand-built
+/// geometry with [`Self::validate_static`] or include both request endpoints
+/// with [`Self::validate`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonScene {
     /// Axis-aligned world rectangle that bounds free space.
     pub world_bounds: WorldBounds,
-    /// Simple polygon obstacle rings; free space is the world rectangle minus their strict interiors.
+    /// Disjoint obstacle rings in the order used to report validation errors.
     pub obstacles: Vec<Polygon>,
 }
 
@@ -360,20 +342,22 @@ impl PolygonScene {
                 .any(|obstacle| obstacle.contains_point_strict(point))
     }
 
-    /// Whether the entire segment is traversable, including both endpoints.
+    /// Tests a directed segment for traversability, including both endpoints.
     ///
     /// Endpoints, merged contacts and interval midpoints must be traversable.
-    /// Check in travel order: near-coincident contacts can merge differently
-    /// in reverse. Passing those checks is necessary but not sufficient.
+    /// The merge tolerance is `1e-9` in the segment parameter from zero to one,
+    /// not in scene units. Check in travel order: reversing the segment can
+    /// change which contacts survive the merge.
     ///
-    /// On finite valid scenes, even a single physical touch of a closed sealed
-    /// edge blocks travel. So does a positive interval strictly inside a ring
-    /// outside its own free-edge bands, bracketed on both sides by points not
-    /// in that uncovered interior (possibly the endpoints). For these extra
-    /// checks the stored coordinates are exact. A free edge covers points with
-    /// absolute cross product at most `1e-9` and dot product from `-1e-9` to
-    /// squared edge length plus `1e-9`, inclusive. Endpoint validation retains
-    /// its rounded comparisons.
+    /// In a valid finite scene, touching a sealed edge, even at a single point,
+    /// blocks travel regardless of the samples. Each ring also blocks a positive
+    /// interval inside it but outside its own free-edge bands if points on both
+    /// sides lie outside that uncovered interior. Those points may be endpoints.
+    ///
+    /// For a free edge `a → b`, let `e = b - a` and `v = point - a`. Its closed
+    /// band requires `|cross(e, v)| <= 1e-9` and `-1e-9 <= dot(e, v) <= |e|² + 1e-9`.
+    /// The crossing check compares band limits exactly on the stored coordinates;
+    /// endpoint and sample tests use rounded `f64` comparisons.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         self.segment_is_walkable_with_scratch(start, end, &mut Vec::new())
@@ -390,11 +374,9 @@ impl PolygonScene {
             && self.segment_interior_is_walkable(start, end, scratch, None)
     }
 
-    /// Whether every computed contact point stays within `EPSILON` of its edge.
-    ///
-    /// Rounding moves a contact by at most about `4e-15 * edge length * coordinate`.
-    /// Past this product the merged interval walk can reject a legal grazing
-    /// segment, so shortcuts that skip the walk no longer give its answer.
+    // Scale guard for corner pruning, not an exact-arithmetic test. With long
+    // edges or large coordinates, interpolation can move a grazing contact
+    // outside an edge's cross-product tolerance and invalidate a shortcut.
     fn crossings_are_exact(&self) -> bool {
         const LIMIT: f64 = 2e5;
         let WorldBounds { min, max } = self.world_bounds;
@@ -426,7 +408,8 @@ impl PolygonScene {
                 .is_none()
     }
 
-    // TFS already has a sampled blocker. Only an earlier ring can change it.
+    // `before` excludes any sampled blocker and later rings. Fracture search
+    // chooses the lowest obstacle index, not the first hit along the segment.
     pub(crate) fn first_crossing(
         &self,
         start: Point2,
@@ -457,8 +440,8 @@ impl PolygonScene {
         let parameters = if let Some(tree) = index
             && span > EPSILON
         {
-            // The line iterator bounds the same cross product as the edge
-            // walk at box extrema. A rejected box can supply no contact.
+            // Convert the cross-product tolerance to padding in scene units.
+            // Short segments can collect contacts well outside their bounds.
             let pad = (8.0 * EPSILON / span).max(EPSILON);
             let hits = tree
                 .overlapping_segment(start, end, pad)
@@ -471,8 +454,8 @@ impl PolygonScene {
             .windows(2)
             .filter(|p| p[1] - p[0] > EPSILON)
             .map(move |p| interpolate_segment(start, end, (p[0] + p[1]) / 2.0));
-        // Even with only two parameters, the last one need not be 1.
-        // And interpolation at 1 can round away from the endpoint.
+        // Merging can remove t=1, and interpolation at t=1 can round away
+        // from the endpoint. Skip only points equal to a checked endpoint.
         let contacts = parameters
             .iter()
             .map(move |&t| interpolate_segment(start, end, t))
@@ -859,10 +842,9 @@ pub(crate) fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: Wo
         || ((start.y - bounds.max.y).abs() <= EPSILON && (end.y - bounds.max.y).abs() <= EPSILON)
 }
 
-/// Directions in which a shortest path can continue after the leg `prev -> origin`,
-/// where `origin` is a corner of a convex obstacle. Any other bend enters the
-/// obstacle or can be tightened into the free space around `origin`, which gives a
-/// shorter route. Legs shorter than 0.05 always pass; see [`MIN_TAUT_LEG_SQ`].
+/// Filters outgoing directions by the incoming leg at a convex obstacle corner.
+/// A taut bend wraps around the corner instead of cutting through the obstacle
+/// or turning away into free space. Passing the filter does not imply visibility.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum TautCone {
     /// No pruning: the source, a corner without a wedge, a short incoming leg or a
@@ -882,10 +864,9 @@ pub(crate) enum TautCone {
     },
 }
 
-/// Tightening a bend that misses the cone by 0.001 rad saves at least `2.5e-7` of
-/// its shorter leg. From 0.05 on, that exceeds `EPSILON`. A smaller saving counts as
-/// a tie, which node order decides, so pruning it could change the route. Another
-/// corner very close to the bend can still limit the saving to such a tie.
+// Keep short legs even outside the cone: tightening a small bend can change
+// cost by less than EPSILON, where node order matters. Nearby obstacles can
+// also limit the saving on longer legs.
 const MIN_TAUT_LEG_SQ: f64 = 0.05 * 0.05;
 
 impl TautCone {
@@ -905,7 +886,7 @@ impl TautCone {
                 ly,
                 l_len_sq,
             } => {
-                // `1e-6` is a squared sine: a ray may miss either side by 0.001 rad.
+                // The squared-sine threshold allows about 0.001 rad at either side.
                 let cr = rx * dy - ry * dx;
                 if cr < 0.0 && cr * cr > 1e-6 * r_len_sq * d2 {
                     return false;
@@ -987,8 +968,8 @@ impl LocalWedge {
         }
     }
 
-    /// Cone for leaving `origin` after the leg from `prev`. The side tests use the
-    /// 0.001 rad margin of [`TautCone::allows`], so near-straight routes stay open.
+    /// Uses the same squared-sine margin as [`TautCone::allows`] to classify
+    /// the incoming leg relative to the two incident edges.
     #[inline]
     pub(crate) fn taut_cone(self, origin: Point2, prev: Point2) -> TautCone {
         if self.det == 0.0 {
@@ -1086,11 +1067,10 @@ fn polygon_signed_area_and_convexity(vertices: &[Point2]) -> (f64, bool) {
     (area2, convex)
 }
 
-/// Returns parallel arrays of nodes, traversability flags and corner wedges:
-/// `prefix` first, then obstacle vertices in scene order. Solvers break cost ties by
-/// this order. The scene must be valid and every `prefix` point traversable. Without
-/// exact crossings every wedge is [`LocalWedge::NONE`], which also disables
-/// taut-cone pruning.
+/// Builds parallel node, traversability and wedge arrays for a validated scene.
+/// The caller supplies traversable `prefix` points. Their indices precede
+/// obstacle vertices in scene order for cost ties. If the scene fails the scale
+/// guard, every wedge is [`LocalWedge::NONE`], disabling taut-cone pruning too.
 pub(crate) fn collect_scene_visibility_nodes(
     scene: &PolygonScene,
     prefix: &[Point2],
@@ -1130,13 +1110,13 @@ pub(crate) fn collect_scene_visibility_nodes(
             } else {
                 LocalWedge::NONE
             };
-            // Valid obstacles share no vertex, so only the prefix can repeat one. The
-            // prefix point then takes over its wedge.
+            // A prefix point within EPSILON on both axes keeps its own coordinates
+            // and inherits the corner's wedge instead of adding a second node.
             if let Some(pos) = prefix.iter().position(|&p| points_equal(p, v)) {
                 wedges[pos] = wedge;
                 continue;
             }
-            // Obstacles are disjoint, so only an adjacent sealed edge blocks a vertex.
+            // For disjoint rings, classify a vertex by its two incident edges.
             let sealed = edge_lies_on_world_boundary(prev, v, bounds)
                 || edge_lies_on_world_boundary(v, next, bounds);
             nodes.push(v);

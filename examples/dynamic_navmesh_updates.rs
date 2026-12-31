@@ -1,4 +1,4 @@
-//! Rebuild prepared navmesh data after caller-owned availability updates.
+//! Close a portal and rebuild navmesh connectivity without changing the base geometry.
 
 use condor::{
     DynamicNavmeshState, DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery, Navmesh, NavmeshCell,

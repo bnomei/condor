@@ -1,27 +1,13 @@
-//! Exact polygonal pathfinder using topological fracture search (TFS).
+//! Topological fracture search (TFS) finds detours to seed a visibility search.
 //!
-//! # Surface
+//! A clear direct segment needs no detour. Otherwise TFS tries both directions
+//! around a blocking obstacle and removes anchors joined by visible shortcuts.
+//! The resulting *taut* path may still cross other obstacles. Candidates are
+//! queued by Euclidean length, with fewer original anchors breaking cost ties.
 //!
-//! Online [`crate::continuous::PolygonPathfinder`] alternative to the visibility
-//! graph. It searches candidate paths before settling scene vertices. A **taut**
-//! candidate can still cross obstacles. The best-first search resolves collisions
-//! on demand:
-//!
-//! 1. Start with the straight segment from start to goal.
-//! 2. **Fracture** the first blocked segment around an obstacle. Try both
-//!    directions along its boundary and shortcut each chain where visible.
-//! 3. Queue each distinct taut path once, cheapest first. Use the first legal
-//!    detour as an upper bound, then settle the goal in the visibility graph.
-//!
-//! # Cost and behavior
-//!
-//! **Cost model**: Euclidean length of the taut polyline. **Exactness**: same
-//! free-space contract as [`crate::visibility_graph::VisibilityGraph`]. A clear
-//! direct segment needs no proof search. For blocked segments, both phases
-//! share one expansion count and deadline.
-//!
-//! Use [`TopologicalFractureSearch::inspect`] for expansion counters
-//! (keep/revert); plain [`PolygonPathfinder::search`] stays lean.
+//! A legal detour bounds the goal cost but need not be shortest. After a
+//! bounded number of candidate pops, the visibility search runs with or
+//! without that bound. Both phases share an expansion count and deadline.
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -33,8 +19,8 @@ use crate::spatial::BoundsTree;
 
 const EPSILON: f64 = 1e-9;
 const VISIBILITY_CACHE_CLEAR_THRESHOLD: usize = 4096;
-// Fracture paths can proliferate or cycle around a sealed passage. After a
-// short search, prove the answer without a bound rather than exhausting them.
+// Fracture paths can proliferate or cycle around a sealed passage. Switch
+// to visibility search at the limit even if no detour has been found.
 const FRACTURE_POP_LIMIT: usize = 8;
 
 /// Word-at-a-time hasher for keys made of coordinate bits. It does not resist chosen
@@ -77,21 +63,21 @@ impl Hasher for FastHasher {
 type FastHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FastHasher>>;
 type FastHashSet<T> = HashSet<T, BuildHasherDefault<FastHasher>>;
 
-/// Online exact continuous pathfinder via topological fracture search.
+/// Searches for a Euclidean route using obstacle detours and a visibility graph.
 ///
 /// Each query owns its frontier and caches; nothing persists between queries.
 /// Endpoints that fail [`PolygonScene::is_walkable`] produce typed errors. A
 /// subsequent failure of [`PolygonScene::validate`], including a sealed endpoint,
-/// yields `NoPath`.
+/// yields `NoPath`. Valid endpoints within `1e-9` on both axes return just
+/// the start. This case and a clear direct leg finish before budget checks.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TopologicalFractureSearch;
 
-/// Expansion counters collected only by [`TopologicalFractureSearch::inspect`].
-///
-/// Compare search work on the same scene, not elapsed time or heap bytes.
+/// Search work recorded by [`TopologicalFractureSearch::inspect`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TfsDiagnostics {
-    /// Fracture pops plus settled visibility vertices, including the solution.
+    /// Fracture pops plus settled visibility nodes. Direct and one-point
+    /// results count as one visit.
     pub visited_nodes: usize,
     /// Times an obstructed taut path was fractured against an obstacle.
     pub fractures: usize,
@@ -106,22 +92,23 @@ pub struct TfsDiagnostics {
     pub max_taut_len: usize,
     /// Peak fracture heap size, excluding the visibility proof.
     pub peak_frontier_len: usize,
-    /// Peak fracture frontier size plus visited path keys, excluding the proof,
-    /// shortcut cache and scratch space. Stays zero on budget exhaustion.
+    /// Peak fracture frontier size plus the final count of distinct path keys,
+    /// not bytes. Excludes visibility search, caches and scratch space. Direct
+    /// paths use their point count; budget exhaustion leaves this at zero.
     pub memory_proxy: usize,
 }
 
 /// Instrumented TFS outcome: pathfinder result plus expansion diagnostics.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TfsInspection {
-    /// Same found / no-path / invalid-endpoint shape as [`PolygonPathfinder::search`].
+    /// Outcome or error returned by [`PolygonPathfinder::search`].
     pub result: PolygonSearchResult,
     /// Counters for the run; zeroed on early invalid-endpoint returns.
     pub diagnostics: TfsDiagnostics,
 }
 
 impl TopologicalFractureSearch {
-    /// Search with instrumentation for stress-pack keep/revert analysis.
+    /// Records fracture counters and the combined visit count for both phases.
     ///
     /// Invalid endpoints are reported through [`TfsInspection::result`] with the
     /// same errors as [`PolygonPathfinder::search`]. Diagnostics remain default
@@ -157,9 +144,6 @@ impl PolygonPathfinder for TopologicalFractureSearch {
         "topological-fracture-search"
     }
 
-    /// Exact free-space path via taut-path fracture expansion (no diagnostics).
-    ///
-    /// Prefer [`Self::inspect`] when expansion counters are needed for keep/revert.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
         if !scene.is_walkable(request.start) {
             return Err(crate::continuous::PolygonSearchError::InvalidStart {
@@ -175,7 +159,8 @@ impl PolygonPathfinder for TopologicalFractureSearch {
     }
 }
 
-/// Only the private unseeded proof comparison needs a raw candidate.
+/// Returns a candidate without running the visibility search. `None` includes
+/// budget exhaustion and a failed detour search, not just unreachable goals.
 pub(super) fn unproven_path(
     scene: &PolygonScene,
     request: PolygonSearchRequest,
@@ -302,8 +287,8 @@ fn search_impl<const TRACK: bool, const PROVE: bool>(
 
         let collision = first_collision(&mut ctx, node.taut_path());
         if matches!(collision, Collision::Clear) {
-            // A shortcut can erase a corner needed by a better route. Also,
-            // epsilon deduplication may have replaced the goal with a corner.
+            // Epsilon deduplication can replace the goal with a nearby corner.
+            // Only a finite route to the requested goal can seed its label.
             if node.taut_path.last() == Some(&request.goal) && node.cost.is_finite() {
                 incumbent = PolygonPath::from_points_with_cost(node.taut_path, node.cost).ok();
             }
@@ -427,16 +412,15 @@ impl PartialOrd for FractureNode {
 const SEG_WALKABLE: u32 = u32::MAX;
 const SEG_BLOCKED_OTHER: u32 = u32::MAX - 1;
 
-/// Scene, scratch space and caches of one query. Cached values depend only on the
-/// scene and the key's exact coordinate bits, so clearing a cache only costs work.
+/// Per-query scratch space and caches keyed by the exact coordinate bits.
 struct QueryContext<'a> {
     scene: &'a PolygonScene,
-    // The endpoints are validated before the search and never tested again.
+    // A bitwise match reuses endpoint validation in is_point_traversable.
     start_key: [u64; 2],
     goal_key: [u64; 2],
     index: Option<BoundsTree>,
     point_traversable: FastHashMap<[u64; 2], bool>,
-    // Off for the smallest scenes, which test each point directly.
+    // Small scenes bypass the point cache but still reuse segment statuses.
     cache_points: bool,
     // Segment statuses, keyed by direction.
     visibility: FastHashMap<[u64; 4], u32>,
@@ -556,8 +540,8 @@ fn fracture_node<const TRACK: bool>(
     let obstacle = &ctx.scene.obstacles[obstacle_index];
     let vertices = obstacle.vertices();
 
-    // Statuses carry over between fractures. Clearing only here bounds the cache and
-    // keeps the entries that sibling chains of one fracture share.
+    // Clear only between fractures so sibling chains share visibility results.
+    // A single fracture can grow the cache past the threshold.
     if ctx.visibility.len() > VISIBILITY_CACHE_CLEAR_THRESHOLD {
         ctx.visibility.clear();
     }
@@ -678,7 +662,7 @@ fn first_collision(ctx: &mut QueryContext<'_>, path: &[Point2]) -> Collision {
         if status == SEG_WALKABLE {
             continue;
         }
-        // A later sealed edge may name an obstacle we can still fracture.
+        // A later segment may identify a blocker even if an earlier one did not.
         if status < SEG_BLOCKED_OTHER {
             return Collision::Fracture(segment_index, status as usize);
         }

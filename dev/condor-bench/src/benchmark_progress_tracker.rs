@@ -1,12 +1,8 @@
-//! Static **benchmark progress tracker** over Condor's curated benchmark surfaces.
+//! Benchmark coverage by stable row ID, domain, and family.
 //!
-//! Export-first catalog: reuses scorecard coverage labels
-//! ([`crate::benchmark_scorecard::CoverageStatus`]) while adding stable `row_id`s,
-//! domain/family grouping, evidence kinds, and optional community-atlas
-//! provenance. Capture tooling serializes `BenchmarkProgressTracker::export`
-//! to JSON; Condor Lab browses `BenchmarkProgressTracker::rows`.
-//!
-//! Does not run benches or read artifacts from disk.
+//! The tracker includes the scorecard surfaces plus Condor Lab and community
+//! atlas entries. Status labels come from [`CoverageStatus`], but the rows and
+//! summaries are maintained here, not computed from reports on disk.
 
 use serde::Serialize;
 
@@ -16,11 +12,11 @@ use crate::benchmark_scorecard::CoverageStatus;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum BenchmarkProgressStatus {
-    /// A tracked benchmark or catalog artifact exists.
+    /// The tracker cites a benchmark report or catalog as primary evidence.
     Covered,
     /// Coverage exists through a capture target or trace pack only.
     CaptureOnly,
-    /// No public benchmark artifact currently exists.
+    /// The tracker records a gap in public benchmark coverage.
     Gap,
 }
 
@@ -42,7 +38,7 @@ impl BenchmarkProgressStatus {
 pub enum BenchmarkProgressEvidenceKind {
     /// Canonical benchmark or catalog artifact.
     Artifact,
-    /// Capture command or trace-pack evidence without a dedicated benchmark artifact.
+    /// Capture command or trace pack, optionally with a report ID.
     Capture,
     /// Community-atlas provenance for Condor-owned derived families.
     AtlasProvenance,
@@ -84,15 +80,15 @@ pub struct BenchmarkProgressRow {
     pub doc_path: Option<&'static str>,
     /// Capture target or example command, when applicable.
     pub capture_target: Option<&'static str>,
-    /// Community atlas family id, when this row is atlas-derived.
+    /// Community atlas family ID or comma-separated IDs for a combined pack.
     pub atlas_family_id: Option<&'static str>,
     /// Cited community source name for atlas-derived rows.
     pub atlas_source_name: Option<&'static str>,
     /// Condor-owned provenance note for atlas-derived rows.
     pub atlas_provenance: Option<&'static str>,
-    /// Optional evidence-pointer standing summary.
+    /// Catalog summary of the cited evidence, not a live benchmark result.
     pub standing_summary: Option<&'static str>,
-    /// Explicit note for a known public coverage gap.
+    /// Coverage limits or related captures, including for capture-only rows.
     pub gap_note: Option<&'static str>,
     /// Short rationale explaining the row.
     pub rationale: &'static str,
@@ -105,7 +101,7 @@ pub struct BenchmarkProgressExport {
     pub schema_version: &'static str,
     /// Export producer for audit trails and release evidence.
     pub generated_by: &'static str,
-    /// Canonical deterministic row set.
+    /// Rows sorted by stable `row_id`.
     pub rows: Vec<BenchmarkProgressExportRow>,
 }
 
@@ -126,9 +122,9 @@ pub struct BenchmarkProgressExportRow {
     pub evidence_kind: &'static str,
     /// Structured evidence pointers for this row.
     pub evidence: BenchmarkProgressEvidencePointers,
-    /// Optional evidence-pointer standing summary.
+    /// Summary copied from the static tracker row.
     pub standing_summary: Option<&'static str>,
-    /// Explicit note for a known public coverage gap.
+    /// Coverage limits or related captures, including for capture-only rows.
     pub gap_note: Option<&'static str>,
     /// Short rationale explaining the row.
     pub rationale: &'static str,
@@ -143,7 +139,7 @@ pub struct BenchmarkProgressEvidencePointers {
     pub doc_path: Option<&'static str>,
     /// Capture target or example command, when applicable.
     pub capture_target: Option<&'static str>,
-    /// Community atlas family id, when this row is atlas-derived.
+    /// Community atlas family ID or comma-separated IDs for a combined pack.
     pub atlas_family_id: Option<&'static str>,
     /// Cited community source name for atlas-derived rows.
     pub atlas_source_name: Option<&'static str>,
@@ -661,20 +657,17 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
     },
 ];
 
-/// Static export-first benchmark progress tracker.
-///
-/// Rows are defined at compile time. [`Self::export`] sorts by `row_id` for
-/// deterministic JSON capture; it does not read the filesystem.
+/// Provides the same coverage entries for browsing and versioned JSON export.
 pub struct BenchmarkProgressTracker;
 
 impl BenchmarkProgressTracker {
-    /// Returns the static tracker rows in deterministic export order.
+    /// Returns rows in declaration order for Condor Lab.
     #[must_use]
     pub const fn rows() -> &'static [BenchmarkProgressRow] {
         &BENCHMARK_PROGRESS_ROWS
     }
 
-    /// Returns the versioned export envelope with rows ordered by stable row id.
+    /// Groups each row's evidence pointers and sorts the export by `row_id`.
     #[must_use]
     pub fn export() -> BenchmarkProgressExport {
         let mut rows = BENCHMARK_PROGRESS_ROWS

@@ -1,8 +1,8 @@
-//! Maximal open horizontal runs on grid vertex rows for interval Anya.
+//! Horizontal visibility runs for the interval search in [`super::Anya::inspect`].
 //!
-//! [`RowRunIndex`] materializes, per horizontal vertex row `0..=height`, the
-//! contiguous open spans that interval states project onto. Built once per
-//! inspect-mode search; not retained across public oracle-supervised searches.
+//! A run connects vertices along a grid line, not walkable cells in a row.
+//! Grid lines remain legal between blocked cells, so each vertex row spans
+//! the full width even on a fully blocked grid.
 
 use crate::{
     Grid,
@@ -10,16 +10,16 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// One maximal open interval on a horizontal grid vertex row.
+/// Maximal span of vertices joined by legal horizontal segments.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowRun {
-    /// Inclusive left endpoint in continuous x (grid vertex coordinate).
+    /// Inclusive left vertex coordinate.
     pub left: f64,
-    /// Inclusive right endpoint in continuous x (grid vertex coordinate).
+    /// Inclusive right vertex coordinate.
     pub right: f64,
 }
 
-/// Dense row-major index of maximal open horizontal runs.
+/// Per-query spans for clipping projections onto vertex rows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RowRunIndex {
     runs_by_row: Vec<Vec<RowRun>>,
@@ -28,7 +28,7 @@ pub struct RowRunIndex {
 }
 
 impl RowRunIndex {
-    /// Indexes maximal open runs on every horizontal vertex row `0..=height`.
+    /// Indexes vertex rows `0..=height`, including both grid boundaries.
     #[must_use]
     pub fn build(grid: &Grid) -> Self {
         let width = grid.width();
@@ -44,7 +44,7 @@ impl RowRunIndex {
         }
     }
 
-    /// Open runs on vertex row `row`, or empty when out of range.
+    /// Visibility runs on `row`, or an empty slice when out of range.
     #[must_use]
     pub fn runs_on_row(&self, row: i32) -> &[RowRun] {
         if row < 0 || row as usize >= self.runs_by_row.len() {
@@ -53,7 +53,7 @@ impl RowRunIndex {
         &self.runs_by_row[row as usize]
     }
 
-    /// Maximal open run containing `point` on its rounded vertex row, if any.
+    /// Run containing `point` on its rounded vertex row, if any.
     #[must_use]
     pub fn run_containing(&self, point: Point2) -> Option<RowRun> {
         let row = point.y.round() as i32;

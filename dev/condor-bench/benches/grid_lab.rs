@@ -1,4 +1,6 @@
-//! Criterion lane: grid lab packs for exploratory / non-core scenarios.
+//! Grid story benchmarks and opt-in specialist workloads. Story timings cover
+//! one search plus cost and visit count reads, not pack loading or filtering.
+//! The open-field stress family requires `CONDOR_STORY_STRESS=1`.
 
 use std::hint::black_box;
 
@@ -45,7 +47,7 @@ fn grid_lab(c: &mut Criterion) {
         benchmark(c, &scenarios, Dijkstra);
         benchmark(c, &scenarios, AStar);
     }
-    // Do not add editor sessions to the default story runs.
+    // An unset pack filter enables both story packs, but not specialist sessions.
     if std::env::var_os("CONDOR_BENCH_PACKS").is_some() && enabled("specialists") {
         specialists::run(c);
     }

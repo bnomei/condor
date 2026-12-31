@@ -1,9 +1,8 @@
-//! Agent→Goal resolution: explicit EntityRef, sole goal, seeded random fallback.
+//! Resolves Agent→Goal links without changing LDtk.
 //!
-//! Builds a per-Agent [`ResolvedGoal`] map for planar execution without mutating
-//! LDtk. Prefer the Agent's Goal EntityRef when valid; otherwise sole-goal or a
-//! seeded ChaCha8 draw among Goals. Session-only identifier remaps live in
-//! [`AssignmentConfig`].
+//! A missing Goal field or empty scalar EntityRef allows a sole Goal or a
+//! seeded choice among several Goals. An invalid explicit link produces a
+//! per-Agent error instead of falling back.
 
 use std::{collections::BTreeMap, fmt};
 
@@ -50,14 +49,14 @@ pub enum ResolvedGoal {
 pub enum AssignmentError {
     /// Level has no Goal entities under the current identifier map.
     NoGoals,
-    /// EntityRef target is missing or not on this level.
+    /// No matching target was found in the supplied entities or Goal set.
     DanglingRef { agent_iid: String, goal_iid: String },
     /// EntityRef target exists but is not a Goal role.
     WrongRole {
         agent_iid: String,
         target_iid: String,
     },
-    /// Goal EntityRef targets a different level (unsupported).
+    /// The reference or its target identifies another level or world.
     CrossLevel { agent_iid: String, detail: String },
     /// Goal field is an array EntityRef (unsupported; single ref only).
     ArrayRef { agent_iid: String },
@@ -104,23 +103,18 @@ pub struct AssignmentState {
     pub config: AssignmentConfig,
     /// Seed for multi-goal random fallback (never written to LDtk).
     pub seed: u64,
-    /// Monotonic revision bumped when resolution inputs change.
+    /// Wrapping counter advanced by [`reroll_assignment_seed`].
     pub revision: u64,
     /// Per-Agent iid → resolved Goal or error.
     pub resolved: BTreeMap<String, ResolvedGoal>,
-    /// When set, only these Agent iids participate in solver pair collection.
-    ///
-    /// Used by headless `--run --agent` filters. `None` means every Agent on the
-    /// active level participates (normal TUI behaviour).
+    /// Optional `--agent` filter for pair collection. It does not change which
+    /// Agents consume seeded draws during assignment.
     pub participant_filter: Option<std::collections::BTreeSet<String>>,
 }
 
 impl AssignmentState {
-    /// Builds an empty assignment state; call `resolve_assignments` (or
-    /// `WorldSession::refresh_assignments`) to fill `resolved`.
-    ///
-    /// The seed drives only seeded-random Goal picks when an Agent has no
-    /// explicit EntityRef and more than one Goal exists. It never dirties LDtk.
+    /// Starts with no participant filter or resolved links. The session fills
+    /// `resolved` when it refreshes the active level's assignments.
     pub fn new(config: AssignmentConfig, seed: u64) -> Self {
         Self {
             config,
@@ -131,7 +125,7 @@ impl AssignmentState {
         }
     }
 
-    /// True when `agent_iid` should participate in the current run.
+    /// Tests the Agent filter independently of case selection and Goal validity.
     pub fn participates(&self, agent_iid: &str) -> bool {
         self.participant_filter
             .as_ref()
@@ -139,7 +133,11 @@ impl AssignmentState {
     }
 }
 
-/// Sorts Agent/Goal IIDs, then resolves each Agent using the frozen priority rules.
+/// Assigns Goals from the supplied level's Agents and Goals, keyed by Agent iid.
+///
+/// Both lists are sorted by iid before seeded ChaCha8 draws. Only the supplied
+/// entities are visible to reference checks; [`super::WorldSession::refresh_assignments`]
+/// also checks targets elsewhere in the project.
 pub fn resolve_assignments(
     agents: &[EntityView],
     goals: &[EntityView],
@@ -287,7 +285,7 @@ fn read_explicit_goal(agent: &EntityView, config: &AssignmentConfig) -> Explicit
         None => ExplicitRead::Null,
         Some(serde_json::Value::Null) => ExplicitRead::Null,
         Some(serde_json::Value::Object(map)) => {
-            // Compact same-level: { "entityIid": "..." }
+            // Compact links omit levelIid and worldIid; check them when supplied.
             if let Some(serde_json::Value::String(iid)) = map.get("entityIid") {
                 return ExplicitRead::Iid {
                     goal_iid: iid.clone(),
@@ -307,7 +305,7 @@ fn read_explicit_goal(agent: &EntityView, config: &AssignmentConfig) -> Explicit
     }
 }
 
-/// Advances the assignment seed and revision; does not dirty LDtk.
+/// Advances the seed and revision without changing LDtk or recomputing `resolved`.
 pub fn reroll_assignment_seed(state: &mut AssignmentState) {
     state.seed = state.seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
     state.revision = state.revision.wrapping_add(1);

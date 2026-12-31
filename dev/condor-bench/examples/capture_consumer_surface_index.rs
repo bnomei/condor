@@ -1,4 +1,5 @@
-//! Emit the public consumer surface discovery index as JSON.
+//! Index consumer documentation, Rust entrypoints and example commands.
+//! Pass a JSON output path or use the default `consumer-surface-index-v0.json`.
 
 use std::{
     env,
@@ -32,7 +33,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Writes the consumer surface index catalog JSON to `output_path`.
+/// Write the index with logical evidence IDs rather than local report paths.
 pub fn capture_index(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let rows = ConsumerSurfaceIndex::catalog()
         .iter()

@@ -1,6 +1,8 @@
-//! Private grid_preprocessing study: one mutable toll, fixed four-way trip.
-//! Count live Manhattan A* visits, not heap traffic or time. Rebuild for any
-//! other edit. A declined quote requires a real search, never a negative answer.
+//! Private `grid_preprocessing` candidate for live A* visits with one editable door.
+//!
+//! Merge offers from the start and the door for a fixed four-way trip. Each
+//! physical cell counts once, regardless of heap traffic. Other edits require
+//! rebuilding the streams. The `door_visits` module handles multiple doors.
 
 use std::{
     cmp::Reverse,
@@ -50,7 +52,7 @@ struct Offer<W> {
     cell: W,
 }
 
-// One search in the order it settles, up to the goal: no reply looks further.
+// Settlement order through the goal, or the end of the bounded search.
 struct Stream<W> {
     order: Vec<Offer<W>>,
     levels: Vec<(usize, usize)>, // rising estimates, each with its first offer
@@ -107,8 +109,8 @@ impl Word for usize {
     }
 }
 
-// Seeds of later levels. Nearly all are a few steps ahead, so chain them by
-// estimate in a ring and keep a heap for the rest.
+// Seeds less than 64 above the current estimate share a ring of chains.
+// Larger gaps go to the heap to avoid aliasing a live ring slot.
 struct Seeds<W: Word> {
     heads: [W; 64],
     filed: u64, // a bit per nonempty chain
@@ -218,9 +220,9 @@ impl<W: Word> Stream<W> {
         self.levels[self.levels.partition_point(after) - 1].0
     }
 
-    // Rooted at start or door, always aiming at the actual goal, with the door
-    // open for one. Don't pass another terminal. Never pay to re-enter start.
-    // Leave out estimates above `limit`.
+    // Both streams use distance to the trip goal. The start stream treats
+    // the door as a unit-cost leaf; the door stream cannot reenter the start.
+    // Each improved goal offer tightens `limit` for subsequent offers.
     fn build(
         grid: &Grid,
         trip: SearchRequest,
@@ -295,7 +297,7 @@ impl<W: Word> Stream<W> {
                 if next < best[v] && next <= limit {
                     best[v] = next;
                     if distance == 0 {
-                        // It now settles before any later offer this dear.
+                        // At equal estimates the goal wins with distance zero.
                         limit = next - 1;
                     }
                     if next == f {
@@ -368,9 +370,9 @@ fn rank<W: Word>(sources: &mut [Stream<W>; 2], grid: &Grid, goal: Point, chain: 
     }
 }
 
-// The first search stopped at the goal with the door unsettled. Would it have
-// got there? Any cell it offered will do, but not through the goal. Head back
-// for the start and put off every step away from it.
+// The start stream stopped at the goal without settling the door. Apply the
+// toll bound if the door connects to a previously offered cell without going
+// through the goal: A* never makes offers from the goal.
 fn connects(grid: &Grid, trip: SearchRequest, door: Point, best: &mut [usize]) -> bool {
     let mut open = VecDeque::from([door]);
     let mut met = best[grid.index_of(door).unwrap()] != UNSEEN;
@@ -392,8 +394,9 @@ fn connects(grid: &Grid, trip: SearchRequest, door: Point, best: &mut [usize]) -
     met
 }
 
-// At each bit, stable-partition by that bit and keep packed prefix ranks.
-// Values are B's positions in the order of A, the shorter, missing = len(B).
+// Wavelet matrix for counting cells common to two stream prefixes. In A's
+// order, store each cell's position in B or len(B) if absent. Stable bit
+// partitions and packed prefix ranks count positions below B's cutoff.
 struct Wavelet {
     swapped: bool, // the second stream is shorter and comes first here
     stride: usize,
@@ -651,8 +654,9 @@ impl VisitStreams {
         &self.grid
     }
 
-    /// None declines arithmetic outside the certificate. A quoted miss is
-    /// Some with cost None, and might itself exhaust an expansion budget.
+    /// `None` means arithmetic bounds failed: run A* on the edited grid with
+    /// the same cap. A quote with `cost: None` means disconnection, but the
+    /// search can still exhaust an expansion budget before reporting it.
     pub(super) fn quote(&self) -> Option<Quote<'_>> {
         match self.index.as_ref()? {
             Index::Narrow(index) => self.view(index, View::Narrow),
@@ -699,7 +703,7 @@ impl VisitStreams {
 }
 
 impl Quote<'_> {
-    /// One-based live rank.
+    /// Grid index of the live expansion at a one-based rank, or `None` out of range.
     pub(super) fn select(&self, rank: usize) -> Option<usize> {
         if rank == 0 || rank > self.visits {
             return None;
@@ -710,12 +714,13 @@ impl Quote<'_> {
         }
     }
 
+    /// A* checks the goal before the cap, even on the first visit with a zero cap.
     pub(super) fn exhausted(&self, cap: usize) -> bool {
         let stop = cap.max(1);
         stop < self.visits || (stop == self.visits && self.cost.is_none())
     }
 
-    /// Optional owned output.
+    /// Applies the expansion cap before reconstructing an owned path.
     pub(super) fn result(&self, cap: Option<usize>) -> SearchResult {
         if let Some(limit) = cap
             && self.exhausted(limit)
@@ -842,8 +847,8 @@ impl<W: Word> Live<'_, W> {
         let mut offer: Option<(usize, usize)> = None;
         while at != trip.start {
             g -= grid.traversal_cost(at).unwrap();
-            // The word of a tied child names its parent, usually the offer just
-            // before it. Any other offer there is no farther than the child.
+            // In preorder, the offer before a tied child is either its parent
+            // at h + 1 or in an earlier sibling's subtree at h or less.
             if let Some((i, position)) = offer
                 && let order = &self.index.sources[i].order
                 && let Some(&[before, x]) = order.get(position.wrapping_sub(1)..=position)
@@ -983,8 +988,8 @@ mod tests {
 
     #[test]
     fn a_door_beyond_the_goal_keeps_its_arithmetic_guard() {
-        // Search never expands the goal, so it reaches the door in the second
-        // grid only, after the goal and without any effect on it.
+        // Only the second grid has a route to the door avoiding the goal.
+        // It needs the toll guard even though A* stops before visiting the door.
         for (rows, guarded) in [(["1111", "###1"], false), (["1111", "1111"], true)] {
             let grid = Grid::try_from_rows(rows).unwrap();
             let trip = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));

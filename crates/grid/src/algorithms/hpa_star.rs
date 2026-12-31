@@ -94,8 +94,8 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         };
 
-        // Keep every walkable crossing. Sampling long openings loses shortest
-        // paths through warehouse aisles and across open fields.
+        // Sampling a long opening can force a detour to a retained crossing
+        // even when a straight path through the opening exists.
         for y in (0..height).step_by(self.cluster_size) {
             for x in (0..width).step_by(self.cluster_size) {
                 let right = (x + self.cluster_size).min(width);
@@ -423,7 +423,7 @@ impl PreparedGridSearch for PreparedHPAStar {
 }
 
 /// Entrance nodes with exact costs inside each cluster. Node IDs index `points`,
-/// `edges` and `crossings`; the other arrays are shared by all nodes.
+/// `edges`, `first_steps` and `crossings`.
 struct AbstractGraph {
     points: Vec<Point>,
     // Node IDs grouped by cluster, in (x, y) order within each cluster.
@@ -447,11 +447,9 @@ struct AbstractGraph {
     steps: Vec<Direction>,
 }
 
-/// Edges from one entrance to the others in its cluster, as ranges of the
-/// graph's shared arrays. Those arrays grow with the entrance pairs of each
-/// cluster, so with large clusters they can pass 2^32 entries on a grid of only
-/// 12 million cells. Keep offsets into them in `usize`. [`ensure_ids_fit`] bounds
-/// the `u32` fields.
+/// Ranges of edges from one entrance to the others in its cluster.
+/// [`ensure_ids_fit`] bounds individual IDs and costs, not the total number
+/// of entrance pairs across clusters. Shared-array offsets therefore use `usize`.
 #[derive(Clone, Copy)]
 enum LocalEdges {
     // One matrix row in `open_costs`, matching the entrances of `cluster`. All
@@ -944,8 +942,8 @@ fn abstract_search(
     )
 }
 
-/// Orders by cost alone. The push sequence decides which equal cost pops first,
-/// so reordering edges or crossings can change the returned path.
+/// Orders by cost alone. Heap ties are not stable, so changing the insertion
+/// order of edges or crossings can change the returned path.
 #[derive(PartialEq, Eq)]
 struct AbstractHeapEntry {
     index: u32,

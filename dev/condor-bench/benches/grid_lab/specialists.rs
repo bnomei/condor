@@ -1,6 +1,7 @@
-//! `just bench-grid-lab specialists`: one trip or batch per iteration.
-//! Authored inputs (including saved pins and orders) exist before the session.
-//! All assertions run before timing, including in the lane's `--test` mode.
+//! Grid routing, editing and dispatch for `just bench-grid-lab specialists`.
+//! Fixture setup (including saved pins and issued orders) and expected-result
+//! checks run outside the timed loops. `--test` runs the checks without
+//! collecting timings.
 
 use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
@@ -41,6 +42,8 @@ pub(super) fn run(c: &mut Criterion) {
     clearance::run(c);
 }
 
+// `session` builds and drops state once per timed batch. `reuse` builds once
+// outside the loop and preserves mutations, including caches, across batches.
 fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl Fn(&mut T)) {
     c.bench_function(&format!("{name}/session"), |b| {
         b.iter(|| batch(&mut build()))
@@ -49,7 +52,7 @@ fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl
     c.bench_function(&format!("{name}/reuse"), |b| b.iter(|| batch(&mut state)));
 }
 
-// Consume the price and walk the route as a caller drawing each segment would.
+// Route playback includes reading the price and every segment, not rendering.
 fn draw(price: u128, steps: &[Point]) {
     black_box(price);
     for segment in steps.windows(2) {
@@ -89,7 +92,7 @@ fn edit(grid: &mut Grid, writes: impl IntoIterator<Item = (Point, Option<NonZero
 }
 
 fn patrol(c: &mut Criterion) {
-    // Exactly three loopless routes: tied detours and a shorter, dearer road.
+    // Three loopless routes: two tied detours and a shorter, costlier road.
     let mut grid = condor::grid!["#.....#", "#.###.#", ".......", "#.###.#", "#.....#"].unwrap();
     let [start, toll, goal] = [0, 3, 6].map(|x| Point::new(x, 2));
     grid.set_traversal_cost(toll, 7).unwrap();
@@ -133,8 +136,8 @@ fn patrol(c: &mut Criterion) {
         }
     }
 
-    // Closing the junction disconnects the trip. One door on each detour
-    // merely raises its price. The toll itself belongs to no minimal cut.
+    // Closing the junction disconnects the trip. Closing one door on each
+    // detour raises its price. The toll itself belongs to no minimal cut.
     let doors = [(2, 0), (4, 4), (1, 2), (3, 2), (4, 0), (2, 4)].map(|(x, y)| Point::new(x, y));
     let find = |limit| {
         DoorCuts::find(black_box(&grid), start, goal, black_box(&doors), limit).map(Option::unwrap)
@@ -185,8 +188,8 @@ fn patrol(c: &mut Criterion) {
         assert_eq!(result, expected);
     }
 
-    // Dijkstra only prices one route. Charge each larger request for all
-    // spur searches, visits and drawn segments, not just the additional path.
+    // Dijkstra returns one route. Each Yen timing covers a fresh search for
+    // all k routes, the visit count and playback of every returned segment.
     c.bench_function("yen/dijkstra", |b| {
         b.iter(|| {
             let result = first();
@@ -205,7 +208,8 @@ fn patrol(c: &mut Criterion) {
             })
         });
     }
-    // Both sessions include setup and owned output. A retry pays for both calls.
+    // Both methods include setup and owned output. `limit-retry` includes
+    // the failed call and a fresh search with the larger limit.
     for (name, solve) in solvers {
         c.bench_function(&format!("door-cuts/{name}/session"), |b| {
             b.iter(|| solve(limit).unwrap())
@@ -247,8 +251,8 @@ fn turn_budget(c: &mut Criterion) {
         (path.cost(), bends)
     };
 
-    // RDRRU, DRRRU and RRR. A fixed bend fee cannot buy the middle walk:
-    // matching or beating the first needs >= 1, the last needs <= 1/2.
+    // DRRRU cannot minimize fare plus a fixed fee per bend: it needs a fee
+    // of at least 1 to match or beat RDRRU and at most 1/2 to match or beat RRR.
     assert_eq!(score(&grid, cheapest()), (6, 3));
     assert_eq!(build(1).unwrap_err(), TurnBudgetError::LabelLimit);
     let trip = menu();
@@ -267,8 +271,8 @@ fn turn_budget(c: &mut Criterion) {
     assert!(rebuilt.breakpoints().eq([(6, 3), (7, 0)]));
     assert_eq!(score(&edited, rebuilt.route(7).unwrap().unwrap()), (7, 0));
 
-    // A* answers only the cheapest-trip question. The menu comparisons all
-    // play owned walks, including a second visit to the same wallet.
+    // A* minimizes fare alone. The sweep queries all budgets, including
+    // repeats and one below the minimum, and traverses each returned path.
     let play =
         |trip: &TurnBudget<'_>, wallet| show(trip.route(black_box(wallet)).unwrap().as_ref());
     c.bench_function("turn-budget/astar-cheapest", |b| {
@@ -322,8 +326,8 @@ fn backup_routes(c: &mut Criterion) {
             .unwrap()
     };
 
-    // The 4-coin walk consumes both doors. Yen's next walk shares the south
-    // door. Either closure destroys the cheapest fare, not connectivity.
+    // The cost-4 walk uses both doors. Yen's next walk shares the south door.
+    // Closing either alone raises the minimum without disconnecting the grid.
     let one = cheapest();
     assert_eq!(one.cost(), 4);
     assert_eq!(checked_fare(&grid, start, goal, one.steps()), 4);
@@ -423,8 +427,8 @@ fn backup_routes(c: &mut Criterion) {
     let ferry = condor::grid!["1866", "8112", "3591"].unwrap();
     let gates = [4, 5, 6, 7, 8, 10].map(|i| ferry.point_from_index(i));
     let port = Point::new(3, 2);
-    // Filtering the cheapest uncapped pair rejects it at 24. Minimizing
-    // the worse fare instead buys the 43-coin pair when 42 suffices.
+    // The uncapped minimum includes a fare of 26. A per-route cap of 24
+    // permits a total of 42; lowering the cap to 23 raises the minimum to 43.
     let uncapped = BackupRoutes::find(&ferry, start, port, &gates)
         .unwrap()
         .unwrap();
@@ -466,8 +470,8 @@ fn backup_routes(c: &mut Criterion) {
             )
             .unwrap()
         };
-        // Positive tolls make cycles unnecessary. Enumerate every affordable
-        // simple walk once, including self-pairs for door-free walks.
+        // Positive tolls make cycles unnecessary. The baseline enumerates
+        // affordable simple walks and permits self-pairs without marked doors.
         let exhaustive = || {
             let mut cards = Vec::new();
             let cap = black_box(cap);
@@ -500,7 +504,7 @@ fn backup_routes(c: &mut Criterion) {
             }
             best
         };
-        // Ties need not pick the same walks or assign them to the same card.
+        // Tied minima need not use the same walks or return them in the same order.
         for (name, solve) in [
             ("find", &capped as &dyn Fn() -> _),
             ("all-pairs", &exhaustive),
@@ -526,7 +530,8 @@ fn backup_routes(c: &mut Criterion) {
 }
 
 fn crossings(c: &mut Criterion) {
-    // Two gates in a canal wall. A road stroke can also open a new crossing.
+    // DoorAtlas varies only the two gates. EditBand can open a third crossing.
+    // Fresh A* includes a grid clone and the requested edits for each query.
     let base = condor::grid![
         "....#....",
         ".........",
@@ -730,8 +735,8 @@ fn tolls(c: &mut Criterion) {
             .map(|p| search(&grid, p, goal).unwrap())
             .collect::<Vec<_>>()
     };
-    // Return one affected start or the repriced depot route. Compare steps,
-    // not fares: an unchanged order can still cost more. Scan every open start.
+    // The A* baseline scans all open starts even after finding a changed
+    // route. A price change alone does not invalidate the issued steps.
     let check = |old: &[Path], cell, price| {
         let edited = trial(&grid, [(cell, Some(price))]);
         let mut warning = None;
@@ -835,8 +840,8 @@ fn depot(c: &mut Criterion) {
         assert_eq!(paid, path.cost());
         assert_eq!(paid, fresh.cost());
     }
-    // All seven independent walks use the same gate. With three gates, a
-    // peak of two could carry only six orders. Check the actual loads too.
+    // Independent A* routes all use the middle gate. Seven orders across
+    // three gates require a peak load of at least three.
     let loads = gates.map(|p| {
         plan.routes
             .iter()
@@ -848,8 +853,8 @@ fn depot(c: &mut Criterion) {
     assert_eq!(plan.cut.len(), gates.len());
     assert!(gates.iter().all(|p| plan.cut.contains(p)));
 
-    // Each case draws the same batch. Only dispatch optimizes the peak and
-    // returns a cut. Session includes construction; reuse starts prepared.
+    // All cases traverse seven routes. Only dispatch optimizes peak load
+    // and returns the cut and order IDs along with the paths.
     c.bench_function("depot/fresh-astar", |b| {
         b.iter(|| {
             for &start in black_box(&orders).values() {
@@ -873,8 +878,9 @@ fn depot(c: &mut Criterion) {
 }
 
 fn repairs(c: &mut Criterion) {
-    // The discount changes the bridge's first step at the same price. Cut
-    // both exits, then restore the original map before the next iteration.
+    // The discount changes the first step without changing the fare. The
+    // timed sequence closes both exits and restores the initial grid so
+    // `reuse` starts each iteration with the same cells and costs.
     let base = condor::grid!["1112", "14#1", "12#1", "#1#1", "#111"].unwrap();
     let p = Point::new;
     let (goal, gate) = (p(1, 0), p(1, 1));
@@ -985,8 +991,8 @@ fn door_visits(c: &mut Criterion) {
         }
     }
 
-    // Consume exactly the capped answer in all three arms, including errors.
-    // A cache hit can borrow the saved walk; misses pay for a real search.
+    // Each variant applies the edits and consumes the capped result, including
+    // errors. Cached A* borrows hits by (state, cap) and searches on misses.
     let display = |result: &SearchResult| match result {
         Ok(outcome) => {
             black_box(outcome.visited_nodes());
@@ -1024,7 +1030,7 @@ fn door_visits(c: &mut Criterion) {
         },
     );
 
-    // Public A* has no rank selector. Isolate that extra work on a live quote.
+    // Visit rank is not path position. Selection excludes edits and quote creation.
     let quote = session.quote().unwrap();
     assert_eq!(quote.select(3), Some(gates[1]));
     assert!(
@@ -1054,8 +1060,8 @@ fn walks(
     })
 }
 
-// Small authored maps only. Stream simple walks in LRUD order, pruning by
-// remaining fare. Stop as soon as the caller has seen enough of the prefix.
+// The reference enumerates simple walks in LRUD order within the remaining
+// fare. A true callback result ends the search, including on a clipped count.
 fn walks_within(
     grid: &Grid,
     goal: Point,
@@ -1153,8 +1159,8 @@ fn cheapest_walks(c: &mut Criterion) {
             assert_eq!(menu.visited_nodes(), summary.visited_nodes());
         }
 
-        // Different questions, each starting cold. Only Yen fills a spare
-        // slot with a dearer route; its tie order need not match the list.
+        // Each iteration starts a new search or index build. At total + 1,
+        // only Yen returns a costlier route; its tie order may differ from the list.
         let id = format!("cheapest-walks/{case}");
         c.bench_function(&format!("{id}/dijkstra-one"), |b| {
             b.iter(|| {
@@ -1234,8 +1240,8 @@ fn exact_fares(c: &mut Criterion) {
     let mut after = before.clone();
     after.set_traversal_cost(Point::new(0, 2), 3).unwrap();
 
-    // The cheapest count misses the edit. Neither it nor a refusal can
-    // substitute for a menu. Retry with the original allowances below.
+    // The edit changes higher fare counts but not the cheapest count.
+    // Work and storage refusals are untimed; no retry is part of the query.
     for grid in [&before, &after] {
         let result = ShortestPathCount
             .count(grid, SearchRequest::new(start, goal))
@@ -1298,7 +1304,8 @@ fn route_classes(c: &mut Criterion) {
     let warehouse = condor::grid![".........", "...###..3", "........."].unwrap();
     let goal = Point::new(8, 1);
     let carts = [0, 1, 2].map(|x| Point::new(x, 1));
-    // One nearby order gives the all-starts index little chance to amortize.
+    // For one start adjacent to the goal, `session` builds the all-starts
+    // index or enumerates class representatives for that start alone.
     let yard = Grid::new(64, 64).unwrap();
     let nearby = [Point::new(7, 1)];
     for (case, grid, starts, choices) in [
@@ -1364,8 +1371,8 @@ fn route_classes(c: &mut Criterion) {
 }
 
 fn two_step_detours(c: &mut Criterion) {
-    // On a two-row strip each detour chooses exactly two columns to change
-    // rows. A tiny prefix favors stopping early over indexing the whole trip.
+    // Each detour changes rows at two distinct columns. `first` caps the
+    // list at one route but still checks for a second to detect clipping.
     for (case, width, cap) in [
         ("ferry", 3, None),
         ("canal", 12, None),
@@ -1406,8 +1413,8 @@ fn two_step_detours(c: &mut Criterion) {
         }
         assert!(index.select(count.value).unwrap().is_none());
 
-        // Play the first and last available crossings and recognize a supplied
-        // walk. The list can borrow its cached output, including on reuse.
+        // Selection traverses the first and last retained routes (one if
+        // clipped). The list borrows its routes and scans for the supplied walk.
         let ranks = if clipped { vec![0] } else { vec![0, total - 1] };
         let played = menu.last().unwrap();
         prepared(

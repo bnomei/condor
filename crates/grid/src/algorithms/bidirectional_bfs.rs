@@ -1,10 +1,7 @@
-//! Static-grid [`Pathfinder`]: bidirectional unweighted BFS.
+//! Bidirectional breadth-first search for minimum-hop cardinal paths.
 //!
-//! Each search alternates independent start and goal frontiers until they meet, then
-//! returns the usual invalid/found/no-path outcome. Cost is unit hop count and
-//! [`Grid::traversal_cost`](crate::Grid::traversal_cost) is ignored. Prefer
-//! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
-//! [`super::astar::AStar`] when cell costs vary.
+//! Like [`super::bfs::Bfs`], this ignores traversal costs. Choosing a meeting
+//! cell rather than a single goal parent can select a different shortest path.
 
 use super::bfs::{
     Parent, append_ancestors, bfs_index, bfs_stride, check_first_expansion, discover_layer,
@@ -20,9 +17,10 @@ use crate::{
 
 /// Finds a minimum-hop path by alternating whole layers from the two endpoints.
 ///
-/// The first meeting layer wins, with ties broken by the lowest row-major cell
-/// index. The search counts that entire expansion layer and tests for a meeting
-/// before checking the budget. Like [`super::bfs::Bfs`], it ignores cell costs.
+/// The first meeting layer wins, with ties broken by the lowest row-major
+/// cell index. Visits count the entire layer expanded, not the new cells it
+/// discovers. A meeting succeeds before the budget check, even if that layer
+/// takes the visit count past the expansion limit.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BidirectionalBfs;
 
@@ -163,8 +161,8 @@ impl Pathfinder for BidirectionalBfs {
 }
 
 fn meeting_point(frontier: &[usize], other_parents: &[Parent]) -> Option<usize> {
-    // An already expanded opposite node would have discovered our previous
-    // layer earlier. All meetings hit the same opposite layer and tie.
+    // An already expanded opposite cell would have reached the previous
+    // layer earlier. All meetings here therefore tie on hop count.
     frontier
         .iter()
         .copied()

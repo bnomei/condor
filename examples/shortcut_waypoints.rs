@@ -1,11 +1,11 @@
-//! Remove stops from a player's route, then try the same route after a map edit.
+//! Shorten an any-angle route by skipping waypoints without moving the remaining stops.
 
 use condor::{AnyAnglePath, Cell, Grid, Point, Point2, shortcut_waypoints};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut grid = Grid::new(3, 3)?;
     let center = Point::new(1, 1);
-    // Right, right, down, right, down, down.
+    // Waypoints are grid vertices, so (3, 3) is a valid corner of this 3×3 grid.
     let route = [(0, 0), (1, 0), (2, 0), (2, 1), (3, 1), (3, 2), (3, 3)]
         .map(|(x, y)| Point2::new(x.into(), y.into()));
 

@@ -1,4 +1,7 @@
-//! Criterion lane: static grid Pathfinder suite and hierarchical preprocess.
+//! Static grid searches on preloaded scenario packs. Each query iteration
+//! runs one search and reads the cost and visit count. On the atlas pack,
+//! `hpa-star` reuses a prepared grid; `hpa-star-preprocess` separately times
+//! building and dropping that grid with a cluster side length of 10 cells.
 
 use std::hint::black_box;
 

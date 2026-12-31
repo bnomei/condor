@@ -1,8 +1,6 @@
-//! Any-angle one-shot adapters (Theta*, Lazy Theta*, Anya).
-//!
-//! Prefer authored `PlanarX`/`PlanarY` entity fields (grid-continuous endpoints)
-//! when present; otherwise fall back to cell centers. Prepared any-angle lives
-//! under the prepared adapter (`any-angle-prepared`).
+//! One-shot Theta*, Lazy Theta*, and Anya queries in continuous grid coordinates.
+//! Registry dispatch checks the snapped cells for walkability before this adapter
+//! reads each endpoint's `PlanarX` and `PlanarY` or falls back to its cell center.
 
 use std::collections::BTreeMap;
 
@@ -17,11 +15,9 @@ use super::{
 use crate::document::ActiveSurface;
 use crate::projection::GridProjection;
 
-/// Runs a one-shot any-angle Pathfinder for each Agent→Goal on the projected grid.
-///
-/// Dispatches by descriptor id to Theta*, Lazy Theta*, or Anya. Costs are
-/// Euclidean floats; routes use planar (grid-coordinate) points. Honors
-/// expansion budget when configured.
+/// Searches each valid pair with its own expansion budget and reports Euclidean
+/// length in grid units. Assignment and search errors stay with the Agent;
+/// dispatching an unsupported descriptor aborts the batch.
 pub fn run_any_angle(
     desc: &SolverDescriptor,
     projection: &GridProjection,

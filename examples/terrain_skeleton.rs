@@ -1,4 +1,4 @@
-//! Reuse one map across trips, then open a cheaper crossing.
+//! Reuse a weighted grid view for different starts and goals, matching A* steps and costs.
 
 use condor::{AStar, Pathfinder, Point, SearchRequest, TerrainSkeleton};
 
@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Cost {} via {:?}", walk.cost(), walk.steps());
     }
 
-    // A view borrows its map. Finish using it before changing any cells.
+    // The view borrows the grid. A toll change requires a new view.
     let crossing = p(7, 2);
     map.set_traversal_cost(crossing, 1)?;
     let walk = TerrainSkeleton::new(&map)

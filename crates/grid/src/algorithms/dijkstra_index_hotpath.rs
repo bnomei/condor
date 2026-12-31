@@ -1,16 +1,7 @@
-//! Private candidate: index-native Dijkstra hotpath for weighted grids.
+//! Dijkstra candidate with reusable cost and parent tables indexed by cell.
 //!
-//! **Hypothesis:** index-native neighbor traversal and a reusable workspace can
-//! reduce exact weighted-search overhead without assuming a single frontier
-//! policy fits every workload.
-//!
-//! **Non-negotiable behavior:** preserve destination-cell traversal costs,
-//! checked accumulation, and exact path-cost parity. Reuse must not leak state
-//! between searches or silently change no-path and invalid-input behavior.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` while developing; exact
-//! parity through grid conformance. Remains private: no feature, fixture,
-//! target, or separate harness route.
+//! The heap holds row-major indices. Expansion converts each index back to
+//! a point for [`Grid::neighbors4`]; only the workspace persists across calls.
 
 #![allow(
     dead_code,
@@ -25,11 +16,10 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: index-native Dijkstra with reusable workspace.
+/// Searches by total entry cost, breaking ties by lower row-major index.
 ///
-/// Cost model matches [`super::dijkstra::Dijkstra`]: sum of entered-cell
-/// `traversal_cost` on 4-connected edges. Workspace buffers are reset on every
-/// search so sequential requests cannot leak parents, costs, or no-path state.
+/// Searches with the same cell count reuse storage. Only entries stamped
+/// for the current search contribute costs or parents.
 #[derive(Debug, Default)]
 pub struct DijkstraIndexHotpath {
     workspace: RefCell<Workspace>,
@@ -60,8 +50,7 @@ impl Workspace {
             self.stamp = 1;
             return;
         }
-        // Bump generation stamp so prior search slots become invisible without
-        // zeroing full vectors on every call.
+        // Clear old stamps before wraparound can make them current again.
         self.stamp = self.stamp.wrapping_add(1);
         if self.stamp == 0 {
             self.generation.fill(0);
@@ -318,7 +307,6 @@ mod tests {
     fn sequential_searches_do_not_leak_workspace_state() {
         let hotpath = DijkstraIndexHotpath::default();
 
-        // First search: no path (horizontal wall).
         let mut blocked = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
             blocked
@@ -333,7 +321,6 @@ mod tests {
             .expect("endpoints are walkable");
         assert!(!no_path.is_found());
 
-        // Second search reuses the same solver instance on a clear corridor.
         let open = Grid::new(5, 1).expect("grid dimensions are valid");
         let found = hotpath
             .search(
@@ -344,7 +331,6 @@ mod tests {
         assert!(found.is_found());
         assert_eq!(found.cost(), Some(4));
 
-        // Third search: different weighted map; must not inherit prior parents.
         let mut weighted = Grid::new(4, 1).expect("grid dimensions are valid");
         weighted
             .set_traversal_cost(Point::new(1, 0), 5)
@@ -369,8 +355,7 @@ mod tests {
 
     #[test]
     fn same_size_sequential_searches_use_stamp_not_resize() {
-        // All grids are 5×5 (cell_count identical) so prepare takes the stamp-bump
-        // path rather than full vector reallocation.
+        // After the first search, only the stamp separates these equal-sized maps.
         let hotpath = DijkstraIndexHotpath::default();
         let size = 5;
 
@@ -384,7 +369,6 @@ mod tests {
         assert!(first.is_found());
         let first_cost = first.cost();
 
-        // Block the previous open diagonal path with a mid wall; same size.
         let mut cut = Grid::new(size, size).expect("grid");
         for y in 0..size {
             cut.set_cell(Point::new(2, y), Cell::Blocked)
@@ -398,7 +382,6 @@ mod tests {
             "must not inherit open-field parents/costs"
         );
 
-        // Weighted detour on same size — cost must match fresh Dijkstra.
         let mut weighted = Grid::new(size, size).expect("grid");
         weighted
             .set_traversal_cost(Point::new(1, 0), 7)
@@ -411,7 +394,6 @@ mod tests {
         let baseline = Dijkstra.search(&weighted, request).expect("walkable");
         assert_eq!(third.cost(), baseline.cost());
 
-        // Re-open: still must not leak the blocked-grid no-path.
         let reopen = hotpath
             .search(
                 &open,

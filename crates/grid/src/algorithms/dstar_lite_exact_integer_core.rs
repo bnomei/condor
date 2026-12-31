@@ -1,15 +1,8 @@
-//! Private candidate: exact-integer D* Lite core for dynamic replanning.
+//! Integer LPA* repair for the private D* Lite damage-adaptive portfolio.
 //!
-//! **Hypothesis:** exact integer labels plus a generation-aware frontier can
-//! preserve restart-A* outcome and cost parity across update prefixes while
-//! avoiding unnecessary recomputation.
-//!
-//! **Non-negotiable behavior:** retain invalid-input and no-path semantics.
-//! Integer `g`/`rhs` labels replace float LPA* labels; incomplete compute never
-//! returns a soft Found. Replan before initialize matches LPA* (`not_found(0)`).
-//!
-//! **Evidence and promotion:** ordinary `replanning` target while developing;
-//! remains private beside D* Lite.
+//! Accepted edits recompute one-step costs (`rhs`) at the edited cell and
+//! its open neighbors. Repair reuses the start distances (`g`) and queue;
+//! a valid initialization resets both and advances the queue generation.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, BinaryHeap};
@@ -22,13 +15,15 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+// Saturating sums that reach this value are indistinguishable from unreachable.
 const INF: u64 = u64::MAX;
 
-/// Exact-integer LPA*/D* Lite [`GridReplanner`] candidate.
+/// Repairs four-connected routes with `u64` labels and destination-cell costs.
 ///
-/// Destination-cell `traversal_cost` on 4-connected edges; integer `g`/`rhs`
-/// labels and a generation-tagged frontier. Backing engine for the damage-adaptive
-/// portfolio; remains private beside the public D* Lite surface.
+/// Before initialization, `replan` reports `NoPath` with zero visits. After
+/// initialization it retries from scratch unless repair found a path. The
+/// retry returns its own visit count or an endpoint error. Neither attempt
+/// reconstructs a path from labels left incomplete by the iteration cap.
 pub struct DStarLiteExactIntegerCore {
     initialized: bool,
     grid: Grid,
@@ -102,6 +97,8 @@ impl DStarLiteExactIntegerCore {
         }
 
         if self.g_costs[idx] != self.rhs_costs[idx] {
+            // Edits share a generation. Within it, the pop checks the current
+            // key and consistency rather than deleting earlier entries here.
             self.queue.push(PriorityEntry {
                 point: p,
                 key: self.calculate_key(p),

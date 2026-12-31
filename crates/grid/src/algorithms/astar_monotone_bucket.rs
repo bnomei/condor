@@ -1,23 +1,9 @@
-//! Private candidate: monotone-bucket A* for static unweighted grids.
+//! A* candidate with a FIFO bucket for each integer estimate `f = g + h`.
 //!
-//! **Hypothesis:** a bounded, monotone `f`-cost bucket frontier can reduce
-//! priority-queue overhead on four-connected unit-cost grids without changing
-//! canonical A* results.
-//!
-//! **Non-negotiable behavior:** preserve the established A* path-cost, no-path,
-//! invalid-input, and deterministic tie behavior. Bucket rollover and stale
-//! entries must not alter when a goal is settled or make a bounded frontier an
-//! implicit approximation mode.
-//!
-//! **Failure memory:** an indexed decrease-key A* previously regressed the
-//! fast static scenarios. Do not promote a more elaborate frontier merely by
-//! reducing duplicate entries; compare complete end-to-end work against the
-//! existing A* baseline.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route for development;
-//! promotion still needs `just test-grid-conformance` and end-to-end evidence
-//! through `just bench-grid-core`. Remains private: no feature, fixture, target,
-//! or separate harness route.
+//! A cardinal step costs at least one and lowers Manhattan distance by at
+//! most one, so estimates never decrease along a path. The dense bucket
+//! table grows to `f + 1` even on weighted grids. Large estimates can exhaust
+//! memory, and a saturated estimate has no representable table length.
 
 use std::collections::VecDeque;
 
@@ -28,11 +14,8 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`] candidate: unit-cost monotone-bucket A*.
-///
-/// Cost model matches [`super::astar::AStar`]: sum of entered-cell
-/// `traversal_cost` on 4-connected edges with Manhattan heuristic. The open
-/// set is a rising `f`-bucket list instead of a binary heap.
+/// Uses the entry costs of [`super::astar::AStar`] but visits equal estimates
+/// in insertion order, so tied paths and visit counts can differ.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AStarMonotoneBucket;
 
@@ -71,7 +54,6 @@ impl Pathfinder for AStarMonotoneBucket {
         }
 
         let initial_h = manhattan_distance(request.start, request.goal);
-        // Buckets keyed by f = g + h. Monotone extraction walks min_f upward.
         let mut buckets: Vec<VecDeque<(usize, usize)>> = Vec::new();
         let mut min_f = initial_h;
         ensure_bucket(&mut buckets, initial_h);
@@ -95,14 +77,13 @@ impl Pathfinder for AStarMonotoneBucket {
                 continue;
             };
 
-            // Stale bucket entry after a better path was found.
+            // An improvement leaves the older entry in its bucket, uncharged.
             if best_costs[current_index] != Some(cost_so_far) {
                 continue;
             }
 
             visited_nodes += 1;
-            // Goal settlement precedes budget: BudgetWatch must not reject an
-            // accepted goal expansion (matches A*/Dijkstra/Bfs family order).
+            // The goal succeeds on the last allowed visit.
             if current_index == goal_index {
                 return crate::search::found(
                     reconstruct_path(grid, &parents, start_index, goal_index, cost_so_far),
@@ -260,8 +241,6 @@ mod tests {
 
     #[test]
     fn goal_settlement_on_expansion_limit_is_found_not_budget() {
-        // Unit-cost corridor length 3: start, mid, goal. Goal is first settled
-        // on expansion N when limit is N — must be Found, not BudgetExhausted.
         let grid = Grid::new(3, 1).expect("grid dimensions are valid");
         let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0))
             .with_budget(SearchBudget::max_expansions(3));

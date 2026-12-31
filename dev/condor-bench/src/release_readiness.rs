@@ -1,12 +1,8 @@
-//! Final pre-release summary over the landed public-readiness packet set.
+//! Release checklist for public APIs, examples, and benchmark catalogs.
 //!
-//! **Release readiness** snapshot: which public-readiness gates have landed
-//! (surface audit, API curation, quickstart, scorecard, stability matrix) and
-//! which remain a **manual checklist** before declaring a release.
-//!
-//! Does not automate publishing, version bumps, or crates.io upload. Each gate
-//! points at a doc path, optional artifact, and validation command so humans
-//! and capture tooling can re-prove the gate exists.
+//! Gate statuses are recorded in source. Reading or exporting the checklist
+//! neither runs the validation commands nor checks the referenced files.
+//! A completed gate is not a test result for the current checkout.
 //!
 //! # Examples
 //!
@@ -24,14 +20,15 @@ use serde::Serialize;
 /// Status for a gate in the release-readiness snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum ReleaseGateStatus {
-    /// The underlying public-readiness packet has landed.
+    /// The catalog lists the deliverable as complete.
     Complete,
-    /// The packet exists, but the final release action is still manual.
+    /// The release action requires manual review.
     ManualChecklist,
 }
 
 impl ReleaseGateStatus {
-    /// Returns the stable export label for this gate status.
+    /// Kebab-case display label. Direct Serde serialization of the checklist
+    /// uses the Rust variant name.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -52,7 +49,7 @@ pub struct ReleaseReadinessGate {
     pub doc_path: &'static str,
     /// Logical generated-evidence identifier, if the gate exports one.
     pub evidence_id: Option<&'static str>,
-    /// Validation command that proves the gate exists.
+    /// Suggested command to exercise the gate or regenerate its evidence.
     pub validation: &'static str,
     /// Optional note clarifying what the gate represents.
     pub note: Option<&'static str>,
@@ -113,7 +110,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
     },
 ];
 
-/// Static release-readiness snapshot over the public-readiness branch.
+/// Gates and validation references exported by `capture_release_readiness`.
 ///
 /// # Examples
 ///

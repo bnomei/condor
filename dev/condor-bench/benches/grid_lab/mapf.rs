@@ -1,5 +1,7 @@
-//! Match interchangeable goals, schedule dated bays, find a spawn time
-//! around fixed traffic, or change the fewest orders after a closure.
+//! Multi-agent goal assignment, bay deadlines, departures and rerouting.
+//! `mapf-assignment` times matching and reading the selected goals, without
+//! planning. `mapf-starter` times planning, validation and plan traversal;
+//! all but `named` also assign goals and update the orders each iteration.
 
 use std::hint::black_box;
 
@@ -30,7 +32,8 @@ pub(super) fn run(c: &mut Criterion) {
             .unwrap()
             .problem;
         let grid = &named.grid;
-        // The two-permutation shortcut is exact only on open rectangles.
+        // With two agents and no obstacles, Manhattan distances suffice to
+        // score both assignments independently of scheduling conflicts.
         assert_eq!(named.agents.len(), 2);
         assert!(
             (0..grid.width())
@@ -56,7 +59,7 @@ pub(super) fn run(c: &mut Criterion) {
         let planner = MapfStarterPlanner::new(3);
         let result = planner.plan(named);
         if case == "swap" {
-            // A failed named order is a control, never a competing answer.
+            // The unsolved fixed assignment is a control, not a timed plan.
             assert!(!result.is_solved());
         } else {
             let report = named.validate_plan(result.solved_plan().unwrap());
@@ -89,8 +92,7 @@ pub(super) fn run(c: &mut Criterion) {
                 })
             });
 
-            // The dispatcher explicitly permits new goals. Keep the original
-            // problem and its agent identities untouched. Reuse order storage.
+            // Reassignment preserves agent IDs. Cloning the problem is untimed.
             let mut order = named.clone();
             let mut dispatch = || {
                 for (agent, index) in order.agents.iter_mut().zip(solve().goal_of) {
@@ -110,8 +112,8 @@ pub(super) fn run(c: &mut Criterion) {
         }
     }
 
-    // More couriers, without an exponential reference search. Each must
-    // move 15 cells east, so no minimum plan can change rows or arrive sooner.
+    // Each courier must move 15 cells east. A 240-move plan cannot change
+    // rows, and no courier can park before tick 15.
     let grid = Grid::new(16, 16).unwrap();
     let starts = std::array::from_fn::<_, 16, _>(|y| Point::new(0, y));
     let bays = starts.map(|p| Point::new(15, p.y));
@@ -158,8 +160,9 @@ fn play(plan: &MapfPlan) {
     }
 }
 
-// A first answer, a complete editing session, already-prepared edits, and
-// the same edits with fresh setup each time. All consume full owned answers.
+// `first` includes setup and one deadline edit. Across all edits, `session`
+// builds once, `reuse` skips setup, and `rebuild` builds for every edit.
+// Each query returns an owned plan and visits every scheduled position.
 fn sessions<T, const N: usize>(
     c: &mut Criterion,
     name: &str,
@@ -218,8 +221,8 @@ fn dated_pair(c: &mut Criterion, grid: &Grid, starts: [Point; 2], bays: [Point; 
     });
 }
 
-// Independent tiny alternative: generate every shortest row with waits,
-// then keep compatible pairs and score the final occupants after each edit.
+// The list baseline stores compatible pairs of shortest walks with waits.
+// Each deadline edit scores those pairs by the number of delayed bays.
 struct Choice {
     rows: [[Point; 4]; 2],
     parked: [usize; 2],

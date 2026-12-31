@@ -1,9 +1,8 @@
-//! Flat/cone interval successors, turn roots, goal candidates, and dominance.
+//! Interval expansion for [`super::Anya::inspect`].
 //!
-//! Expansion side effects land in [`SuccessorContext`]: arena allocation, dominance
-//! map updates, diagnostics, incumbent goal connection, and pending heap pushes.
-//! Successor completeness for the interval candidate is still under evaluation
-//! (see private [`super::row_interval`] stub).
+//! Projections preserve the root and its cost. A visible turn starts a flat
+//! span with a new root. Goal probes record the cheapest connection seen so
+//! far, not a certificate that every legal turn was explored.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -27,7 +26,8 @@ struct IntervalSpan {
     right: f64,
 }
 
-/// Closed-set key for interval states: same root/row/kind/span collapses duplicates.
+/// Dominance compares rounded root coordinates but uses the exact `f64` bits
+/// of both span endpoints, unlike the rounded heap tie-breakers.
 #[derive(Clone, Hash, PartialEq, Eq)]
 pub(crate) struct DominanceKey {
     row: i32,
@@ -38,20 +38,14 @@ pub(crate) struct DominanceKey {
     right: u64,
 }
 
-/// The terminal edge that produced the incumbent goal cost.
-///
-/// Keeping this is essential: re-deriving a convenient interval probe during
-/// reconstruction can produce a different path from the one whose cost won.
+/// The winning state and optional probe needed to reproduce its goal cost.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct GoalConnection {
     pub terminal_state: StateId,
     pub via: Option<Point2>,
 }
 
-/// Mutable workspace shared while expanding one interval state.
-///
-/// Owns the open-list side effects of expansion: arena allocation, dominance map
-/// updates, diagnostics, incumbent goal connection, and pending heap pushes.
+/// Borrows the inspection state and buffers heap entries for one expansion.
 pub struct SuccessorContext<'a> {
     pub grid: &'a Grid,
     pub runs: &'a RowRunIndex,
@@ -65,8 +59,6 @@ pub struct SuccessorContext<'a> {
 }
 
 /// Expands one interval: goal probes, adjacent-row projections, and turn roots.
-///
-/// Side effects land in `ctx` (diagnostics, heap, dominance map, goal incumbent).
 pub fn expand_state(ctx: &mut SuccessorContext<'_>, state_id: StateId, state: IntervalState) {
     ctx.diagnostics.expanded += 1;
     try_goal_on_interval(ctx, state_id, &state);
@@ -214,9 +206,9 @@ fn emit_turn_successors(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TurnSpanMode {
-    /// Clip to the projected cone interval on the target row.
+    /// Consider visible corners across the target row, even beyond the cone.
     Projected,
-    /// Walk along the row from the corner using segment legality.
+    /// Clip the new flat span to the parent's interval on the same row.
     Horizontal,
 }
 
@@ -313,9 +305,8 @@ fn intersect_spans(a0: f64, a1: f64, b0: f64, b1: f64) -> Option<IntervalSpan> {
     Some(IntervalSpan { left, right })
 }
 
-/// Inserts a candidate interval if it improves the dominance map, then heaps it.
-///
-/// Dominated or non-finite candidates update diagnostics only and are discarded.
+/// Queues a finite-priority interval only if its root cost improves the
+/// previous value for this key by more than `1e-12`, or the key is new.
 pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, state: IntervalState) {
     ctx.diagnostics.generated += 1;
     if !state.root_g.is_finite() || state.right + 1e-12 < state.left {
@@ -365,7 +356,7 @@ pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, stat
         .push(heap_entry_for(state_id, &state, key_f));
 }
 
-/// Root flat interval covering the open run that contains the start vertex.
+/// Initial flat span covering the start vertex's horizontal visibility run.
 pub fn initial_state(start: Point2, run: RowRun) -> IntervalState {
     IntervalState {
         row: start.y.round() as i32,

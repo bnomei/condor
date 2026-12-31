@@ -1,15 +1,12 @@
-//! Keyboard navigation state over a frozen [`CondorLabModel`] snapshot.
-//!
-//! Pure selection indices for the Condor Lab TUI (and any host that wants the
-//! same focus model). Does not mutate catalog sources or touch the filesystem.
-//! Keep I/O and terminal ownership in [`crate::tui`].
+//! Section and row navigation independent of terminal input and rendering.
 
 use super::{CondorLabDetail, CondorLabModel, CondorLabRow, CondorLabSection};
 
-/// Pure selection/navigation state over a [`CondorLabModel`].
+/// Owns the read-only catalog snapshot and its current selection.
 ///
-/// Holds section/row indices only; does not mutate the underlying model or
-/// touch the filesystem.
+/// Navigation stops at the ends of each list. Changing sections preserves
+/// the row index when possible and clamps it to the last row otherwise.
+/// An empty section has index zero for the row but no selected row or detail.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabApp {
     model: CondorLabModel,
@@ -18,7 +15,7 @@ pub struct CondorLabApp {
 }
 
 impl CondorLabApp {
-    /// Creates app state with the first available row selected.
+    /// Starts at row zero of the first section.
     #[must_use]
     pub fn new(model: CondorLabModel) -> Self {
         Self {
@@ -65,7 +62,7 @@ impl CondorLabApp {
         self.selected_row().map(CondorLabRow::detail)
     }
 
-    /// Moves selection to the previous non-empty section, clamping the row.
+    /// Moves to the preceding section, if any.
     pub fn move_previous_section(&mut self) {
         if self.selected_section > 0 {
             self.selected_section -= 1;
@@ -73,7 +70,7 @@ impl CondorLabApp {
         }
     }
 
-    /// Moves selection to the next non-empty section, clamping the row.
+    /// Moves to the following section, if any.
     pub fn move_next_section(&mut self) {
         if self.selected_section + 1 < self.model.sections().len() {
             self.selected_section += 1;

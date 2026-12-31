@@ -1,24 +1,14 @@
-//! Continuous polygonal path types and the [`PolygonPathfinder`] search trait.
+//! Online polygonal searches and the polyline results shared with prepared maps.
 //!
-//! Online exact solvers in this owner crate (visibility graph, TFS) share one
-//! contract: free-space geometry in a [`PolygonScene`], Euclidean polyline
-//! cost on [`PolygonPath`], and [`SearchOutcome`] found/no-path with
-//! [`PolygonSearchStats`]. Invalid free-space endpoints are
-//! [`PolygonSearchError`] (`Err`); unreachable but valid endpoints are
-//! `Ok(NoPath)`. Scene geometry validation
-//! ([`PolygonValidationError`](crate::polygonal::PolygonValidationError)) is a
-//! separate static/prep surface—not returned from `search` directly.
-//!
-//! # Prepared alternative
-//!
-//! Source-rooted repeated queries use prepared maps in
-//! [`crate::shortest_path_map`], not this trait.
+//! [`PolygonPathfinder`] takes a start and goal per request. For a fixed
+//! source, [`crate::shortest_path_map`] reuses the same [`PolygonSearchResult`]
+//! but validates the scene and source during preprocessing.
 
 use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
 use condor_core::{BudgetExhausted, SearchOutcome, SearchPathCost, SearchVisitStats};
 use std::{error::Error, fmt};
 
-/// Polygon path construction failed (empty polyline or invariant violation).
+/// Failure to construct a non-empty [`PolygonPath`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolygonPathBuildError {
@@ -27,7 +17,10 @@ pub enum PolygonPathBuildError {
     Empty,
 }
 
-/// Non-empty free-space polyline in scene coordinates with Euclidean cost.
+/// Non-empty polyline in scene coordinates with a stored cost.
+///
+/// Solvers use Euclidean segment lengths. Neither constructor checks the
+/// points or segments against a scene.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonPath {
     points: Vec<Point2>,
@@ -51,7 +44,7 @@ impl PolygonPath {
         Ok(Self { points, cost })
     }
 
-    /// Builds a path with an explicit cost (callers must ensure consistency with the polyline).
+    /// Stores the supplied cost without checking it against the polyline.
     ///
     /// # Errors
     ///
@@ -66,7 +59,7 @@ impl PolygonPath {
         Ok(Self { points, cost })
     }
 
-    /// Ordered free-space vertices from start through goal (inclusive).
+    /// Vertices in travel order, including both ends of the polyline.
     #[must_use]
     pub fn points(&self) -> &[Point2] {
         &self.points
@@ -117,33 +110,32 @@ impl PolygonPath {
     }
 }
 
-/// Work counters for polygonal search (typically expanded graph vertices).
+/// Solver-specific work counts for a completed search.
 ///
-/// Visibility search counts settled vertices. Fracture search counts candidate
-/// pops and any vertices settled during the proof. Compare within one solver.
+/// Visibility search counts settled nodes. Fracture search counts candidate
+/// pops plus nodes settled during the visibility search. A prepared map counts
+/// nodes in the terminal scan, including those skipped before visibility testing.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PolygonSearchStats {
-    /// Algorithm-defined visit / expansion count for this search (lane-specific).
+    /// A one-point result or a direct fracture-search shortcut counts as one visit.
     pub visited_nodes: usize,
 }
 
-/// Request rejected before search, or budget hard stop mid-search.
+/// Endpoint rejection or budget exhaustion, distinct from [`SearchOutcome::NoPath`].
 ///
-/// Pathfinder-level endpoint errors and [`Self::BudgetExhausted`]. Unreachable but
-/// walkable endpoints produce [`SearchOutcome::NoPath`], not these variants. Static
-/// scene defects use [`PolygonValidationError`](crate::polygonal::PolygonValidationError)
-/// on `validate*` / preprocess paths instead.
+/// For a diagnosis of invalid scene geometry, use [`PolygonScene::validate`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PolygonSearchError {
     /// Start fails [`PolygonScene::is_walkable`].
     InvalidStart {
-        /// Off-free-space start that was rejected.
+        /// Rejected start in scene coordinates.
         point: Point2,
     },
-    /// Goal fails [`PolygonScene::is_walkable`].
+    /// Goal fails [`PolygonScene::is_walkable`]. Prepared maps also reject
+    /// sealed goals when checking traversability.
     InvalidGoal {
-        /// Off-free-space goal that was rejected.
+        /// Rejected goal in scene coordinates.
         point: Point2,
     },
     /// Caller search budget was exhausted before found/no-path completed.
@@ -162,14 +154,10 @@ impl fmt::Display for PolygonSearchError {
 
 impl Error for PolygonSearchError {}
 
-/// Polygonal search return type: validation / budget `Err`, or found/no-path with stats.
-///
-/// `Ok(Found)` and `Ok(NoPath)` are completed searches; `Err` is not a proof of
-/// unreachability (invalid endpoints or exhausted [`condor_core::SearchBudget`]).
+/// Found or no-path outcome with visit counts, or a [`PolygonSearchError`].
 pub type PolygonSearchResult =
     Result<SearchOutcome<PolygonPath, PolygonSearchStats>, PolygonSearchError>;
 
-/// Builds `Ok(Found)` with the given polyline and expansion stats.
 pub(crate) const fn found(path: PolygonPath, visited_nodes: usize) -> PolygonSearchResult {
     Ok(SearchOutcome::found(
         path,
@@ -177,7 +165,6 @@ pub(crate) const fn found(path: PolygonPath, visited_nodes: usize) -> PolygonSea
     ))
 }
 
-/// Builds `Ok(NoPath)` with expansion stats after exhaustive free-space search.
 pub(crate) const fn not_found(visited_nodes: usize) -> PolygonSearchResult {
     Ok(SearchOutcome::no_path(PolygonSearchStats { visited_nodes }))
 }
@@ -196,25 +183,21 @@ impl SearchVisitStats for PolygonSearchStats {
     }
 }
 
-/// Online exact pathfinder over a static polygonal obstacle scene.
+/// Searches a static polygon scene for a Euclidean route between two points.
 ///
-/// Pair-search surface for one start–goal query. Implementations reject
-/// endpoints that fail [`PolygonScene::is_walkable`] with [`PolygonSearchError`],
-/// honor optional [`condor_core::SearchBudget`] on the request, and otherwise return
-/// found/no-path with Euclidean polyline cost. Endpoints that pass the looser
-/// walkability check but fail full [`PolygonScene::validate`] (for example sealed
-/// boundary) typically yield `Ok(NoPath)` rather than `Err`—match the baseline
-/// solvers when implementing. For many goals from one fixed source, use
-/// [`crate::shortest_path_map`] instead of this online trait.
+/// The built-in online solvers check [`PolygonScene::is_walkable`] first.
+/// If both points pass but static validation fails or an endpoint touches a
+/// sealed edge, they return `NoPath` with zero visits. Call
+/// [`PolygonScene::validate`] first to distinguish invalid input from an
+/// unreachable goal.
 pub trait PolygonPathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
-    /// Runs one search on `scene` for `request`.
+    /// Returns a non-empty path or [`SearchOutcome::NoPath`].
     ///
-    /// Returns `Err` for non-walkable endpoints or exhausted budgets, `Ok(NoPath)`
-    /// when no free-space route exists (including some sealed-endpoint cases after
-    /// validation), and `Ok(Found)` with a non-empty polyline when a route is found.
+    /// The built-in solvers check budgets during expansion, not during scene
+    /// validation. A goal settled at the expansion limit counts as found.
     ///
     /// # Errors
     ///

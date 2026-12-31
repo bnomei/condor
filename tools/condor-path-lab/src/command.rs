@@ -1,27 +1,23 @@
-//! Colon-command parsing for Path Lab (`:w`, `:reroll-goals`, …).
-//!
-//! Turns a raw command-line buffer into a typed `Command` for the app mode
-//! machine. Commands mutate the session or document only through the app layer;
-//! this module stays pure parse → enum with no filesystem side effects.
+//! Parses TUI colon commands. [`crate::App::execute_command_text`] applies them.
 
 /// Parsed colon-command after optional leading `:` is stripped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    /// Persist dirty document buffers (`:w` / `:write` / `:save`).
+    /// Save the dirty project or external level (`:w` / `:write` / `:save`).
     Write,
-    /// Request TUI exit without an implied save (`:q` / `:quit`).
+    /// Request exit only if the document is clean (`:q` / `:quit`).
     Quit,
-    /// Save then quit (`:wq` / `:x`).
+    /// Quit only after a successful save (`:wq` / `:x`).
     WriteQuit,
-    /// Discard dirty buffers and reload (`:e!` / `:discard`).
+    /// Reload the dirty file and clear patch history (`:e!` / `:discard`).
     Discard,
-    /// Reroll Agent→Goal assignment seed for the active level.
+    /// Advance the session seed and refresh the active level's assignments.
     RerollGoals,
-    /// Suspend the TUI and open the active LDtk project in the configured editor.
+    /// Request an external editor for the file that owns the active level.
     ExternalEdit,
     /// Session-only identifier or solver-setting update: `:set <name> <value>`.
     Set { name: String, value: String },
-    /// Single-trip grid proposal or saved pin operation.
+    /// Preview request or session pin operation, parsed by the preview handler.
     Preview(String),
     /// Show the in-TUI help overlay.
     Help,
@@ -31,7 +27,8 @@ pub enum Command {
 
 /// Parses a colon-command line into a [`Command`].
 ///
-/// Leading `:` is optional. Unrecognized input becomes [`Command::Unknown`].
+/// The leading `:` is optional. `:set` keeps the rest of the line after the
+/// name as one value. Unrecognized input becomes [`Command::Unknown`].
 pub fn parse_command(input: &str) -> Command {
     let trimmed = input.trim().trim_start_matches(':').trim();
     match trimmed {

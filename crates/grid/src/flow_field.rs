@@ -1,4 +1,4 @@
-//! Same-goal flow field for amortizing many independent 4-connected paths.
+//! Unit-cost flow field for independent four-way routes to one goal.
 //!
 //! [`FlowFieldBuilder::preprocess`] computes shortest-hop distances and directions
 //! once per goal. [`PreparedFlowField::sample_path`] follows those directions
@@ -48,7 +48,7 @@ impl FlowDirection {
 ///
 /// Manhattan distances on open grids and reverse BFS around obstacles use the
 /// same tie rule: choose the first descending neighbor in left, right, up,
-/// down order from the sampled cell.
+/// down order from the sampled cell. Tied paths can differ from [`crate::AStar`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FlowFieldBuilder;
 
@@ -59,7 +59,10 @@ impl FlowFieldBuilder {
         Self
     }
 
-    /// Preprocess a static grid for many agents sharing `goal`.
+    /// Snapshots the grid and computes shortest-hop distances to `goal`.
+    ///
+    /// Reachable distances must be below `u32::MAX`, which marks unreachable
+    /// cells. Preprocessing does not check this distance bound.
     ///
     /// # Errors
     ///
@@ -230,7 +233,8 @@ impl PreparedFlowField {
         self.grid.height()
     }
 
-    /// Distance-to-goal in grid steps, if the cell can reach the goal.
+    /// Shortest distance in steps, zero at the goal. Returns `None` for
+    /// blocked, out-of-bounds or unreachable cells.
     #[must_use]
     pub fn integration_at(&self, point: Point) -> Option<u32> {
         let index = self.grid.index_of(point)?;

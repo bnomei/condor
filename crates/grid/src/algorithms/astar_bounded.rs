@@ -1,17 +1,8 @@
-//! Private candidate: bounded-escape A* for the static-grid family.
+//! Bounded A* candidate with a second search from the start.
 //!
-//! **Hypothesis:** a deterministic expansion budget with a broad-frontier escape
-//! can improve bounded work without changing the canonical A* answer.
-//!
-//! **Non-negotiable behavior:** retain four-way shortest-path and `NoPath`
-//! semantics, deterministic behavior where the existing contract requires it,
-//! and an exact fallback handoff. The bounded phase must never be reported as a
-//! complete result merely because its budget is exhausted.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` while developing; exact
-//! parity through grid conformance; performance evidence must include the
-//! escape/fallback work. Remains private: no feature, fixture, target, or
-//! separate harness route.
+//! If the first phase hits its local cap or empties its frontier, the second
+//! starts with fresh tables and no local cap. Both phases charge the same
+//! caller budget, including repeat visits.
 
 #![allow(
     dead_code,
@@ -27,17 +18,13 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Deterministic expansion cap for the bounded phase only.
-///
-/// Exhausting this cap is **not** a search outcome: control falls through to
-/// an exact A* handoff. Only the caller [`crate::SearchBudget`] may produce
-/// [`crate::GridSearchError::BudgetExhausted`].
+/// The last permitted visit can settle the goal but cannot expand its neighbors.
 const BOUNDED_PHASE_EXPANSIONS: usize = 8;
 
-/// Online [`Pathfinder`] candidate: expansion-budgeted A* with exact fallback.
+/// Searches by entry cost plus Manhattan distance in both phases.
 ///
-/// Cost model matches [`super::astar::AStar`]. Bounded-phase exhaustion alone
-/// never yields Found/NoPath; the exact handoff completes the proof.
+/// Equal estimates favor lower cost so far, then lower row-major index.
+/// This can select a different minimum-cost path than [`super::astar::AStar`].
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AStarBounded;
 
@@ -77,7 +64,6 @@ impl Pathfinder for AStarBounded {
 
         let watch = BudgetWatch::start(request.budget);
 
-        // Phase 1: bounded A*. Local expansion cap is not a terminal outcome.
         match run_astar_phase(
             grid,
             request,
@@ -92,7 +78,6 @@ impl Pathfinder for AStarBounded {
                 visited_nodes,
             } => crate::search::found(path, visited_nodes),
             PhaseOutcome::Continue { visited_nodes } => {
-                // Phase 2: exact fallback — full A* with caller budget only.
                 match run_astar_phase(
                     grid,
                     request,
@@ -113,7 +98,6 @@ impl Pathfinder for AStarBounded {
                 }
             }
             PhaseOutcome::ExhaustedLocal { visited_nodes } => {
-                // Local phase cap: always hand off to exact A* (never terminal).
                 match run_astar_phase(
                     grid,
                     request,
@@ -146,7 +130,7 @@ enum PhaseOutcome {
     ExhaustedLocal {
         visited_nodes: usize,
     },
-    /// Open set emptied without finding the goal (exact phase no-path).
+    /// The frontier emptied. Only the second phase reports this as `NoPath`.
     Continue {
         visited_nodes: usize,
     },
@@ -187,7 +171,7 @@ fn run_astar_phase(
             });
         }
 
-        // Caller budget owns BudgetExhausted; check before local phase cap.
+        // A binding caller budget takes precedence over a local restart.
         if let Err(reason) = watch.check(total_visited) {
             return Err(crate::search::budget_error(reason));
         }
@@ -195,7 +179,6 @@ fn run_astar_phase(
         if let Some(cap) = local_expansion_cap
             && visited_nodes >= cap
         {
-            // Bounded phase exhaust: hand off; never Found/NoPath here.
             return Ok(PhaseOutcome::ExhaustedLocal {
                 visited_nodes: total_visited,
             });
@@ -367,8 +350,6 @@ mod tests {
 
     #[test]
     fn bounded_phase_budget_exhaustion_is_not_complete_without_fallback() {
-        // Long corridor: bounded phase alone cannot finish within its local cap,
-        // but exact fallback must still find the A*-optimal path.
         let grid = Grid::new(40, 1).expect("grid dimensions are valid");
         let request = SearchRequest::new(Point::new(0, 0), Point::new(39, 0));
 
@@ -390,8 +371,6 @@ mod tests {
 
     #[test]
     fn local_phase_cap_alone_never_returns_err_or_no_path() {
-        // Unlimited caller budget + path needing more than BOUNDED_PHASE_EXPANSIONS
-        // expansions: must Found, never BudgetExhausted or NoPath from local cap.
         let grid = Grid::new(40, 1).expect("grid dimensions are valid");
         let request = SearchRequest::new(Point::new(0, 0), Point::new(39, 0));
         let result = AStarBounded

@@ -1,4 +1,4 @@
-//! Small caller-owned any-angle grid search.
+//! Use Anya to route between grid vertices at any angle rather than in cell steps.
 
 use condor::{AnyAnglePathfinder, AnyAngleSearchRequest, Anya, Grid, Point2};
 

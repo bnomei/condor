@@ -1,8 +1,5 @@
-//! Navmesh **conformance**: starter fixtures, prepared runtime, dynamic portal updates.
-//!
-//! Correctness and practical productization checks on harness-owned navmesh packs
-//! (static mesh, prepared query, rebuild/update traces, optional Polyanya). Exact
-//! oracle differentials that need independent witnesses live in `navmesh_oracles`.
+//! Starter fixtures check navmesh connectivity, prepared queries and Polyanya paths.
+//! Update traces compare raw and rebuilt snapshots after cell and portal toggles.
 
 #[path = "navmesh_conformance/dynamic_rebuild.rs"]
 mod dynamic_rebuild;

@@ -1,11 +1,9 @@
-//! **Product surface** contracts: portfolio export, stability, release readiness.
-//!
-//! Bench-owned productization gates for public-surface audit, consumer-surface
-//! index, solver-portfolio catalog export, stability matrix, and evidence-output
-//! round-trips. Complements root `product_surface` consumer-facade tests; does
-//! not run domain solvers as a correctness corpus.
-
 #![allow(clippy::duplicate_mod)]
+
+//! Checks the public API inventory, stability labels, and release readiness metadata.
+//!
+//! The consumer index and solver portfolio tests run Cargo examples to write
+//! temporary JSON exports. Catalog rows keep logical evidence IDs, not output paths.
 
 #[path = "product_surface/consumer_surface_index.rs"]
 mod consumer_surface_index;

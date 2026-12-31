@@ -1,8 +1,10 @@
-//! Private grid_preprocessing candidate: one immutable, positive four-way map,
-//! one landmark, arbitrary trips. Return a cheapest representable walk, not A*
-//! ties, visits or budgets. Drop and rebuild on any edit. Before promotion,
-//! replay `just test-grid-lib floor_landmark` and compare full sessions against
-//! two directed landmarks and compact A* on real maps, including cold frames.
+//! Private single-landmark index for repeated weighted four-way searches.
+//!
+//! The merge tree supplies a cost bound, not a route. A query returns the
+//! landmark tree path only if both branches meet at the required floor;
+//! otherwise the bound guides A*. If both endpoints lie outside the landmark
+//! component, `AStarMemory` searches without that bound.
+//! Unit tests for this `grid_preprocessing` candidate: `just test-grid-lib floor_landmark`.
 
 use std::{
     cmp::Reverse,
@@ -14,6 +16,7 @@ use std::{
 use super::{astar_memory::AStarMemory, jps_cardinal::manhattan_distance};
 use crate::{Cell, Grid, GridSearchError, Path, Pathfinder, Point, SearchOutcome, SearchRequest};
 
+/// Borrows one unchanged grid. Rebuild after editing walkability or entry costs.
 pub(super) struct FloorLandmark<'a> {
     grid: &'a Grid,
     index: Index,
@@ -25,7 +28,7 @@ enum Index {
     Narrow(Tables<u32, u32>),
     /// The same bound with 64-bit sums.
     Long(Tables<u64, usize>),
-    /// Grid owns a Vec<usize> of tolls. Even on 64-bit, n < 2^60, so a simple
+    /// Grid owns a `Vec<usize>` of tolls. Even on 64-bit, n < 2^60, so a simple
     /// path, two potentials plus an entry, and g + h all fit below `FAR`.
     Wide(Tables<u128, usize>),
 }
@@ -55,8 +58,7 @@ macro_rules! word {
 }
 word!(u32 u64 usize u128);
 
-/// A sum of tolls with its heap entries, compared without branches when they
-/// fit one integer.
+/// Cost and priority encodings for landmark construction and guided search.
 trait Sum: Word {
     /// Least A first, then least cell.
     type Entry: Ord;
@@ -118,8 +120,8 @@ struct Tables<T, I> {
     /// in the basin's best edge and never crosses a lower floor on the way.
     exit: Vec<T>,
     basin: Vec<I>,
-    /// Compressed Kruskal merge tree of the basins, NOT physical steps. Each
-    /// losing representative records the floor at that merge and its parent.
+    /// Kruskal merge tree of the basins, distinct from the physical steps in
+    /// `ways`. Each losing representative records the merge floor and its parent.
     up: Vec<(T, I)>,
 }
 
@@ -153,8 +155,8 @@ fn each_way(u: usize, ways: u8, width: usize, mut visit: impl FnMut(u8, usize)) 
     }
 }
 
-/// The ways of a walk whose length is not known yet. The first 256 stay on the
-/// stack, so most paths ask the heap once, for exactly their points.
+/// Buffers directions until the path length is known. Only steps beyond the
+/// first 256 need a separate allocation.
 struct Trail {
     near: [u8; 256],
     far: Vec<u8>,
@@ -243,8 +245,7 @@ fn tolls(grid: &Grid) -> (usize, u128) {
 
 /// Waiting cells, cheapest A first. Cells of equal A come in any order.
 trait Queue<T, I> {
-    /// Takes `v` if it is new. Half of the offers are not, in no order a branch
-    /// could learn, so the rings store either way.
+    /// Enqueues `v` only on first discovery. Later offers must preserve its link.
     fn push(&mut self, links: &mut [I], new: bool, a: T, v: usize);
     fn pop(&mut self, links: &[I]) -> Option<(T, usize)>;
 }
@@ -323,7 +324,8 @@ impl<T: Sum, I: Word> Queue<T, I> for BinaryHeap<Reverse<T::Entry>> {
 }
 
 impl<T: Sum, I: Word> Tables<T, I> {
-    /// `most` has at least every bit of the open tolls.
+    /// `most` bounds every open toll, so a ring larger than `most` cannot alias
+    /// two distinct pending costs. Larger bounds select a heap.
     fn new(grid: &Grid, root: usize, most: usize) -> Self {
         match most {
             0..64 => Self::build(grid, root, Ring::<T, I, 1>::new()),
@@ -345,9 +347,9 @@ impl<T: Sum, I: Word> Tables<T, I> {
         let mut basin = vec![I::FAR; n];
         cost[root] = T::cut(0);
         queue.push(&mut basin, true, toll(root), root);
-        // Pop by A = F + own toll. All offers to v add the same w(v) to A, so
-        // the first popped neighbor minimizes A(v), ties by cell. No neighbor
-        // of u waits for its F any longer, so u can choose its highest edge.
+        // Pop by A = F + own toll. Every offer to v adds the same w(v), so the
+        // first popped neighbor fixes A(v). An equal offer can still change the
+        // step toward the landmark to the earlier neighbor in row-major order.
         while let Some((a, u)) = queue.pop(&basin) {
             let mut best = (T::cut(0), u);
             each_way(u, ways[u], width, |way, v| {
@@ -372,8 +374,7 @@ impl<T: Sum, I: Word> Tables<T, I> {
 
         // Floors never fall along the best edges, and ties go by cell, so each
         // chain ends in one edge that is best for both ends: a basin. Finished
-        // cells hold the complement of its number, above any cell. Go back in
-        // order, because most best neighbors settle later.
+        // cells hold the complement of its number, above any cell index.
         let mut basins = 0;
         for v in order[..settled].iter().rev().map(|v| v.at()) {
             let next = basin[v];
@@ -399,8 +400,8 @@ impl<T: Sum, I: Word> Tables<T, I> {
             }
         }
         drop(order);
-        // Only edges between basins can still merge anything. Consecutive ones
-        // often join the same two; the highest floor wins.
+        // For consecutive edges between the same basins only the highest
+        // floor can affect the merge threshold.
         let mut edges = Vec::new();
         for (way, gap) in [(2, 1), (3, width)] {
             let pairs = ways.iter().zip(&basin).zip(&basin[gap..]);
@@ -477,8 +478,6 @@ impl<T: Sum, I: Word> Tables<T, I> {
 
     /// Follow the tree from `u` down to the floor and extend the trail. Return
     /// the cell there and the new length, or nothing if a step overshoots.
-    /// Guess that each step goes straight on. A wrong guess now and then costs
-    /// less than waiting for every way to load.
     #[inline(always)]
     fn climb(
         &self,
@@ -508,7 +507,7 @@ impl<T: Sum, I: Word> Tables<T, I> {
         }
     }
 
-    /// Tight steps decrease H strictly. The physical tree path costs
+    /// Tight steps strictly decrease H = F + A. The physical tree path costs
     /// F(a) + A(b) - H(common ancestor). Stop at the quoted floor on both
     /// sides; a different vertex or an overshoot requires actual search.
     fn certified(&self, grid: &Grid, a: usize, b: usize, floor: T, price: usize) -> Option<Path> {
@@ -589,7 +588,7 @@ impl<T: Sum, I: Word> Tables<T, I> {
 impl<'a> FloorLandmark<'a> {
     pub const CANDIDATE_ID: &'static str = "grid-preprocessing/floor-landmark";
 
-    /// A blocked or missing landmark refuses preparation, never a trip.
+    /// Returns `None` for a blocked or out-of-bounds landmark.
     pub(super) fn new(grid: &'a Grid, root: Point) -> Option<Self> {
         grid.traversal_cost(root)?;
         let root = grid.index_of(root)?;
@@ -604,6 +603,8 @@ impl<'a> FloorLandmark<'a> {
         Some(Self { grid, index })
     }
 
+    /// Returns a cheapest representable path, not necessarily A*'s choice on
+    /// ties. Queries have no budget or visit count. Invalid endpoints are errors.
     pub(super) fn query(&self, start: Point, goal: Point) -> Result<Option<Path>, GridSearchError> {
         let request = SearchRequest::new(start, goal);
         crate::search::validate_request(self.grid, request)?;
@@ -615,8 +616,7 @@ impl<'a> FloorLandmark<'a> {
     }
 }
 
-/// A heap with one entry in hand, because the next pop often wants the last
-/// push. No two labels are equal, so the order of pops is that of the heap.
+/// Keeps one label outside the heap. Each pop compares it with the heap minimum.
 struct Pile<K> {
     heap: BinaryHeap<Reverse<K>>,
     hand: Option<K>,

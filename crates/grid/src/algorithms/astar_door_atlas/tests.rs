@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::{AStar, Pathfinder, SearchBudget, SearchResult, algorithms::astar_memory::AStarMemory};
 
-// Both live searches owe identical visits and budget decisions. Compare the
-// atlas only with the path (including price) of an unlimited search.
+// The two searches must agree on visits and budget decisions. The atlas
+// matches only the path and price of an unlimited search.
 fn live(grid: &Grid, trip: SearchRequest) -> SearchResult {
     let result = AStar.search(grid, trip);
     assert_eq!(AStarMemory.search(grid, trip), result);
@@ -47,7 +47,7 @@ fn diamonds(k: usize, tail: usize) -> (Grid, SearchRequest, Vec<Point>) {
 
 #[test]
 fn eight_drawbridges() {
-    // A courier can cross each canal via a drawbridge or its permanent ferry.
+    // At unit toll, each open upper branch wins its tie with the lower branch.
     let (mut grid, trip, doors) = diamonds(8, 0);
     let atlas = DoorAtlas::new(&grid, trip.start, trip.goal, &doors).unwrap();
     let mut routes = BTreeSet::new();
@@ -290,8 +290,8 @@ fn random_boards_match_fresh_search() {
     };
     let (mut crossings, mut detours, mut misses) = (0, 0, 0);
     for board in 0..1200 {
-        // From open ground, where most legs tie, to rubble. Tolls reach the 64
-        // queue lanes, 16 bits and the maximum.
+        // Exercise tolls on both sides of the 64-slot ring and u16 limits,
+        // including usize::MAX.
         let (w, h, rubble) = (1 + draw(16), 1 + draw(16), draw(4));
         let top = [1, 1, 2, 3, 9, 63, 64, 65, 70_000, usize::MAX][board % 10];
         let mut grid = Grid::new(w, h).unwrap();

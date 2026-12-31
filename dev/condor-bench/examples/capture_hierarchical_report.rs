@@ -1,4 +1,6 @@
-//! Capture hierarchical grid preprocess/query evidence on story maps.
+//! Compare HPA* and A* path costs on Moving AI atlas maps with at least one
+//! dimension of 16 cells or more. The JSON report uses Criterion timings from
+//! `CONDOR_CRITERION_ROOT` (default `target/criterion`).
 
 use std::{
     error::Error,
@@ -88,6 +90,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Write the report only when both preprocessing and query estimates are
+/// available for every selected scenario.
 pub fn capture_report(criterion_root: &Path, output_path: &Path) -> Result<(), Box<dyn Error>> {
     let pack = ScenarioPackKind::Atlas.load()?;
     let scenarios = hierarchical_scenarios(&pack);
@@ -170,6 +174,7 @@ pub fn capture_report(criterion_root: &Path, output_path: &Path) -> Result<(), B
     Ok(())
 }
 
+/// Criterion ID for building the hierarchy, distinct from the `hpa-star` query ID.
 pub fn preprocess_benchmark_id(scenario: &BenchmarkScenario) -> String {
     format!("hpa-star-preprocess/{}", scenario.benchmark_path)
 }

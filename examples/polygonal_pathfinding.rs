@@ -1,4 +1,4 @@
-//! Small caller-owned exact polygonal query.
+//! Route around a polygonal obstacle with a one-shot visibility graph search.
 
 use condor::{
     Point2, Polygon, PolygonPathfinder, PolygonScene, PolygonSearchRequest, VisibilityGraph,

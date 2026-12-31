@@ -59,6 +59,7 @@ fn missing_capture_lists_benchmark_ids_and_rerun_hint() {
 fn complete_capture_coverage_resolves_expected_paths() {
     let root = fresh_temp_dir("integration-complete");
     write_estimates(&root, "bfs/corpus-density-48", None);
+    // Criterion can shorten the directory name; `benchmark.json` retains the full ID.
     write_estimates(
         &root,
         "bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128",

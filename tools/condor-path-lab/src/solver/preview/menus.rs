@@ -1,4 +1,6 @@
-//! Count exact fares or cheapest walks, keep a prefix, or select an indexed route.
+//! Counts, bounded walk lists, and ranked route choices for one trip.
+//! Cheapest-walk counts distinguish point sequences; route classes group
+//! equal-toll corner swaps. Only requests that select walks supply playback.
 
 use condor_grid::{
     AllOptimalPaths, BudgetExhausted, DetourRank, FareCount, FareError, FareLimits, FareMenu,
@@ -79,6 +81,8 @@ pub(super) fn parse<'a>(
     Ok(Request::Detours(target, cap))
 }
 
+/// Whether a reported count is exact, a saturated lower bound (`AtLeast`),
+/// or a limit known to have been exceeded (`MoreThan`).
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Bound {
@@ -106,6 +110,7 @@ impl Bound {
     }
 }
 
+/// Count of simple walks at one exact price, from the minimum through minimum + 8.
 #[derive(Debug, Clone, Serialize)]
 pub struct Fare {
     pub price: String,
@@ -151,6 +156,9 @@ pub(super) fn fares(grid: &Grid, start: Point, goal: Point, cap: u128) -> Result
     }
 }
 
+/// Result of counting or enumerating cheapest walks. A full prefix sets
+/// `maybe_more` even if it happens to contain every tie. Exhausting the visit
+/// budget is distinct from finding no representable path.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum Cheapest {
@@ -275,6 +283,8 @@ fn decimal<S: serde::Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S:
     serializer.collect_str(value)
 }
 
+/// Count and one zero-based choice from a route-class or two-step detour index.
+/// Ranks refer to the current grid and trip; cycling issues another request.
 #[derive(Debug, Clone, Serialize)]
 pub struct Menu {
     #[serde(serialize_with = "decimal")]

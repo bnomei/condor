@@ -1,11 +1,12 @@
 //! Deterministic Dijkstra over Euclidean visibility rows.
 //!
-//! Vertex indices decide ties: equal costs pop the larger index first, and tied
-//! predecessors keep the smaller one. The one-shot and prepared graphs must
-//! therefore agree on vertex numbering, neighbors and weights to the last bit.
+//! Equal heap keys favor the larger vertex index. A lower cost always wins
+//! relaxation. A smaller predecessor index also wins when the candidate cost
+//! exceeds the stored cost by at most `1e-12 * candidate`, including exact ties.
+//! Anya and prepared searches share vertex numbering and weights.
 //!
-//! A search that collects no diagnostics may skip work that changes neither the
-//! route nor the number of settled vertices. Its other counters are incomplete.
+//! Diagnostic searches disable turn and distance pruning to count queue
+//! updates and superseded entries as well as settlements.
 
 use crate::{
     Grid,
@@ -117,8 +118,8 @@ impl VisibilityGraphCsr {
         }
     }
 
-    /// Approximate retained heap bytes. Leaves out `blocked_fwd` and
-    /// `non_open_cols`, which hold only about one word per grid column each.
+    /// Bytes in the adjacency and weight arrays, excluding spare capacity
+    /// and the auxiliary `blocked_fwd` and `non_open_cols` masks.
     #[must_use]
     pub fn retained_bytes(&self) -> usize {
         match self {
@@ -302,9 +303,9 @@ fn build_bit_cols_shadowcast<W: BitWord>(
 /// Builds bit masks within the limits of [`ShadowcastGrid::new`], or explicit
 /// CSR for larger grids and vertex sets that are not a full lattice.
 ///
-/// The caller must supply the full `(x, y)` vertex set and check that both
-/// vertex indices and directed edge offsets fit in `u32`. `boundary_edges` must
-/// belong to `grid`: zero skips every visibility test.
+/// A full lattice must use `(x, y)` order: the mask layout derives indices
+/// from coordinates. The caller checks vertex indices and edge offsets fit
+/// in `u32` and supplies this grid's boundary count; zero skips all ray tests.
 pub(crate) fn build_corner_csr(
     grid: &Grid,
     nodes: &[Point2],
@@ -619,9 +620,8 @@ fn relax_edge(
 ) {
     let d = dists[neighbor];
     let candidate = current_dist + weight;
-    // Settled nodes have `d = -inf`, so `candidate - d = +inf` rejects them in the
-    // same branch as dominated candidates. Unreached nodes have `d = +inf`. Every
-    // edge is at least 1 long, so the relative tolerance cannot shrink to zero.
+    // `-inf` rejects settled nodes here; `+inf` admits the first finite cost.
+    // Within tolerance a smaller predecessor may replace a slightly cheaper path.
     if candidate - d > RELATIVE_EPSILON * candidate {
         return;
     }
@@ -701,8 +701,8 @@ pub(crate) fn run_dijkstra<I: Iterator<Item = (usize, f64)>>(
     Ok(None)
 }
 
-/// [`run_dijkstra`] on a prepared graph. Unless `track_stale` is set, bit-mask
-/// graphs skip neighbors that cannot affect the route.
+/// Searches stored CSR rows or bit masks. Only the bit-mask variants use
+/// turn and distance pruning, and only when `track_stale` is off.
 pub(crate) fn run_dijkstra_csr(
     csr: &VisibilityGraphCsr,
     node_count: usize,
@@ -810,10 +810,9 @@ pub(crate) fn run_dijkstra_csr(
 /// First and last column worth relaxing, and the reach in rows (`usize::MAX`
 /// without a limit).
 ///
-/// Once the goal has a cost, a vertex beyond the remaining distance would pop
-/// after the goal, so skipping it changes neither the route nor `settled_nodes`.
-/// The slack of 2 covers ties and rounding. `track_stale` turns this off,
-/// because every skipped push would be missing from the other counters.
+/// Once the goal has a cost, a longer step than the remaining distance cannot
+/// improve it. The bound includes slack for rounding and predecessor ties.
+/// `track_stale` disables this cutoff to count even pushes beyond the goal.
 #[inline(always)]
 fn column_reach_bounds(
     ax: usize,
@@ -931,9 +930,9 @@ fn relax_grid_line_vertical<W: BitWord>(
 /// Relaxes only the vertices beyond `(ax, ay)` on the ray from its predecessor.
 /// The caller handles turns into a wall along a grid line.
 ///
-/// Every other turn stays in open cells and can be cut short, so it never lies
-/// on a shortest route. Continuing the ray of another tied predecessor costs as
-/// much as such a turn. The straight ray must stay: it can win predecessor ties.
+/// Turn pruning still needs the straight continuation for predecessor ties.
+/// The GCD gives the primitive step so intermediate lattice vertices on this
+/// ray are considered too.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 fn relax_open_collinear_ray<W: BitWord>(
@@ -988,8 +987,8 @@ fn relax_open_collinear_ray<W: BitWord>(
     }
 }
 
-/// Expands a vertex if a shortest route can leave it only straight ahead or
-/// along a grid line inside a wall. Returns `false` if it needs its full row.
+/// Restricts expansion to straight continuations and grid lines for selected
+/// occupancy masks. Returns `false` when the caller must scan the full row.
 ///
 /// Must not run for the start, which has no predecessor, for searches that
 /// report every relaxation, or beyond the size limit in `run_dijkstra_bit_cols`.
@@ -1090,9 +1089,9 @@ fn try_relax_non_turning_vertex<W: BitWord>(
     let px = pred_u32 as usize / stride;
     let py = pred_u32 as usize % stride;
     // Flat walls to the west, east, north and south (bits NW 1, NE 2, SW 4, SE 8).
-    // From the open side or along the wall, only the grid line into the wall can
-    // be a turn. A route that comes out of the wall can turn anywhere, and so can
-    // one at a corner or pinch: both need the full row.
+    // On approach from the open side or along a wall, retain the perpendicular
+    // grid line into the wall as well as the straight ray. Approaches from
+    // inside the wall, corners and pinches fall back to a full row scan.
     let flat_wall_handled = match qmask {
         0b0101 if px >= ax => {
             if ax > 0 {
@@ -1259,9 +1258,8 @@ fn run_dijkstra_bit_cols<W: BitWord>(
     let cols = width + 1;
     let node_count = cols * stride;
     let all_y = W::low_mask(stride);
-    // Cutting a turn short must save more than the `RELATIVE_EPSILON` tie
-    // tolerance. The smallest saving shrinks as segments grow, so larger grids
-    // relax every turn.
+    // A shortcut around a nearly straight turn can fall within the tie
+    // tolerance on long rays. Limit turn pruning to small grids.
     let prune_open = !track_stale && width <= 256 && height < 128;
 
     let mut dists = vec![f64::INFINITY; node_count];
@@ -1365,7 +1363,7 @@ fn run_dijkstra_bit_cols<W: BitWord>(
     Ok(None)
 }
 
-/// Dijkstra that computes a vertex's visibility row only when it expands it.
+/// Dijkstra with on-demand visibility rows from shadowcasting.
 ///
 /// Counting accepted edges needs every row. With `collect_build_diagnostics`,
 /// the rows of vertices that were never expanded are therefore computed after
@@ -1695,7 +1693,8 @@ pub(crate) fn run_dijkstra_complete(
     Ok(None)
 }
 
-/// Dijkstra for obstructed grids beyond the limits of [`ShadowcastGrid::new`].
+/// Scalar fallback for obstructed grids without a full lattice or outside
+/// the limits of [`ShadowcastGrid::new`].
 ///
 /// Traces a segment only if it would lower the neighbor's cost or win a
 /// predecessor tie. It cannot count accepted edges, so diagnostic searches use
@@ -1836,7 +1835,7 @@ pub(crate) fn elide_collinear_with_predicate(
     }
 }
 
-/// Collinear elision under the authority [`segment_is_legal`] predicate.
+/// Simplifies a graph path using [`segment_is_legal`] for the merged legs.
 pub(crate) fn elide_collinear_points(grid: &Grid, points: &mut Vec<Point2>) {
     elide_collinear_with_predicate(grid, points, segment_is_legal);
 }

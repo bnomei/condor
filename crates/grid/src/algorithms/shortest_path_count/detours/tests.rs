@@ -6,7 +6,6 @@ use crate::Cell;
 
 #[test]
 fn ferry_on_turn_four() {
-    // The floes crack behind you. Board the ferry exactly on turn four.
     let grid = Grid::new(3, 2).unwrap();
     let start = Point::new(0, 0);
     let goal = Point::new(2, 0);
@@ -203,7 +202,7 @@ fn the_fence_reaches_far_beyond_the_rectangle_between_the_ends() {
             clipped: false
         }
     );
-    // Down the lane, around the only bay, and back up.
+    // The detour needs one row beyond the shortest crossing at y = 6.
     let mut route: Vec<_> = (0..=6).map(|y| Point::new(0, y)).collect();
     route.extend([Point::new(1, 6), Point::new(1, 7), Point::new(2, 7)]);
     route.extend((0..=6).rev().map(|y| Point::new(2, y)));

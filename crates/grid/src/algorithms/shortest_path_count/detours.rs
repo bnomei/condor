@@ -1,28 +1,19 @@
-//! Play and identify a simple route exactly two moves late.
+//! Counts and ranks simple routes exactly two moves longer than a shortest route.
 //!
-//! One unit grid, start and goal per index. Rank the actual move strings in
-//! `Grid::neighbors4` order (left, right, up, down), starting at zero. Rebuild
-//! after edits. `Some(k)` indexes the first k paths, `None` every u64 rank
-//! (including MAX if the count exceeds MAX). Counts report at most k or MAX,
-//! with a separate strict excess bit. No work budget or sampling guarantee.
+//! Each step changes the distance to the goal by one on a four-way unit grid.
+//! A two-step detour has exactly one step away from the goal. The decreasing
+//! runs on either side overlap only at that step's distance levels, so any
+//! repeated cell requires an immediate reversal. The goal must be reached last.
 //!
-//! Let d be distance to the goal. Each step changes d by one on this bipartite
-//! grid. Exactly one step goes farther. The two decreasing runs share only the
-//! levels at that step, so the only possible repeats are immediate reversals
-//! on its two sides. Never enter the goal with a detour still to spend.
+//! Reverse BFS counts shortest completions and detours beginning with a
+//! closer step. Detours beginning with a farther step depend on the incoming
+//! direction and are added separately. To exclude a reversal, subtract its
+//! count from an exact total or sum the remaining terms if the total overflowed.
 //!
-//! A reverse BFS stores two counts per cell: shortest completions, and detours
-//! beginning with a closer step. For each arrival add the allowed farther
-//! steps separately. Counts are exact below 2^64, with a carry bit from there
-//! on. Turning back is excluded by subtracting one exact term from an exact
-//! sum, or by adding up the other terms once that sum has carried. Bounded
-//! degree gives linear build time and space; either lookup takes linear route
-//! time and constant scratch beyond the output.
-//!
-//! One byte per cell holds the directions that go farther, both carry bits and
-//! the walls. A neighbor is closer exactly when its byte points back here. Only
-//! the part of the map that such a route can enter is labeled. A closed border
-//! around it replaces the edge tests.
+//! Each cell's tag stores the farther directions, both count carry bits and
+//! wall status. A closed border surrounds the search window. Each BFS takes
+//! time and space linear in the window area; rank and selection take time
+//! linear in route length and constant scratch beyond the output.
 
 use crate::{Cell, Grid, GridSearchError, Path, Point, SearchRequest, search::validate_request};
 
@@ -50,7 +41,7 @@ pub struct DetourCount {
     pub clipped: bool,
 }
 
-/// Result of identifying a played walk with [`TwoStepDetours::rank`].
+/// Rank or reason a walk has no selectable rank in [`TwoStepDetours`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DetourRank {
     /// Zero-based position in left, right, up, down move order.
@@ -170,7 +161,7 @@ impl Labels {
         [at - 1, at + 1, at - self.stride, at + self.stride]
     }
 
-    /// Whether `at` is one step closer than its neighbor in direction `i`.
+    /// `next` is closer if its tag points back to the current cell.
     fn descends(&self, i: usize, next: usize) -> bool {
         self.tags[next] & LEFT << (i ^ 1) != 0
     }
@@ -193,8 +184,8 @@ impl Labels {
     fn flood(&mut self, start: usize, goal: usize) -> Result<Option<usize>, DetourError> {
         let stride = self.stride;
         let base = stride + 1;
-        // Two levels fit unless walls bend them. Slide or grow when they do not.
-        // Small maps need no allocation.
+        // The queue starts on the stack for small windows. Irregular levels
+        // can require a larger buffer even when the initial estimate fits.
         let room = 2 * (stride + self.tags.len() / stride);
         let mut few = [0; 64];
         let mut many;
@@ -228,7 +219,7 @@ impl Labels {
             let (known, next) = queue.split_at_mut(level.end);
             let known = &known[level.start..];
             let found = self.widen(known, next);
-            // Every detour at the goal has nowhere left to go.
+            // Leaving the goal for a detour would require revisiting it.
             if optimum > 0 {
                 self.delay(known);
             }
@@ -252,7 +243,6 @@ impl Labels {
             let slot = at - stride - 1;
             let ways = shortest[slot];
             let mut away = 0;
-            // Written out four times: a loop here costs a third of the build.
             macro_rules! look {
                 ($to:expr, $slot:expr, $bit:expr) => {
                     let tag = tags[$to];
@@ -300,7 +290,7 @@ impl Labels {
             let ways = shortest[at - base];
             let mut total = laters[at - base];
             // With one farther neighbor per axis, each receives the other's
-            // contribution. No need to scan all directions twice.
+            // contribution but not its own reversal.
             let exits = tag >> 4;
             if matches!(exits, 0b0101 | 0b0110 | 0b1001 | 0b1010) {
                 let x = if tag & LEFT != 0 { at - 1 } else { at + 1 };
@@ -371,7 +361,7 @@ impl Labels {
         }
     }
 
-    /// The farther step is still owed. The previous cell cannot be its head.
+    /// Counts detours that still need a farther step, excluding reversals.
     fn pending(&self, at: usize, previous: usize) -> Sum {
         let mut count = self.later(at);
         for (i, to) in self.around(at).into_iter().enumerate() {
@@ -400,8 +390,8 @@ impl Labels {
         others
     }
 
-    /// Count the cells one step farther than the start. Only a route that
-    /// leaves the start the wrong way needs them, so nothing else is widened.
+    /// Only an initial step away from the goal can reach a level beyond
+    /// the start's. Those neighbors need shortest counts but no detour counts.
     fn surround(&mut self, start: usize) {
         for (i, to) in self.around(start).into_iter().enumerate() {
             if self.tags[to] != 0 {
@@ -421,8 +411,8 @@ impl Labels {
     }
 }
 
-// A monotone walk proves the Manhattan bound tight. Getting stuck proves
-// nothing: use the usual window and grow it if necessary.
+// A monotone walk attains the Manhattan bound. Failure of this greedy
+// check does not rule out a different monotone walk.
 fn monotone(grid: &Grid, mut at: Point, goal: Point) -> bool {
     while at != goal {
         if at.x != goal.x {
@@ -444,12 +434,14 @@ fn monotone(grid: &Grid, mut at: Point, goal: Point) -> bool {
 }
 
 impl<'g> TwoStepDetours<'g> {
-    /// Validate the endpoints, then require unit costs on all open cells.
+    /// Builds a detour index for one trip, validating endpoints before
+    /// checking that every open cell has unit cost.
     /// `Ok(None)` means disconnected. Connected endpoints can have zero
     /// detours, including when start equals goal.
     ///
-    /// `Some(k)` admits ranks below `k`, not a work or memory budget. `None`
-    /// permits every `u64` rank, including `u64::MAX` if enough walks exist.
+    /// `Some(k)` admits ranks strictly below `k`. Unlike `Some(u64::MAX)`,
+    /// `None` permits rank `u64::MAX` if enough routes exist. The cap does
+    /// not bound preparation work or memory.
     pub fn build(
         grid: &'g Grid,
         start: Point,
@@ -460,8 +452,9 @@ impl<'g> TwoStepDetours<'g> {
         if !grid.is_unit_cost() {
             return Err(DetourError::Weighted);
         }
-        // A route of `nearest + 2 * r` steps strays at most r cells beyond the
-        // rectangle between its ends. Guess r, and label again if it was low.
+        // A route of `nearest + 2 * r` steps strays at most r cells beyond
+        // the endpoint rectangle. The margin must cover the optimum plus
+        // one additional cell for the detour.
         let nearest = start.x.abs_diff(goal.x) + start.y.abs_diff(goal.y);
         let last = Point::new(grid.width() - 1, grid.height() - 1);
         let mut margin = if grid.is_all_open() || monotone(grid, start, goal) {
@@ -506,7 +499,8 @@ impl<'g> TwoStepDetours<'g> {
         self.optimum
     }
 
-    /// Count without constructing paths. `Some(0)` still reports whether any exist.
+    /// Counts detours without constructing paths. With `Some(0)`,
+    /// [`DetourCount::clipped`] indicates whether any exist.
     pub fn count(&self) -> DetourCount {
         let total = self.pending(self.start, self.start);
         let most = self.cap.unwrap_or(u64::MAX);
@@ -583,8 +577,9 @@ impl<'g> TwoStepDetours<'g> {
         None
     }
 
-    /// Absent or capped ranks return `Ok(None)` without allocating. If reserving
-    /// the output fails, the caller can retry on this same index.
+    /// Returns the detour at a zero-based rank. Absent or capped ranks return
+    /// `Ok(None)` without allocating. If reserving the output fails, the index
+    /// remains usable.
     pub fn select(&self, rank: u64) -> Result<Option<Path>, std::collections::TryReserveError> {
         if self.cap.is_some_and(|cap| rank >= cap) {
             return Ok(None);

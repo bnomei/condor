@@ -1,13 +1,9 @@
-//! Shared assertions for fixture-free grid_core integration smokes.
-//!
-//! Helpers keep path presence, exact cost, and walkability checks consistent
-//! across weighted and uniform Pathfinder cases without pulling harness corpora.
+//! Checks reported costs separately from the geometry of returned grid paths.
 
 use condor_grid::{Grid, Path, Point, SearchOutcome, SearchStats};
 
 type GridOutcome = SearchOutcome<Path, SearchStats>;
 
-/// Asserts `Found` and returns the path payload for further checks.
 pub fn expect_found_path<'a>(outcome: &'a GridOutcome, algorithm: &str, fixture: &str) -> &'a Path {
     assert!(
         outcome.is_found(),
@@ -18,7 +14,6 @@ pub fn expect_found_path<'a>(outcome: &'a GridOutcome, algorithm: &str, fixture:
         .unwrap_or_else(|| panic!("{algorithm} should return a path for the {fixture} fixture"))
 }
 
-/// Asserts the outcome reports exactly `expected_cost` (destination-cell model).
 pub fn assert_exact_path_cost(
     result: &GridOutcome,
     expected_cost: usize,
@@ -32,7 +27,6 @@ pub fn assert_exact_path_cost(
     );
 }
 
-/// Asserts a completed no-path outcome (no path payload, no cost).
 pub fn assert_no_path(outcome: &GridOutcome, algorithm: &str, fixture: &str) {
     assert!(
         !outcome.is_found(),
@@ -49,7 +43,7 @@ pub fn assert_no_path(outcome: &GridOutcome, algorithm: &str, fixture: &str) {
     );
 }
 
-/// Asserts endpoints, walkability, and 4-connected unit steps along `path`.
+/// Unlike `Grid::path_is_walkable`, these checks require both endpoints and reject waits.
 pub fn assert_path_valid(
     grid: &Grid,
     path: &[Point],

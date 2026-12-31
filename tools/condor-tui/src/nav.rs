@@ -1,8 +1,6 @@
-//! List selection/scroll state for viewport-addressed lists.
-//!
-//! Tools may keep domain indices (`SolverSession.selected`, lab section/row)
-//! as source of truth and use [`ListNav`] only for scroll/view if needed.
-//! This unit ships kit API + unit tests without requiring tool adoption.
+//! Focus traversal for visible panes and scrolling for list viewports.
+//! [`ListNav`] tracks positions, not item identities. After filtering or
+//! reordering, the caller maps the selected item back to a row index.
 
 use std::ops::Range;
 
@@ -86,7 +84,7 @@ pub struct ListNav {
 }
 
 impl ListNav {
-    /// Builds a nav with at least one visible row.
+    /// Starts at the top of the list with a page capacity of at least one row.
     pub fn new(page_len: usize) -> Self {
         Self {
             selected: 0,
@@ -133,12 +131,15 @@ impl ListNav {
         self.clamp(item_count);
     }
 
-    /// Updates page length and re-clamps against zero items as empty.
+    /// Sets page capacity to at least one row without moving the viewport.
+    /// Call [`Self::clamp`] or [`Self::select`] with the current item count
+    /// to bring the selection back into view after resizing.
     pub fn set_page_len(&mut self, page_len: usize) {
         self.page_len = page_len.max(1);
     }
 
-    /// Keeps selection inside the viewport.
+    /// Keeps the selection in bounds and visible, resetting both indices
+    /// to zero for an empty list.
     pub fn clamp(&mut self, item_count: usize) {
         if item_count == 0 {
             self.reset();
@@ -154,7 +155,7 @@ impl ListNav {
         }
     }
 
-    /// Moves selection by `delta` and keeps it visible.
+    /// Moves by `delta` without wrapping and scrolls to keep the selection visible.
     pub fn move_by(&mut self, item_count: usize, delta: isize) {
         if item_count == 0 {
             self.reset();

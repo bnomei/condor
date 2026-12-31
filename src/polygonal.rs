@@ -1,35 +1,12 @@
-//! Polygonal scene types (re-export) plus root-owned embedded pack loaders.
+//! Validate polygonal scenes and load embedded examples with expected outcomes.
 //!
-//! # Facade role
+//! [`PolygonScene::is_walkable`] checks bounds and obstacle interiors. It
+//! can accept a point on an obstacle edge sealed against the world boundary.
+//! Use [`PolygonScene::validate`] for route endpoints and
+//! [`PolygonScene::segment_is_walkable`] for each leg in travel order.
 //!
-//! | Surface | Owner |
-//! | --- | --- |
-//! | Geometry substrate (`Point2`, `Polygon`, `PolygonScene`, …) | `condor-pathfinding-geometry` (`condor_geometry`) |
-//! | Exact / continuous solvers (`VisibilityGraph`, `ContinuousShortestPathMap`, …) | geometry crate; re-exported at the facade crate root |
-//! | Embedded pack kinds, TOML manifests, loaders, oracle validation | **this facade module** (root-owned adapter) |
-//! | Structured load errors | [`crate::error`] (root-owned) |
-//!
-//! # Geometry contract
-//!
-//! - [`PolygonScene::is_walkable`]: a point is inside world bounds and not strictly
-//!   inside any obstacle interior. Obstacle boundary points (non-sealed) count
-//!   as free space.
-//! - [`PolygonScene::segment_is_walkable`]: endpoints, contacts merged in travel
-//!   order and interval midpoints must be traversable. Even if sampling passes,
-//!   a physical touch of a finite sealed edge blocks travel, as does a positive
-//!   interval inside one obstacle outside its own free-edge tolerance bands
-//!   with points outside that uncovered interior on both sides. These extra
-//!   checks use the exact stored coordinates; they do not change endpoint tests.
-//! - **Sealed edges**: obstacle edges that lie on the world boundary are
-//!   non-traversable. Endpoints on sealed edges fail
-//!   [`PolygonScene::validate`] / `validate_source` / `validate_goal` even when
-//!   they pass the looser point predicate used by some online checks.
-//!
-//! # Pack loading
-//!
-//! Geometry validates bounds, simple polygons, and endpoint traversability.
-//! Facade loaders then enforce pack oracles (exact path cost or structural
-//! no-path proofs) against that runtime geometry via [`ArtifactLoadError`].
+//! [`PolygonScenePackKind::load`] validates each scene and checks its witness
+//! path or separating obstacle. Loading does not run a shortest-path solver.
 
 use serde::Deserialize;
 
@@ -39,7 +16,7 @@ const MANIFEST: &str = include_str!("polygonal/packs/starter.toml");
 const STRESS_MANIFEST: &str = include_str!("polygonal/packs/stress.toml");
 const EPSILON: f64 = 1e-9;
 
-/// Which embedded polygon scene pack a multi-pack loader should open.
+/// Selects the starter or stress scenes embedded in the library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolygonScenePackKind {
     /// Starter continuous pack (`polygon-scene-pack-v0-alpha`).
@@ -58,7 +35,8 @@ impl PolygonScenePackKind {
         }
     }
 
-    /// Stable logical/report manifest identity for the embedded fixture.
+    /// Manifest name used in reports. Loading uses embedded TOML and never
+    /// opens this path on disk.
     #[must_use]
     pub const fn manifest_path(self) -> &'static str {
         match self {
@@ -95,9 +73,7 @@ pub enum SeparationAxis {
     Horizontal,
 }
 
-/// Structural certificate that no continuous free-space path exists.
-///
-/// Used by fixture oracles; solvers still prove no-path by search exhaustion.
+/// Evidence for a scene's expected no-path result, checked at load time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoPathProof {
     /// Obstacle touches both opposite world boundaries on `axis` and endpoints
@@ -111,7 +87,9 @@ pub enum NoPathProof {
 /// Expected search outcome attached to a polygon benchmark fixture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PolygonSceneOracle {
-    /// Reachable: witness polyline must be walkable and match `expected_cost` within epsilon.
+    /// The loader checks the endpoints, each segment and the witness length
+    /// against `expected_cost` (absolute tolerance `1e-9`). It does not check
+    /// whether a shorter path exists.
     ExactPathCost {
         expected_cost: f64,
         witness_path: Vec<Point2>,
@@ -131,7 +109,7 @@ pub struct PolygonSceneFixture {
 }
 
 impl PolygonSceneFixture {
-    /// Criterion / report slice: `"reachable"` or `"no-path"`.
+    /// Groups scenes by expected outcome: `"reachable"` or `"no-path"`.
     #[must_use]
     pub fn benchmark_slice(&self) -> &'static str {
         match self.oracle {

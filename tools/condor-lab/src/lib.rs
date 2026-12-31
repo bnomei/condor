@@ -1,20 +1,13 @@
-//! Read-only **lab** TUI over Condor's public catalog surfaces.
+//! Read-only browser for the developer catalogs in `condor_bench`.
 //!
-//! Productization browser for solver portfolio picks, consumer surfaces, benchmark
-//! scorecard/progress, stability matrix, and community atlas rows. Materializes a frozen
-//! [`CondorLabModel`] from `condor_bench` static catalogs (plus one fallible community-atlas
-//! join) and either drives the full-screen TUI or emits a deterministic `--summary` dump.
-//!
-//! Does not run benchmarks, write evidence, or mutate catalog sources. Keep new sections in
-//! the model module and navigation pure in the app module; terminal ownership stays in the TUI.
+//! The TUI and `--summary` use the same [`CondorLabModel`] snapshot of solver
+//! picks, consumer surfaces, benchmark coverage and progress, stability, and
+//! the community atlas. Evidence IDs and capture commands are labels: Lab
+//! neither reads nor writes generated evidence and never runs the commands.
 
-/// Navigation state and section focus for the lab browser.
 mod app;
-/// Frozen catalog model rows, details, and section taxonomy.
 mod model;
-/// Deterministic `--summary` text dump of the model.
 mod summary;
-/// Full-screen TUI input, render, and terminal lifecycle.
 mod tui;
 
 pub use app::CondorLabApp;

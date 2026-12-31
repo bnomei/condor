@@ -1,4 +1,5 @@
-//! Emit the external-facing public surface audit inventory as JSON.
+//! Export the public API and documentation inventory to `public-surface-audit-v0.json`
+//! or the path supplied as the first argument.
 
 use std::{
     env,
@@ -32,7 +33,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Writes the public surface audit inventory JSON to `output_path`.
+/// Write source and documentation paths alongside each surface's category, role and domain.
 pub fn capture_audit(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let rows = PublicSurfaceAudit::catalog()
         .iter()

@@ -1,8 +1,10 @@
-//! Extra rejection only. Intersect each free edge's closed tolerance band
-//! with the leg, then look for inside gaps between components of their union.
-//! Every physical boundary hit belongs to a band or hits a seal. Therefore
-//! winding is constant in each gap, and the two outer tails cannot contain a
-//! bracketed crossing (even if a rounded endpoint passed validation).
+//! Per-ring checks for sealed contacts and crossings hidden by merged samples.
+//!
+//! A physical boundary hit either touches a seal or lies in a free edge's
+//! closed tolerance band. Winding is constant in each gap between bands.
+//! Comparing rational cuts on the stored coordinates preserves gaps too small
+//! to represent as distinct `f64` parameters. The outer tails cannot bracket
+//! an interior crossing. Passing this check alone does not establish visibility.
 
 use super::{EPSILON, Point2, Polygon, WorldBounds, edge_lies_on_world_boundary, polygon_edges};
 use std::cmp::Ordering;

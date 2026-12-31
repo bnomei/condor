@@ -1,46 +1,29 @@
-//! Algorithm taxonomy re-exported from owner crates, grouped by search contract.
+//! Browse grid and navmesh algorithms by how you call them.
 //!
-//! # Facade role
+//! Import solvers and traits from the crate root, for example
+//! `use condor::{AStar, Grid, Pathfinder};`. For a starting choice by
+//! problem, see [`crate::SolverPortfolio`].
 //!
-//! Implementations live in owner crates (`condor-pathfinding-grid`,
-//! `condor-pathfinding-navmesh`). This module is a **documentation and path
-//! taxonomy** on the public facade: feature-gated re-exports only, no local
-//! solver bodies. Prefer crate-root imports for application code; use this
-//! module when browsing rustdoc by lane.
+//! # Grid search
 //!
-//! # Choose a lane
+//! - [`crate::Pathfinder`]: [`astar`] and [`dijkstra`] minimize tile entry
+//!   costs. [`bfs`] and [`bidirectional_bfs`] count hops regardless of cost.
+//!   [`jump_point_search`] sums costs along cardinal jumps. Across rooms,
+//!   [`rectangular_symmetry_reduction`] selects a route by hops before
+//!   pricing it, so it can miss a cheaper weighted route.
+//! - [`crate::PreprocessedGridBuilder`]: [`hpastar`], [`subgoal_graph`] and
+//!   [`jps_plus`] prepare a static grid. HPA* requires unit entry costs.
+//! - [`crate::AnyAnglePathfinder`]: [`anya`], [`theta_star`] and
+//!   [`lazy_theta_star`] measure Euclidean length between visible vertices.
+//! - [`crate::GridReplanner`]: [`lifelong_planning_astar`] and [`d_star_lite`]
+//!   update a fixed trip after tile edits. For fractional endpoints, use
+//!   [`field_d_star`] with [`crate::InterpolatedGridReplanner`].
 //!
-//! - **Static grid** ([`crate::Pathfinder`]): [`astar`],
-//!   [`dijkstra`], [`bfs`],
-//!   [`bidirectional_bfs`],
-//!   [`jump_point_search`],
-//!   [`rectangular_symmetry_reduction`];
-//!   shared cardinal-JPS helpers in [`jps_cardinal`]
-//! - **Any-angle** ([`crate::AnyAnglePathfinder`]):
-//!   [`theta_star`], [`lazy_theta_star`],
-//!   [`anya`]
-//! - **Navmesh** ([`crate::NavmeshPathfinder`]): [`channel_search`],
-//!   [`ta_star`]; prepared [`tra_star`] builders
-//! - **Preprocessed grid**: [`hpastar`], [`subgoal_graph`], [`jps_plus`]
-//! - **Dynamic replanning** ([`crate::GridReplanner`]):
-//!   [`lifelong_planning_astar`],
-//!   [`d_star_lite`]
-//! - **Interpolated replanning** ([`crate::InterpolatedGridReplanner`]):
-//!   [`field_d_star`]
+//! # Navmesh search
 //!
-//! # Cost model
-//!
-//! Per-cell `traversal_cost` applies to grid [`crate::Pathfinder`] solvers except
-//! [`bfs`] and [`bidirectional_bfs`], which count
-//! unit hops. [`hpastar`] rejects non-uniform weights at preprocess.
-//! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.
-//! Any-angle and navmesh lanes use Euclidean segment length.
-//!
-//! # Consumer imports
-//!
-//! Endorsed solvers are re-exported at the crate root, for example
-//! `use condor::{AStar, Grid, Pathfinder};`. [`crate::SolverPortfolio`] maps
-//! problem models to the current recommended public entrypoints.
+//! [`channel_search`] and [`ta_star`] implement [`crate::NavmeshPathfinder`].
+//! The [`tra_star`] builders prepare the mesh for repeated corridor queries.
+//! For a shortest path across corridors, enable `polyanya` and use `Polyanya`.
 
 #[cfg(feature = "navmesh")]
 pub use condor_navmesh::algorithms::channel_search;
