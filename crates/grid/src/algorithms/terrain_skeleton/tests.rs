@@ -108,8 +108,10 @@ fn rebuilding_after_closure_and_reopening_respects_reachability_and_tolls() {
     grid.index_reachability();
     let steps: Vec<_> = (0..=64).map(|x| Point::new(x, 1)).collect();
     assert_route(&TerrainSkeleton::new(&grid), &steps, 70);
-    grid.set_traversal_cost(gate, 1).unwrap();
-    assert_route(&TerrainSkeleton::new(&grid), &steps, 64);
+    for toll in [31, 32, 1] {
+        grid.set_traversal_cost(gate, toll).unwrap();
+        assert_route(&TerrainSkeleton::new(&grid), &steps, 63 + toll);
+    }
 }
 
 #[test]

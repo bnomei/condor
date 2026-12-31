@@ -295,7 +295,12 @@ impl<'a> TerrainSkeleton<'a> {
         let fits = |bits: u32, line: u32| 2 * lines <= 1 << line && span < 1 << (bits - 2 * line);
         match digits {
             Some(n) if fits(u32::BITS, SHORT) => {
-                Search::<u32, Packed>::run(grid, &xs, &ys, start, goal, n)
+                // Four base-64 digits bound every price below the 25-bit unseen limit.
+                if n <= 4 && grid.max_assigned_cost() <= Compact::TOLL_MASK as usize {
+                    Search::<u32, Compact>::run(grid, &xs, &ys, start, goal, n)
+                } else {
+                    Search::<u32, Packed>::run(grid, &xs, &ys, start, goal, n)
+                }
             }
             Some(n) if fits(u64::BITS, LONG) => {
                 Search::<u64, Packed>::run(grid, &xs, &ys, start, goal, n)
@@ -442,6 +447,55 @@ impl Words for Packed {
     #[inline(always)]
     fn mul(a: usize, b: usize) -> Option<usize> {
         Some(a * b)
+    }
+}
+
+/// From low to high: five toll bits, two for the way back, then the limit.
+/// A zero word is a wall. Only open corners start with all limit bits set.
+struct Compact;
+
+impl Compact {
+    const TOLL_MASK: u32 = 31;
+}
+
+impl Words for Compact {
+    type Word = u32;
+    type Corner = u32;
+
+    fn word(number: usize) -> u32 {
+        Packed::word(number)
+    }
+
+    fn number(word: u32) -> usize {
+        Packed::number(word)
+    }
+
+    fn open(toll: usize) -> u32 {
+        (u32::MAX << 7) | toll as u32
+    }
+
+    fn toll(corner: u32) -> usize {
+        (corner & Self::TOLL_MASK) as usize
+    }
+
+    fn limit(corner: u32) -> usize {
+        (corner >> 7) as usize
+    }
+
+    fn back(corner: u32) -> usize {
+        (corner >> 5) as usize % 4
+    }
+
+    fn enter(corner: &mut u32, limit: usize, back: usize) {
+        *corner = (limit as u32) << 7 | (back as u32) << 5 | (*corner & Self::TOLL_MASK);
+    }
+
+    fn add(a: usize, b: usize) -> Option<usize> {
+        Packed::add(a, b)
+    }
+
+    fn mul(a: usize, b: usize) -> Option<usize> {
+        Packed::mul(a, b)
     }
 }
 
@@ -710,7 +764,6 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
         g: usize,
         h: usize,
     ) -> bool {
-        let (len, closer) = self.side(at, WAY);
         let id = match WAY {
             UP => id - self.xs.len(),
             LEFT => id - 1,
@@ -718,10 +771,11 @@ impl<'a, K: Key, W: Words> Search<'a, K, W> {
             _ => id + self.xs.len(),
         };
         let corner = self.corners[id];
-        // Every cell costs at least one.
-        if W::add(g, len - 1).is_none_or(|least| least > W::limit(corner)) {
+        // Even one step costs at least one. Equality can still win a tie.
+        if g > W::limit(corner) {
             return false;
         }
+        let (len, closer) = self.side(at, WAY);
         // A multi-step edge stays in one constant run. One-step edges
         // can cross a price boundary and always pay the destination.
         let toll = W::toll(corner);
