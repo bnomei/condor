@@ -1182,7 +1182,7 @@ mod tests {
 
     #[test]
     fn stage_reuse_preserves_ties_without_reopening_old_offers() {
-        let last = u32::MAX & !(STAGE - 1);
+        let last = !(STAGE - 1);
         let mut window = Window {
             low: Point::new(0, 0),
             high: Point::new(4, 1),

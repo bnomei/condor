@@ -29,7 +29,7 @@ pub enum PortfolioRoute {
 /// Mirrors edits into a grid snapshot and the integer replanner.
 ///
 /// Damage counts edits accepted by the snapshot, including repeated writes
-/// to the same cell. Initialization resets the count, and each subsequent
+/// to the same cell. Successful initialization resets the count, and each
 /// replan consumes the batch even when the search fails.
 pub struct DStarLiteDamageAdaptivePortfolio {
     core: DStarLiteExactIntegerCore,
@@ -57,7 +57,7 @@ impl DStarLiteDamageAdaptivePortfolio {
         }
     }
 
-    /// Last dispatch decision, or `None` before the first initialization attempt.
+    /// Last dispatch decision, or `None` before the first successful initialization.
     #[must_use]
     pub fn last_route(&self) -> Option<PortfolioRoute> {
         self.last_route
@@ -80,15 +80,15 @@ impl GridReplanner for DStarLiteDamageAdaptivePortfolio {
     }
 
     fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult {
-        // The portfolio replaces its snapshot before validation. If the core
-        // rejects the request, it keeps its previous state instead.
+        // A rejected request keeps the old snapshot and its pending edits.
+        // A completed NoPath search still establishes a new snapshot.
+        let outcome = self.core.initialize(grid, request)?;
         self.grid = grid.clone();
         self.request = request;
         self.initialized = true;
         self.pending_damage = 0;
-        let result = self.core.initialize(grid, request);
         self.last_route = Some(PortfolioRoute::RestartExact);
-        result
+        Ok(outcome)
     }
 
     fn update_cell(&mut self, point: Point, cell: Cell) {
@@ -155,11 +155,65 @@ mod tests {
     use super::{DStarLiteDamageAdaptivePortfolio, PortfolioRoute};
     use crate::{
         algorithms::{astar::AStar, dstar_lite_exact_integer_core::DStarLiteExactIntegerCore},
-        grid::{Cell, Grid},
+        grid::{Cell, Grid, GridEditError},
         point::Point,
         replanning::GridReplanner,
-        search::{Pathfinder, SearchRequest},
+        search::{GridSearchError, Pathfinder, SearchRequest},
     };
+
+    #[test]
+    fn rejected_replacement_and_cost_edit_leave_the_original_route_intact() {
+        let original = Grid::try_from_rows([".#", ".."]).expect("grid");
+        let replacement = Grid::try_from_rows(["..", "##"]).expect("grid");
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(1, 1));
+        let blocked = Point::new(1, 0);
+        let mut portfolio = DStarLiteDamageAdaptivePortfolio::new();
+        let initial = portfolio.initialize(&original, request).expect("valid");
+        assert_eq!(initial.cost(), Some(2));
+
+        assert_eq!(
+            portfolio.initialize(&replacement, request),
+            Err(GridSearchError::InvalidGoal {
+                point: request.goal
+            })
+        );
+        assert_eq!(
+            portfolio.update_cost(blocked, 7),
+            Err(GridEditError::BlockedCell { point: blocked })
+        );
+        // Opening the goal would make the rejected grid routable via the other cell.
+        portfolio.update_cell(request.goal, Cell::Open);
+        let result = portfolio.replan().expect("valid");
+        assert_eq!(result.cost(), Some(2));
+        assert_eq!(result.path(), initial.path());
+        assert_eq!(
+            portfolio.last_route(),
+            Some(PortfolioRoute::IncrementalExact)
+        );
+    }
+
+    #[test]
+    fn rejected_request_preserves_pending_damage_after_no_path() {
+        let grid = Grid::try_from_rows([".#."]).expect("grid");
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let middle = Point::new(1, 0);
+        let mut portfolio = DStarLiteDamageAdaptivePortfolio::new();
+        let initial = portfolio.initialize(&grid, request).expect("valid");
+        assert!(!initial.is_found());
+
+        portfolio.update_cell(middle, Cell::Open);
+        portfolio.update_cost(middle, 3).expect("opened cell");
+        let invalid = SearchRequest::new(request.start, middle);
+        assert_eq!(
+            portfolio.initialize(&grid, invalid),
+            Err(GridSearchError::InvalidGoal { point: middle })
+        );
+
+        // The third accepted edit must restart on the edited grid and original goal.
+        portfolio.update_cost(request.goal, 2).expect("open goal");
+        assert_eq!(portfolio.replan().expect("valid").cost(), Some(5));
+        assert_eq!(portfolio.last_route(), Some(PortfolioRoute::RestartExact));
+    }
 
     #[test]
     fn every_dispatch_route_answer_equivalent_to_exact_baseline() {

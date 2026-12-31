@@ -1899,6 +1899,50 @@ mod tests {
     }
 
     #[test]
+    fn validation_reports_extreme_cells_and_both_illegal_transitions() {
+        let left = Point::new(0, 0);
+        let right = Point::new(1, 0);
+        let transition = |timestep, from, to| MapfConflict::IllegalTransition {
+            agent_id: "a".into(),
+            timestep,
+            from,
+            to,
+        };
+        for (start, goal) in [(left, right), (right, left)] {
+            let problem = MapfProblem {
+                problem_id: "extreme-cell".into(),
+                grid: Grid::new(2, 1).unwrap(),
+                agents: vec![MapfAgent::new("a", start, goal)],
+                objective: MapfObjective::Makespan,
+            };
+            // On 64-bit targets the high bit alone casts to i64::MIN.
+            // Even unsigned differences can overflow when added together.
+            let high_bit = 1usize << (usize::BITS - 1);
+            for point in [
+                Point::new(high_bit, 0),
+                Point::new(0, high_bit),
+                Point::new(usize::MAX, usize::MAX),
+            ] {
+                let plan = MapfPlan::new(vec![MapfAgentPath::new("a", vec![start, point, goal])]);
+                let report = problem.validate_plan(&plan);
+                assert!(!report.valid);
+                assert_eq!(
+                    report.conflicts,
+                    [
+                        MapfConflict::OutOfBoundsCell {
+                            agent_id: "a".into(),
+                            timestep: 1,
+                            point,
+                        },
+                        transition(1, start, point),
+                        transition(2, point, goal),
+                    ]
+                );
+            }
+        }
+    }
+
+    #[test]
     fn validation_reports_a_swap_on_the_last_move_across_a_cell_tag_boundary() {
         let left = Point::new(3, 4);
         let right = Point::new(4, 4);

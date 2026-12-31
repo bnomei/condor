@@ -137,7 +137,7 @@ fn long_lanes_keep_exact_limits() {
         let p = grid.point_from_index(i);
         if p.y != 2 || p.x == 0 {
             grid.set_traversal_cost(p, 1 + i * i % 7 % 3).unwrap();
-        } else if p.x % 2 == 0 {
+        } else if p.x.is_multiple_of(2) {
             grid.set_cell(p, crate::Cell::Blocked).unwrap();
         } else {
             grid.set_traversal_cost(p, 700 + i * i % 53).unwrap();

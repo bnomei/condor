@@ -535,19 +535,15 @@ impl Grid {
     }
 
     /// Accepts one cardinal step between open cells or a wait on an open cell.
-    ///
-    /// # Panics
-    ///
-    /// With overflow checks enabled, extreme out-of-bounds coordinates can
-    /// overflow the signed `i64` differences computed before checking bounds.
+    /// Returns `false` if either endpoint is outside the grid.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point, end: Point) -> bool {
         if start == end {
             return self.is_walkable(start);
         }
 
-        let dx = (start.x as i64 - end.x as i64).abs();
-        let dy = (start.y as i64 - end.y as i64).abs();
+        let dx = start.x.abs_diff(end.x);
+        let dy = start.y.abs_diff(end.y);
 
         if (dx == 1 && dy == 0) || (dx == 0 && dy == 1) {
             self.is_walkable(start) && self.is_walkable(end)

@@ -1627,10 +1627,22 @@ fn cursor_selects_specific_agent_then_links_goal_under_cursor() {
     app.workspace.cursor = goal.grid;
     app.apply_picker_selection(condor_path_lab::PickerKind::Goal, &goal.iid);
     assert!(app.world.is_dirty());
-    assert!(matches!(
-        app.world.assignment.resolved.get(&agent.iid),
-        Some(condor_path_lab::ResolvedGoal::Explicit(iid)) if iid == &goal.iid
-    ));
+    let linked = condor_path_lab::ResolvedGoal::Explicit(goal.iid.clone());
+    assert_eq!(app.world.assignment.resolved[&agent.iid], linked);
+
+    let tiles = |app: &App| app.world.active_surface().unwrap().int_grid_csv;
+    type_keys(&mut app, "elx");
+    let edited = tiles(&app);
+    assert_ne!(edited, surface.int_grid_csv);
+    type_keys(&mut app, "u\x1be");
+    assert_eq!(tiles(&app), surface.int_grid_csv);
+    assert!(rendered_text(&mut app, 100, 30).contains("u/Ctrl-r undo/redo"));
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL),
+    );
+    assert_eq!(tiles(&app), edited);
+    assert_eq!(app.world.assignment.resolved[&agent.iid], linked);
 }
 
 #[test]

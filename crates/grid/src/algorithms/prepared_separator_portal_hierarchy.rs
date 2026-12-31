@@ -175,33 +175,10 @@ impl PreparedSeparatorPortalHierarchy {
         let (total_cost, portal_index, field_idx) = best?;
         let portal_field = &self.portal_fields[field_idx];
 
-        // Both parent chains run backwards. Orient each leg before joining them
-        // and include the shared portal only once.
-        let mut steps = reconstruct_from_field(
-            &self.grid,
-            &start_field,
-            portal_index,
-            start_index,
-            start_field.dist[portal_index].expect("start→portal"),
-        )
-        .steps()
-        .to_vec();
-        steps.reverse();
-
-        let mut tail = reconstruct_from_field(
-            &self.grid,
-            portal_field,
-            goal_index,
-            portal_index,
-            portal_field.dist[goal_index].expect("portal→goal"),
-        )
-        .steps()
-        .to_vec();
-        tail.reverse();
-        if tail.first() == Some(&self.grid.point_from_index(portal_index)) {
-            tail.remove(0);
-        }
-        steps.extend(tail);
+        let mut steps = reconstruct_from_field(&self.grid, &start_field, start_index, portal_index);
+        let tail = reconstruct_from_field(&self.grid, portal_field, portal_index, goal_index);
+        // Both legs include the portal. Only the first leg enters it.
+        steps.extend(tail.into_iter().skip(1));
 
         let path = Path::from_steps_with_cost(steps, total_cost)
             .expect("stitched path contains at least one point");
@@ -276,29 +253,27 @@ fn dijkstra_search(
     let Some(total_cost) = field.dist[goal_index] else {
         return crate::search::not_found(0);
     };
-    crate::search::found(
-        reconstruct_from_field(grid, &field, goal_index, start_index, total_cost),
-        1,
-    )
+    let steps = reconstruct_from_field(grid, &field, start_index, goal_index);
+    let path = Path::from_steps_with_cost(steps, total_cost).expect("path includes the start");
+    crate::search::found(path, 1)
 }
 
-/// Returns steps from `from_index` back to `source_index`. The supplied cost
-/// prices the forward trip, so callers need to reverse the steps for that trip.
+/// Returns the steps from source to target, in the direction priced by the field.
 fn reconstruct_from_field(
     grid: &Grid,
     field: &DistanceField,
-    from_index: usize,
     source_index: usize,
-    total_cost: usize,
-) -> Path {
-    let mut current_index = from_index;
-    let mut steps = vec![grid.point_from_index(from_index)];
+    target_index: usize,
+) -> Vec<Point> {
+    let mut current_index = target_index;
+    let mut steps = vec![grid.point_from_index(target_index)];
     while current_index != source_index {
         current_index = field.parents[current_index]
             .expect("labeled node must have a parent chain to the field source");
         steps.push(grid.point_from_index(current_index));
     }
-    Path::from_steps_with_cost(steps, total_cost).expect("path contains at least one point")
+    steps.reverse();
+    steps
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,6 +309,30 @@ mod tests {
         preprocessed_grid::{PreparedGridSearch, PreprocessedGridBuilder},
         search::{Pathfinder, SearchRequest},
     };
+
+    #[test]
+    fn fallback_and_stitch_return_forward_weighted_paths() {
+        let grid = Grid::try_from_rows(["12347", "7####"]).expect("grid");
+        let prepared = SeparatorPortalHierarchyBuilder::new()
+            .preprocess(&grid)
+            .expect("preprocess succeeds");
+        let start = Point::new(0, 0);
+
+        // The vertical step uses the fallback; the row crosses one portal at x = 2.
+        for (goal, visits) in [(Point::new(0, 1), 1), (Point::new(4, 0), 2)] {
+            let request = SearchRequest::new(start, goal);
+            let result = prepared.search(request).expect("endpoints walkable");
+            assert_eq!(result.stats().visited_nodes, visits);
+            let path = result.path().expect("reachable goal");
+            assert_eq!((path.start(), path.goal()), (start, goal));
+            assert!(grid.path_is_walkable(path.steps()));
+            let entered_cost: usize = path.steps()[1..]
+                .iter()
+                .map(|&point| grid.traversal_cost(point).expect("walkable step"))
+                .sum();
+            assert_eq!(path.cost(), entered_cost);
+        }
+    }
 
     #[test]
     fn exact_stitch_cost_matches_dijkstra() {

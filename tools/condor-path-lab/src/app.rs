@@ -162,7 +162,7 @@ impl App {
         self.workspace.mode = Mode::Edit;
         self.workspace.overlay = None;
         self.workspace.status =
-            "edit: +/− cycle walkable · x toggle blocked · u/U undo/redo".into();
+            "edit: +/− cycle walkable · x toggle blocked · u/Ctrl-r undo/redo".into();
         self.workspace.status_tone = Tone::Accent;
     }
 

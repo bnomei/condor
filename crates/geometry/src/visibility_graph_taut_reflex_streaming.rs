@@ -1,9 +1,9 @@
 //! Private visibility search that orders obstacle vertices by bend type.
 //!
-//! Streaming refers to insertion order. All distinct node pairs are tested
-//! before Dijkstra starts. Each test runs from lower to higher index and adds
-//! both directions on success. This assumes symmetric visibility, which
-//! [`PolygonScene::segment_is_walkable`] does not guarantee near grazing contacts.
+//! Streaming refers to insertion order. Before Dijkstra starts, the graph
+//! tests outgoing start arcs, incoming goal arcs and both directions between
+//! obstacle vertices. [`PolygonScene::segment_is_walkable`] can differ in
+//! reverse near a grazing contact.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -13,7 +13,7 @@ use crate::polygonal::{Point2, Polygon, PolygonScene, PolygonSearchRequest};
 
 const EPSILON: f64 = 1e-9;
 
-/// Builds undirected adjacency per request before starting the search budget.
+/// Builds directed adjacency per request before starting the search budget.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraphTautReflexStreaming;
 
@@ -122,51 +122,31 @@ fn is_free_space_bend_vertex(obstacle: &Polygon, vertex_index: usize) -> bool {
     }
 }
 
-// The set tracks every attempted pair, including blocked pairs. Insertion
-// order comes from the loops rather than hash iteration.
+// The start and goal occupy indices 0 and 1. No ordered pair is tried twice.
 fn stream_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
-    let mut seen = std::collections::HashSet::new();
+    let mut try_edge = |from: usize, to: usize| {
+        let start = nodes[from];
+        let end = nodes[to];
+        if scene.segment_is_walkable(start, end) {
+            adjacency[from].push((to, start.distance_to(end)));
+        }
+    };
 
-    try_stream_edge(scene, nodes, 0, 1, &mut adjacency, &mut seen);
-
-    for other in 2..nodes.len() {
-        try_stream_edge(scene, nodes, 0, other, &mut adjacency, &mut seen);
-        try_stream_edge(scene, nodes, 1, other, &mut adjacency, &mut seen);
+    try_edge(0, 1);
+    for vertex in 2..nodes.len() {
+        try_edge(0, vertex);
+        try_edge(vertex, 1);
     }
 
     for left in 2..nodes.len() {
         for right in (left + 1)..nodes.len() {
-            try_stream_edge(scene, nodes, left, right, &mut adjacency, &mut seen);
+            try_edge(left, right);
+            try_edge(right, left);
         }
     }
 
     adjacency
-}
-
-fn try_stream_edge(
-    scene: &PolygonScene,
-    nodes: &[Point2],
-    left: usize,
-    right: usize,
-    adjacency: &mut [Vec<(usize, f64)>],
-    seen: &mut std::collections::HashSet<(usize, usize)>,
-) {
-    let key = if left < right {
-        (left, right)
-    } else {
-        (right, left)
-    };
-    if !seen.insert(key) {
-        return;
-    }
-    let start = nodes[left];
-    let end = nodes[right];
-    if scene.segment_is_walkable(start, end) {
-        let cost = start.distance_to(end);
-        adjacency[left].push((right, cost));
-        adjacency[right].push((left, cost));
-    }
 }
 
 type ShortestPathOutcome = (Option<f64>, Vec<Option<usize>>, usize);

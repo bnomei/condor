@@ -931,6 +931,41 @@ mod tests {
 
     #[test]
     fn merges_bucket_heap_and_unit_ties_at_the_maximum_distance() {
+        let mut grid = Grid::new(34, 2).unwrap();
+        let start = Point::new(0, 1);
+
+        // Walking the bottom row to x=31 leaves 32 top cells waiting in
+        // the heap at MAX, enough to open buckets even on this small grid.
+        for x in 0..32 {
+            grid.set_traversal_cost(Point::new(x, 0), usize::MAX - x)
+                .unwrap();
+        }
+
+        // At x=32 the bottom row reaches MAX-64. Stepping up queues a
+        // 64-cost bucket entry; stepping right reaches MAX-1, leaving
+        // a unit step up that ties the bucket and heap at MAX.
+        grid.set_traversal_cost(Point::new(32, 1), usize::MAX - 31 - 64)
+            .unwrap();
+        grid.set_traversal_cost(Point::new(32, 0), 64).unwrap();
+        grid.set_traversal_cost(Point::new(33, 1), 63).unwrap();
+
+        // After all 34 bottom cells, the MAX layer is assembled unit,
+        // bucket, heap. Row-major visits must reverse that source order.
+        for x in 31..=33 {
+            let goal = Point::new(x, 0);
+            let result = Dijkstra
+                .search(&grid, SearchRequest::new(start, goal))
+                .unwrap();
+            let mut steps: Vec<_> = (0..=x).map(|i| Point::new(i, 1)).collect();
+            steps.push(goal);
+            assert_eq!(result.cost(), Some(usize::MAX));
+            assert_eq!(result.path().unwrap().steps(), steps);
+            assert_eq!(result.stats().visited_nodes, grid.width() + x + 1);
+        }
+    }
+
+    #[test]
+    fn merges_heap_and_unit_ties_below_the_bucket_threshold() {
         let mut grid = Grid::new(3, 2).unwrap();
         let start = Point::new(1, 1);
         let goal = Point::new(1, 0);
@@ -941,9 +976,8 @@ mod tests {
         grid.set_traversal_cost(Point::new(2, 1), usize::MAX - 1)
             .unwrap();
 
-        // All three top cells tie at MAX. The step costing 64 precedes the
-        // goal and the unit step follows it. This grid never reaches the
-        // heap threshold for opening a bucket.
+        // The 64-cost step stays in the heap. At MAX it precedes the
+        // goal in row-major order, and the unit step follows the goal.
         let result = Dijkstra
             .search(&grid, SearchRequest::new(start, goal))
             .unwrap();

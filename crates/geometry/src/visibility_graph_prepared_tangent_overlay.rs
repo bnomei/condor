@@ -1,10 +1,9 @@
 //! Private obstacle-vertex graph for queries with changing starts and goals.
 //!
-//! Preparation tests all obstacle-vertex pairs, not just tangents. Both the
-//! graph and the endpoint overlay test each pair in one direction and store
-//! accepted edges in both directions. [`PolygonScene::segment_is_walkable`]
-//! can differ in reverse near a grazing contact, so an edge in this graph
-//! does not certify visibility in both directions.
+//! Preparation tests all obstacle-vertex pairs, not just tangents. Each
+//! direction is checked separately because [`PolygonScene::segment_is_walkable`]
+//! can differ in reverse near a grazing contact. Queries add only arcs leaving
+//! the start or entering the goal.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -28,7 +27,7 @@ impl VisibilityGraphPreparedTangentOverlayBuilder {
         "prepared-tangent-overlay"
     }
 
-    /// Copies the validated scene and stores undirected obstacle adjacency.
+    /// Copies the validated scene and stores directed obstacle adjacency.
     ///
     /// # Errors
     ///
@@ -127,14 +126,10 @@ fn collect_obstacle_nodes(scene: &PolygonScene) -> Vec<Point2> {
 fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
 
-    for left_index in 0..nodes.len() {
-        for right_index in (left_index + 1)..nodes.len() {
-            let start = nodes[left_index];
-            let end = nodes[right_index];
-            if scene.segment_is_walkable(start, end) {
-                let cost = start.distance_to(end);
-                adjacency[left_index].push((right_index, cost));
-                adjacency[right_index].push((left_index, cost));
+    for (from, &start) in nodes.iter().enumerate() {
+        for (to, &end) in nodes.iter().enumerate() {
+            if from != to && scene.segment_is_walkable(start, end) {
+                adjacency[from].push((to, start.distance_to(end)));
             }
         }
     }
@@ -164,19 +159,14 @@ fn overlay_endpoints(
         }
     }
 
-    for right in 1..nodes.len() {
-        if prepared.scene.segment_is_walkable(nodes[0], nodes[right]) {
-            let cost = nodes[0].distance_to(nodes[right]);
-            adjacency[0].push((right, cost));
-            adjacency[right].push((0, cost));
+    for (to, &end) in nodes.iter().enumerate().skip(1) {
+        if prepared.scene.segment_is_walkable(start, end) {
+            adjacency[0].push((to, start.distance_to(end)));
         }
     }
-    // Unlike the direct leg, vertex-to-goal legs are tested opposite to travel.
-    for right in 2..nodes.len() {
-        if prepared.scene.segment_is_walkable(nodes[1], nodes[right]) {
-            let cost = nodes[1].distance_to(nodes[right]);
-            adjacency[1].push((right, cost));
-            adjacency[right].push((1, cost));
+    for (from, &vertex) in nodes.iter().enumerate().skip(2) {
+        if prepared.scene.segment_is_walkable(vertex, goal) {
+            adjacency[from].push((1, vertex.distance_to(goal)));
         }
     }
 
