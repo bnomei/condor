@@ -145,7 +145,7 @@ pub fn run_mapf(
                     AgentOutcome::Found {
                         route,
                         cost: PathCostValue::Int(moves),
-                        visits: 0,
+                        visits: Some(0),
                     },
                 );
             }

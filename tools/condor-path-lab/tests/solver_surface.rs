@@ -14,9 +14,9 @@ fn fixtures() -> PathBuf {
 }
 
 #[test]
-fn registry_contains_exactly_twenty_six_public_descriptors() {
+fn registry_contains_exactly_twenty_seven_public_descriptors() {
     let descs = all_descriptors();
-    assert_eq!(descs.len(), 26);
+    assert_eq!(descs.len(), 27);
     let ids: Vec<_> = descs.iter().map(|d| d.id.0).collect();
     assert_eq!(
         ids,
@@ -27,6 +27,7 @@ fn registry_contains_exactly_twenty_six_public_descriptors() {
             "grid-dijkstra",
             "grid-jump-point-search",
             "grid-rectangular-symmetry-reduction",
+            "grid-terrain-skeleton",
             "grid-static-prepared",
             "grid-hpa-star",
             "grid-jps-plus",
@@ -248,6 +249,35 @@ fn grid_astar_finds_path_on_fixture() {
     assert!(report.solve_ms >= 0.0);
     let timeline = report.to_timeline();
     assert!(timeline.final_turn > 0 || report.agents.values().any(|a| a.route().is_none()));
+}
+
+#[test]
+fn terrain_skeleton_shares_astar_compatibility_for_snapped_and_batch_baselines() {
+    use condor_path_lab::corpus::{EndpointSpace, ExecutionMode};
+
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk");
+    let world = WorldSession::open(path).expect("open");
+    let mut surface = world.active_surface().expect("surface");
+    let mut solver = SolverSession::default();
+    let astar = solver.descriptor();
+    assert_eq!(astar.id.0, "grid-astar");
+    assert!(solver.select_by_id("grid-terrain-skeleton"));
+    let desc = solver.descriptor();
+    assert_eq!(desc.lifecycle, Lifecycle::OneShot);
+    for (mode, space) in [
+        (
+            ExecutionMode::IndependentQueries,
+            EndpointSpace::GridContinuous,
+        ),
+        (ExecutionMode::SharedGoalBatch, EndpointSpace::Cell),
+        (ExecutionMode::JointMapf, EndpointSpace::Cell),
+    ] {
+        let contract = surface.contract.as_mut().unwrap();
+        contract.execution_mode = mode;
+        contract.endpoint_space = space;
+        descriptor_compatibility(astar, &surface).expect("A* baseline");
+        descriptor_compatibility(desc, &surface).expect("Terrain Skeleton baseline");
+    }
 }
 
 #[test]

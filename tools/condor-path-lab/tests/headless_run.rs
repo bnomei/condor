@@ -1111,6 +1111,36 @@ fn ranked_walks_and_complete_door_reports_stay_under_one_agent() {
 }
 
 #[test]
+fn terrain_skeleton_profiles_weighted_trips_without_claiming_visits_or_a_budget() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        solver: "grid-astar".into(),
+        levels: vec!["weighted-ridge-bands-24x24".into()],
+        strict: true,
+        ..Default::default()
+    };
+    let astar = execute_run(&args).expect("A*");
+    let expected = &astar.document.levels[0].agents[0];
+    assert!(expected.visits.is_some());
+    args.solver = "grid-terrain-skeleton".into();
+    args.budget_expansions = Some(0);
+    let run = execute_run(&args).expect("Terrain Skeleton");
+    assert!(!run.strict_failed);
+    assert_eq!(run.document.solver, args.solver);
+    let level = &run.document.levels[0];
+    assert_eq!(level.outcome, "all_found");
+    let agent = &level.agents[0];
+    assert_eq!(agent.cost, expected.cost);
+    assert_eq!(agent.steps, expected.steps);
+    let row = serde_json::to_value(level).unwrap();
+    assert!(row["agents"][0].get("visits").is_none());
+    assert_eq!(
+        row["budget_disclosure"],
+        "expansion budget unavailable for this public adapter; run was unbudgeted"
+    );
+}
+
+#[test]
 fn fixture_level_zero_profiles_agents() {
     let result = execute_run(&RunArgs {
         project: fixtures().join("world.ldtk"),

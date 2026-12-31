@@ -104,11 +104,11 @@ fn run_online(
                         AgentOutcome::Found {
                             route: level_pixel_route_points(path.points()),
                             cost: PathCostValue::Float(path.cost()),
-                            visits: outcome.visited_nodes(),
+                            visits: Some(outcome.visited_nodes()),
                         }
                     }
                     Ok(outcome) => AgentOutcome::NoPath {
-                        visits: outcome.visited_nodes(),
+                        visits: Some(outcome.visited_nodes()),
                     },
                     Err(err) => AgentOutcome::Error {
                         stage: "search".into(),
@@ -194,11 +194,11 @@ fn run_csp(
                         AgentOutcome::Found {
                             route: level_pixel_route_points(path.points()),
                             cost: PathCostValue::Float(path.cost()),
-                            visits: outcome.visited_nodes(),
+                            visits: Some(outcome.visited_nodes()),
                         }
                     }
                     Ok(outcome) => AgentOutcome::NoPath {
-                        visits: outcome.visited_nodes(),
+                        visits: Some(outcome.visited_nodes()),
                     },
                     Err(err) => AgentOutcome::Error {
                         stage: "query".into(),

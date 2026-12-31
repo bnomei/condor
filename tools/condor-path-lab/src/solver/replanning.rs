@@ -135,11 +135,11 @@ fn normalize_discrete(result: condor_grid::SearchResult) -> AgentOutcome {
             AgentOutcome::Found {
                 route: grid_route_points(path),
                 cost: PathCostValue::Int(path.cost() as u64),
-                visits: outcome.stats().visited_nodes,
+                visits: Some(outcome.stats().visited_nodes),
             }
         }
         Ok(outcome) => AgentOutcome::NoPath {
-            visits: outcome.stats().visited_nodes,
+            visits: Some(outcome.stats().visited_nodes),
         },
         Err(err) => AgentOutcome::Error {
             stage: "replan".into(),
@@ -225,7 +225,7 @@ fn run_field_d(
                         Some(InterpolatedPathOutcome::Found(path)) => AgentOutcome::Found {
                             route: planar_route_points(path.points()),
                             cost: PathCostValue::Float(path.cost()),
-                            visits: outcome.stats().visited_nodes,
+                            visits: Some(outcome.stats().visited_nodes),
                         },
                         Some(InterpolatedPathOutcome::PartialPath(path)) => AgentOutcome::Partial {
                             route: planar_route_points(path.points()),
@@ -240,7 +240,7 @@ fn run_field_d(
                             reason: "fallback".into(),
                         },
                         None => AgentOutcome::NoPath {
-                            visits: outcome.stats().visited_nodes,
+                            visits: Some(outcome.stats().visited_nodes),
                         },
                     },
                     Err(err) => AgentOutcome::Error {
@@ -265,7 +265,7 @@ fn normalize_field(result: condor_grid::InterpolatedSearchResult) -> AgentOutcom
             Some(InterpolatedPathOutcome::Found(path)) => AgentOutcome::Found {
                 route: planar_route_points(path.points()),
                 cost: PathCostValue::Float(path.cost()),
-                visits: outcome.stats().visited_nodes,
+                visits: Some(outcome.stats().visited_nodes),
             },
             Some(InterpolatedPathOutcome::PartialPath(path)) => AgentOutcome::Partial {
                 route: planar_route_points(path.points()),
@@ -280,7 +280,7 @@ fn normalize_field(result: condor_grid::InterpolatedSearchResult) -> AgentOutcom
                 reason: "fallback".into(),
             },
             None => AgentOutcome::NoPath {
-                visits: outcome.stats().visited_nodes,
+                visits: Some(outcome.stats().visited_nodes),
             },
         },
         Err(err) => AgentOutcome::Error {

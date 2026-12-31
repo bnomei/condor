@@ -236,14 +236,15 @@ fn consumer_surface_section() -> CondorLabSection {
                     "shortcut_waypoints" => "Checkout only. ≤4096 stops, side ≤262143, cells <2³¹. Close calls may return Indeterminate.",
                     "reroute_after_closure" => "Checkout only. ≤64 couriers, H ≤256, cells×(H+1) ≤2²⁰. Search can grow exponentially. Refusal ≠ impossible.",
                     "RouteEdit" => "Checkout only. Limit ranks, edits and raw bookings. Only DifferentClass rules out an equal-toll edit.",
+                    "TerrainSkeleton" => "Checkout only. Prefer A* for short gate trips, fragmented maps, visit counts or budgets. Path Lab: grid-terrain-skeleton.",
                     _ => "Checkout only. No budgets or visit counts.",
                 };
                 metadata.push(("packet", entry.packet_id().to_owned()));
                 metadata.push(("scope", scope.to_owned()));
                 metadata.push(("use", entry.rationale().to_owned()));
-                // Long worked examples and both commands need all nine lines at 80×24.
+                // Long descriptions and commands need all nine lines at 80×24.
                 let gap = match name {
-                    "BackupRoutes" | "FareMenu" | "shortcut_waypoints" | "reroute_after_closure" | "RouteEdit" => "",
+                    "BackupRoutes" | "FareMenu" | "shortcut_waypoints" | "reroute_after_closure" | "RouteEdit" | "TerrainSkeleton" => "",
                     _ => "\n",
                 };
                 return CondorLabRow::new(

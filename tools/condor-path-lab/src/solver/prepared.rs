@@ -153,11 +153,11 @@ pub(crate) fn run_prepared(
                                 AgentOutcome::Found {
                                     route: planar_route_points(path.points()),
                                     cost: PathCostValue::Float(path.cost()),
-                                    visits: outcome.visited_nodes(),
+                                    visits: Some(outcome.visited_nodes()),
                                 }
                             }
                             Ok(outcome) => AgentOutcome::NoPath {
-                                visits: outcome.visited_nodes(),
+                                visits: Some(outcome.visited_nodes()),
                             },
                             Err(err) => AgentOutcome::Error {
                                 stage: "search".into(),
@@ -193,11 +193,11 @@ pub(crate) fn run_prepared(
                                 AgentOutcome::Found {
                                     route: planar_route_points(path.points()),
                                     cost: PathCostValue::Float(path.cost()),
-                                    visits: outcome.visited_nodes(),
+                                    visits: Some(outcome.visited_nodes()),
                                 }
                             }
                             Ok(outcome) => AgentOutcome::NoPath {
-                                visits: outcome.visited_nodes(),
+                                visits: Some(outcome.visited_nodes()),
                             },
                             Err(err) => AgentOutcome::Error {
                                 stage: "search".into(),
@@ -235,11 +235,11 @@ fn run_prepared_grid_search(
                     AgentOutcome::Found {
                         route: grid_route_points(path),
                         cost: PathCostValue::Int(path.cost() as u64),
-                        visits: outcome.visited_nodes(),
+                        visits: Some(outcome.visited_nodes()),
                     }
                 }
                 Ok(outcome) => AgentOutcome::NoPath {
-                    visits: outcome.visited_nodes(),
+                    visits: Some(outcome.visited_nodes()),
                 },
                 Err(err) => AgentOutcome::Error {
                     stage: "search".into(),
@@ -328,11 +328,11 @@ fn run_flow_field_with_cache(
                         AgentOutcome::Found {
                             route: grid_route_points(path),
                             cost: PathCostValue::Int(path.cost() as u64),
-                            visits: outcome.visited_nodes(),
+                            visits: Some(outcome.visited_nodes()),
                         }
                     }
                     Ok(outcome) => AgentOutcome::NoPath {
-                        visits: outcome.visited_nodes(),
+                        visits: Some(outcome.visited_nodes()),
                     },
                     Err(err) => AgentOutcome::Error {
                         stage: "sample".into(),

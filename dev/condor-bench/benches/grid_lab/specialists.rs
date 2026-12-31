@@ -9,8 +9,8 @@ use condor::{
     Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, DoorVisits, EditBand, FareCount, FareError,
     FareLimits, FareMenu, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point,
     RepairableAStarField, RouteClasses, RoutePin, RoutePinError, RoutePins, RoutePost,
-    SearchBudget, SearchOutcome, SearchRequest, SearchResult, ShortestPathCount, TollWindows,
-    TurnBudget, TurnBudgetError, TwoStepDetours, YenKShortest,
+    SearchBudget, SearchOutcome, SearchRequest, SearchResult, ShortestPathCount, TerrainSkeleton,
+    TollWindows, TurnBudget, TurnBudgetError, TwoStepDetours, YenKShortest,
 };
 use criterion::Criterion;
 
@@ -26,6 +26,7 @@ pub(super) fn run(c: &mut Criterion) {
     turn_budget(c);
     backup_routes(c);
     crossings(c);
+    terrain_skeleton(c);
     pins(c);
     tolls(c);
     depot(c);
@@ -607,6 +608,51 @@ fn crossings(c: &mut Criterion) {
             }
         })
     });
+}
+
+fn terrain_skeleton(c: &mut Criterion) {
+    // The same wall and crossing, with the endpoints either near the opening
+    // or a long detour away. Scattered tolls break up the otherwise long runs.
+    let mut grid = Grid::new(128, 64).unwrap();
+    for y in 0..64 {
+        if y != 2 {
+            grid.set_cell(Point::new(16, y), Cell::Blocked).unwrap();
+        }
+    }
+    for layout in ["plain", "scattered"] {
+        if layout == "scattered" {
+            for y in 0..64 {
+                for x in 0..128 {
+                    if x != 16 && (x + 17 * y) % 53 == 0 {
+                        grid.set_traversal_cost(Point::new(x, y), 7).unwrap();
+                    }
+                }
+            }
+        }
+        for (distance, y) in [("near", 3), ("far", 60)] {
+            let name = format!("terrain-skeleton/{layout}/{distance}");
+            let [a, b] = [15, 17].map(|x| Point::new(x, y));
+            let trips = [(a, b), (b, a)];
+            let build = || TerrainSkeleton::new(black_box(&grid));
+            let view = build();
+            for (start, goal) in trips {
+                let expected = search(&grid, start, goal).unwrap();
+                assert_eq!(view.query(start, goal).unwrap(), Some(expected));
+            }
+            prepared(c, &name, build, |view| {
+                for &(start, goal) in black_box(&trips) {
+                    show(view.query(start, goal).unwrap().as_ref());
+                }
+            });
+            c.bench_function(&format!("{name}/fresh-astar"), |b| {
+                b.iter(|| {
+                    for &(start, goal) in black_box(&trips) {
+                        show(search(black_box(&grid), start, goal).as_ref());
+                    }
+                })
+            });
+        }
+    }
 }
 
 fn pins(c: &mut Criterion) {

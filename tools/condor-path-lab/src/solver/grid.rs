@@ -1,13 +1,13 @@
-//! One-shot grid Pathfinder adapters.
+//! One-shot grid adapters.
 //!
-//! Covers A*, BFS, bidirectional BFS, Dijkstra, JPS, and RSR. Prepared grids,
-//! flow fields, any-angle, MAPF, and replanners live in sibling modules.
+//! Covers A*, BFS, bidirectional BFS, Dijkstra, JPS, RSR, and Terrain Skeleton.
+//! Session-cached grids, flow fields, any-angle, MAPF, and replanners live in sibling modules.
 
 use std::collections::BTreeMap;
 
 use condor_grid::{
     AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder,
-    RectangularSymmetryReduction, SearchRequest,
+    RectangularSymmetryReduction, SearchRequest, TerrainSkeleton,
 };
 
 use super::{
@@ -16,24 +16,33 @@ use super::{
 };
 use crate::projection::GridProjection;
 
-/// Runs one discrete grid Pathfinder once per Agent→Goal pair.
+/// Runs one discrete grid search per Agent→Goal pair.
 ///
-/// Applies `settings.budget_expansions` when set. Returns integer traversal or
-/// hop cost depending on the descriptor. Does not touch session caches.
+/// Pathfinder requests honor `settings.budget_expansions`. Terrain Skeleton
+/// borrows this run's projection across all pairs and has no expansion budget.
 pub fn run_grid_one_shot(
     desc: &SolverDescriptor,
     projection: &GridProjection,
     pairs: &[AgentPair],
     settings: &SolverSettings,
 ) -> Result<super::RunReport, String> {
+    let skeleton =
+        (desc.id.0 == "grid-terrain-skeleton").then(|| TerrainSkeleton::new(&projection.grid));
     let mut agents = BTreeMap::new();
     for (agent_iid, pair) in pairs {
-        let outcome = match pair {
-            Err(msg) => AgentOutcome::Error {
+        let outcome = match (pair, &skeleton) {
+            (Err(msg), _) => AgentOutcome::Error {
                 stage: "assignment".into(),
                 message: msg.clone(),
             },
-            Ok((start, goal, _)) => {
+            (Ok((start, goal, _)), Some(view)) => match view.query(*start, *goal) {
+                Ok(path) => grid_outcome(path.as_ref(), None),
+                Err(err) => AgentOutcome::Error {
+                    stage: "search".into(),
+                    message: err.to_string(),
+                },
+            },
+            (Ok((start, goal, _)), None) => {
                 search_one(desc.id.0, &projection.grid, *start, *goal, settings)
             }
         };
@@ -69,21 +78,21 @@ fn search_one(
         }
     };
     match result {
-        Ok(outcome) if outcome.is_found() => {
-            let path = outcome.path().expect("found path");
-            let visits = outcome.visited_nodes();
-            AgentOutcome::Found {
-                route: grid_route_points(path),
-                cost: PathCostValue::Int(path.cost() as u64),
-                visits,
-            }
-        }
-        Ok(outcome) => AgentOutcome::NoPath {
-            visits: outcome.visited_nodes(),
-        },
+        Ok(outcome) => grid_outcome(outcome.path(), Some(outcome.visited_nodes())),
         Err(err) => AgentOutcome::Error {
             stage: "search".into(),
             message: err.to_string(),
         },
+    }
+}
+
+fn grid_outcome(path: Option<&condor_grid::Path>, visits: Option<usize>) -> AgentOutcome {
+    match path {
+        Some(path) => AgentOutcome::Found {
+            route: grid_route_points(path),
+            cost: PathCostValue::Int(path.cost() as u64),
+            visits,
+        },
+        None => AgentOutcome::NoPath { visits },
     }
 }

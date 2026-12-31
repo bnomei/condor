@@ -59,11 +59,11 @@ pub fn run_any_angle(
                         AgentOutcome::Found {
                             route: planar_route_points(path.points()),
                             cost: PathCostValue::Float(path.cost()),
-                            visits: outcome.visited_nodes(),
+                            visits: Some(outcome.visited_nodes()),
                         }
                     }
                     Ok(outcome) => AgentOutcome::NoPath {
-                        visits: outcome.visited_nodes(),
+                        visits: Some(outcome.visited_nodes()),
                     },
                     Err(err) => AgentOutcome::Error {
                         stage: "search".into(),

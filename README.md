@@ -15,6 +15,7 @@ It currently exposes public APIs for:
 
 - grid search through the `Pathfinder` trait
 - static grid preprocessing through `PreprocessedGridBuilder`
+- [repeated four-way trips with `TerrainSkeleton`](#reuse-a-terrain-skeleton) in this checkout
 - [grid editor previews and player choices](#grid-editor-workflows-checkout-only) in this checkout
 - exact polygonal search through the `PolygonPathfinder` trait
 - exact navmesh search with `Polyanya` through the `NavmeshPathfinder` trait
@@ -64,6 +65,11 @@ repeat it.
 
 - `StaticPreparedGridBuilder`: build-once/query-many contract proof that owns a
   grid snapshot and delegates queries to A*
+
+### Repeated terrain queries (checkout only)
+
+- [`TerrainSkeleton`](#reuse-a-terrain-skeleton): borrow a static grid and reuse
+  runs of identical rows and columns across trips with different endpoints.
 
 ### Grid editor workflows (checkout only)
 
@@ -275,6 +281,54 @@ let result = Dijkstra.search(
 ).expect("request endpoints are valid");
 
 assert!(result.is_found());
+```
+
+### Reuse a terrain skeleton
+
+Try `condor::TerrainSkeleton` when many trips cross the same rooms, lanes or
+bands of equal tolls. Both endpoints can change. If every trip ends at one
+depot, also consider [`CanonicalAStarField`](#route-many-orders-to-one-depot).
+Both are available with `grid` in this checkout, ahead of a release.
+
+```rust
+use condor::{Point, TerrainSkeleton};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let map = condor::grid![".........", "999999999", "........."]?;
+    let terrain = TerrainSkeleton::new(&map);
+    let start = Point::new(0, 0);
+    assert_eq!(terrain.query(start, Point::new(8, 2))?.unwrap().cost(), 18);
+    assert_eq!(terrain.query(start, Point::new(8, 0))?.unwrap().cost(), 8);
+    Ok(())
+}
+```
+
+The view borrows the grid and indexes changes in walls and prices on demand.
+Finish using it before editing the map, then create a new view. Each query
+returns the same owned `Path` as unlimited four-way `AStar`, including tied
+steps and the cost of every cell entered after the start. `Ok(None)` means
+no route fits `usize`, including disconnection. Blocked or out-of-bounds
+endpoints give `GridSearchError`, start first.
+
+**Keep A* for short gate detours, scattered tolls, budgets or visit counts.**
+Even a distant toll can break a run. Terrain can fall back to A* after paying
+for the scan. Include the first query in comparisons: on the same 910 `arena2`
+trips, a fresh view per trip took 4% longer than A* on x86-64 Linux and 11%
+longer on Apple Silicon. Reusing a view for up to eight trips took 23% and
+19% less time respectively. These are paired medians from 24 and 18 optimized
+runs, not a minimum batch size or an automatic selection rule.
+
+Run the [example](examples/terrain_skeleton.rs) to compare exact walks with A*
+and change a crossing toll. In Path Lab, press `S` to pick **Terrain Skeleton**
+and `r` to run it. Each run shares one view across a level's agents. Terrain
+omits visit counts. With `--budget`, the profile reports `budget_disclosure`
+and the run is unbudgeted. Compare the two solver IDs headlessly:
+
+```sh
+cargo run --locked --no-default-features --features grid --example terrain_skeleton
+for solver in grid-astar grid-terrain-skeleton; do
+  cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk --run --solver "$solver" --level weighted-bands-48
+done
 ```
 
 ### Count and play cheapest walks
@@ -1240,6 +1294,7 @@ preferred external entrypoints for their stated problem models:
 ### Primary entrypoints by problem model
 - **Grid and dynamic-grid pathfinding:** `Grid`, `Point`, `SearchRequest`, `Pathfinder`, `AStar`, `Dijkstra`, `Bfs`, `BidirectionalBfs`, `JumpPointSearch`, `RectangularSymmetryReduction`, `GridReplanner`, and `DStarLite`.
 - **Preprocessed static grids:** `PreprocessedGridBuilder`, `PreparedGridSearch`, and `StaticPreparedGridBuilder`.
+- [Varying starts and goals on one borrowed grid](#reuse-a-terrain-skeleton) (checkout only): `TerrainSkeleton`.
 - **MAPF planning and validation:** `MapfProblem`, `MapfStarterPlanner`, `MapfPlan`, `MapfConflict` and `MapfPlanMetrics`.
 - [Fixed traffic](#choose-a-spawn-around-fixed-traffic) (checkout only): `DepartureWindows`, `DepartureRange` and `DepartureError` at the root and in `condor::mapf`.
 - [Rerouting named couriers](#reroute-the-fewest-couriers) (checkout only): `reroute_after_closure`, `Reroute` and `RerouteError` at the root and in `condor::mapf`.
@@ -1405,6 +1460,9 @@ ranked routes with the cost of one Dijkstra route. Door Pairs compares a full
 report with repeated Edit Band previews, including a separate rejected call
 and retry. `session` includes preparation and `reuse` starts prepared.
 Door Atlas and Edit Band compare against fresh A* searches on edited copies.
+`terrain-skeleton` compares a two-trip session, a reused view and fresh A*
+on both sides of a wall. Try short and long detours with and without scattered
+tolls. Each comparison checks the full ordered walks before timing.
 Route Pins compares against rebuilding the same constrained trip for each
 choice. Toll Windows compares against checking A* orders from every open start.
 The `depot` cases send seven orders to one goal. The field must match all

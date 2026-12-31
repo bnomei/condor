@@ -1437,18 +1437,30 @@ fn playback_replaces_moving_agents_authored_start_glyph() {
 }
 
 #[test]
-fn registry_exposed_in_picker() {
-    assert_eq!(all_descriptors().len(), 26);
+fn picker_runs_terrain_skeleton_with_the_same_weighted_routes_as_default_astar() {
+    assert_eq!(all_descriptors().len(), 27);
     let mut app = sample_app();
+    assert_eq!(app.solver.descriptor().id.0, "grid-astar");
+    // Replace the wall with a toll: crossing it and walking around it tie for the first Agent.
+    app.world
+        .set_manual_int_grid_mapping(1, TerrainKind::Walkable { height: 0, cost: 7 })
+        .expect("weighted mapping");
+    app.run_selected_solver();
+    let astar = app.solver.last_report.take().expect("A* report");
+
     app.open_picker();
-    for _ in 0..3 {
-        handle_key(
-            &mut app,
-            KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
-        );
-    }
-    // Fixture is uniform-cost; early registry entries remain runnable.
+    type_keys(&mut app, "/skeleton\n\n");
+    assert_eq!(app.solver.descriptor().title, "Terrain Skeleton");
     assert!(app.selected_solver_disabled_reason().is_none());
+    app.run_selected_solver();
+    let report = app.solver.last_report.as_ref().expect("skeleton report");
+    assert_eq!(report.solver.0, "grid-terrain-skeleton");
+    assert_eq!(report.agents.len(), 2);
+    for (iid, result) in &report.agents {
+        assert!(result.route().is_some());
+        assert_eq!(result.route(), astar.agents[iid].route());
+    }
+    assert!(app.playback.final_turn() > 0);
 }
 
 #[test]

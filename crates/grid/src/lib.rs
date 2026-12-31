@@ -25,6 +25,7 @@
 //! | Minimize direction changes at different fares | [`TurnBudget::build`] |
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
 //! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
+//! | Match A* across repeated rows or columns with varying endpoints | [`TerrainSkeleton`] |
 //! | Independent previews of one trip | [`DoorAtlas`] for a fixed door list or [`EditBand`] for arbitrary edits |
 //! | Keep player choices on a cheapest trip | [`RoutePins`] with [`RoutePin`] picks at game-owned [`RoutePost`]s |
 //! | Reprice one cell without changing routes to a goal | [`TollWindows`] for all open starts |
@@ -126,6 +127,7 @@ pub use algorithms::shortest_path_count::{
     OptimalPathCount, OptimalPathCountResult, ShortestPathCount,
 };
 pub use algorithms::subgoal_graph::{PreparedSubgoalGraph, SubgoalGraphBuilder};
+pub use algorithms::terrain_skeleton::TerrainSkeleton;
 pub use algorithms::theta_star::ThetaStar;
 pub use algorithms::turn_budget::{TurnBudget, TurnBudgetError};
 pub use algorithms::yen_k_shortest::{KShortestPathsResult, YenKShortest};

@@ -180,6 +180,8 @@ pub(crate) const REROUTE_AFTER_CLOSURE: &str =
     "cargo run --locked --no-default-features --features grid --example reroute_after_closure";
 pub(crate) const ROUTE_CLEARANCE: &str =
     "cargo run --locked --no-default-features --features grid --example route_clearance";
+pub(crate) const TERRAIN_SKELETON: &str =
+    "cargo run --locked --no-default-features --features grid --example terrain_skeleton";
 
 const fn specialist(
     packet_id: &'static str,
@@ -199,7 +201,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 29] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 30] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -409,6 +411,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 29] = [
         "RouteEdit",
         ROUTE_CLEARANCE,
         "Which tickets must pause during a route edit? Market 3×3: DDRR → RRDD. Both walks are clear of bookings. Pause 10, 20, 30 for any shortest script (4 swaps). Check: just bench-grid-lab specialists -- --test",
+    ),
+    specialist(
+        "terrain-skeleton-v0",
+        "TerrainSkeleton",
+        TERRAIN_SKELETON,
+        "Reuse one view for repeated rows or columns. Match unlimited A* paths and ties even with weights. Rebuild after edits.",
     ),
 ];
 

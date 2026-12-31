@@ -24,7 +24,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
     assert_eq!(sections[0].rows().len(), 8);
-    assert_eq!(sections[1].rows().len(), 29);
+    assert_eq!(sections[1].rows().len(), 30);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -271,6 +271,7 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
     let summary = render_summary(app.model());
     app.select_last_row();
     for (name, example, limit) in [
+        ("TerrainSkeleton", "terrain_skeleton", "short gate trips"),
         (
             "RouteEdit",
             "route_clearance",
@@ -328,6 +329,17 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
             assert!(screen.contains("Checkout only"));
             assert!(screen.contains(limit));
             assert!(screen.contains(&format!("--example {example}")));
+            if name == "TerrainSkeleton" {
+                for text in [
+                    "repeated rows or columns",
+                    "unlimited A* paths",
+                    "fragmented maps",
+                    "visit counts or budgets",
+                    "grid-terrain-skeleton",
+                ] {
+                    assert!(screen.contains(text) && summary.contains(text), "{screen}");
+                }
+            }
             if name == "BackupRoutes" {
                 for text in [
                     "Each fare ≤ cap",

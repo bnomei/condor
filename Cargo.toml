@@ -107,6 +107,10 @@ name = "preprocessed_grid"
 required-features = ["full"]
 
 [[example]]
+name = "terrain_skeleton"
+required-features = ["grid"]
+
+[[example]]
 name = "patrol_routes"
 required-features = ["grid"]
 

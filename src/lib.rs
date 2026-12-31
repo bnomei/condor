@@ -91,6 +91,25 @@
 //! assert!(result.is_found());
 //! ```
 //!
+//! ## Reuse one terrain view (`grid`, checkout only)
+//!
+//! Try [`TerrainSkeleton`] for changing endpoints on a static grid with long
+//! runs of identical rows or columns. Reuse the view across queries, then
+//! rebuild after edits. [`TerrainSkeleton::query`] matches unlimited [`AStar`]
+//! down to the order of the cells. Prefer A* for short detours, fragmented
+//! maps or search budgets. See `examples/terrain_skeleton.rs`.
+//!
+//! ```
+//! use condor::{Point, TerrainSkeleton};
+//!
+//! let grid = condor::grid![".........", "999999999", "........."]?;
+//! let terrain = TerrainSkeleton::new(&grid);
+//! let start = Point::new(0, 0);
+//! assert_eq!(terrain.query(start, Point::new(8, 2))?.unwrap().cost(), 18);
+//! assert_eq!(terrain.query(start, Point::new(8, 0))?.unwrap().cost(), 8);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
 //! ## Count and play cheapest walks (`grid`, checkout only)
 //!
 //! [`ShortestPathCount::count`] gives an [`OptimalPathCount`] without
@@ -453,6 +472,8 @@ pub use any_angle::{
 };
 #[cfg(any(feature = "grid", feature = "polygonal"))]
 pub use condor_core::Point2;
+#[cfg(feature = "grid")]
+pub use condor_grid::TerrainSkeleton;
 #[cfg(feature = "grid")]
 pub use condor_grid::flow_field::{
     FlowDirection, FlowFieldBuildError, FlowFieldBuilder, PreparedFlowField,

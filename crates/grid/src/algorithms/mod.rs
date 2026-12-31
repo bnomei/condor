@@ -39,6 +39,7 @@ pub(crate) mod route_pins;
 pub(crate) mod route_reservations;
 pub(crate) mod shortest_path_count;
 pub(crate) use shortest_path_count::{classes, detours, price_menu};
+pub(crate) mod terrain_skeleton;
 pub(crate) mod turn_budget;
 pub(crate) mod yen_k_shortest;
 
@@ -131,11 +132,6 @@ mod prepared_separator_portal_hierarchy;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod run_visits;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod terrain_skeleton;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

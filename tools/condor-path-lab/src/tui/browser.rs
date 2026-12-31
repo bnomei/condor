@@ -813,6 +813,9 @@ fn point_text(point: RoutePoint) -> String {
     }
 }
 fn outcome_summary(o: &AgentOutcome) -> String {
+    let visit_count = |visits: Option<usize>| {
+        visits.map_or_else(|| "visits unavailable".into(), |n| format!("{n} visits"))
+    };
     match o {
         AgentOutcome::Preview { preview, .. }
             if matches!(
@@ -830,9 +833,10 @@ fn outcome_summary(o: &AgentOutcome) -> String {
             cost,
             visits,
         } => format!(
-            "✓ found · {} steps · cost {} · {visits} visits",
+            "✓ found · {} steps · cost {} · {}",
             route.len(),
-            cost.display()
+            cost.display(),
+            visit_count(*visits)
         ),
         AgentOutcome::Partial {
             route,
@@ -854,7 +858,7 @@ fn outcome_summary(o: &AgentOutcome) -> String {
             route.len(),
             cost.display()
         ),
-        AgentOutcome::NoPath { visits } => format!("× no path · {visits} visits"),
+        AgentOutcome::NoPath { visits } => format!("× no path · {}", visit_count(*visits)),
         AgentOutcome::Error { stage, message } => format!("× {stage}: {message}"),
     }
 }

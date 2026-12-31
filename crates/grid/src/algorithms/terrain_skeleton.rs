@@ -1,11 +1,4 @@
-//! Private candidate: reuse full-profile runs across trips on a dense toll map.
-//! The promise is the unlimited A* route (including ties), price, miss or endpoint
-//! error. Never substitute this search for visits, limits or inspection. The
-//! borrowed board must be released and reindexed for any edit.
-//!
-//! Next: independently replay `just test-grid-lib terrain_skeleton` and
-//! `just test-fast grid_preprocessing`. Require exact steps and a repeatable
-//! setup-inclusive advantage on real map/edit traces before promotion.
+//! Four-way routing across runs of identical rows or columns.
 
 use std::{
     ops::Range,
@@ -20,7 +13,14 @@ use crate::{
     AStar, Cell, Grid, GridSearchError, Path, Pathfinder, Point, SearchOutcome, SearchRequest,
 };
 
-pub(super) struct TerrainSkeleton<'a> {
+/// A reusable view of one grid for trips with varying starts and goals.
+///
+/// Long runs of identical rows or columns let the search skip cells while
+/// preserving the exact walk of unlimited [`AStar`], including ties. The view
+/// indexes changes in walls and entry costs lazily. It can fall back to A* if
+/// there is nothing to skip. For short detours, scattered costs, visit counts
+/// or a search budget, prefer A* directly.
+pub struct TerrainSkeleton<'a> {
     grid: &'a Grid,
     /// Columns and rows of the whole board, found by the first trip that needs them.
     faces: OnceLock<[Vec<usize>; 2]>,
@@ -178,9 +178,10 @@ fn window(grid: &Grid, start: Point, goal: Point) -> Option<[Range<usize>; 2]> {
 }
 
 impl<'a> TerrainSkeleton<'a> {
-    pub const CANDIDATE_ID: &'static str = "grid-preprocessing/terrain-skeleton";
-
-    pub(super) fn new(grid: &'a Grid) -> Self {
+    /// Borrows the grid without copying or scanning it. Reuse this view until
+    /// the next edit, then make a new one on the edited grid.
+    #[must_use]
+    pub fn new(grid: &'a Grid) -> Self {
         Self {
             grid,
             faces: OnceLock::new(),
@@ -188,7 +189,10 @@ impl<'a> TerrainSkeleton<'a> {
         }
     }
 
-    pub(super) fn query(&self, start: Point, goal: Point) -> Result<Option<Path>, GridSearchError> {
+    /// Returns an owned path, charging for each cell entered after the start.
+    /// `Ok(None)` means no route exists or every route costs more than `usize::MAX`.
+    /// A blocked or out-of-bounds endpoint is an error, checked start first.
+    pub fn query(&self, start: Point, goal: Point) -> Result<Option<Path>, GridSearchError> {
         let grid = self.grid;
         let request = SearchRequest::new(start, goal);
         crate::search::validate_request(grid, request)?;

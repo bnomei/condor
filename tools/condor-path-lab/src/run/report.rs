@@ -40,6 +40,9 @@ pub struct LevelProfile {
     /// First error/incompatibility reason when the level did not fully succeed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Set when a requested expansion budget could not be applied.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub budget_disclosure: Option<String>,
     /// Wall-clock solve time for this level in milliseconds.
     pub solve_ms: f64,
     /// Per-agent compact stats for selected agents.
@@ -154,6 +157,7 @@ pub fn profile_from_report(
         index,
         outcome: batch_outcome_slug(report.outcome),
         reason: first_error_reason(report),
+        budget_disclosure: report.budget_disclosure.clone(),
         solve_ms: report.solve_ms,
         agents,
         preview: report.preview().cloned(),
@@ -175,6 +179,7 @@ pub fn skipped_level(
         index,
         outcome: "skipped".into(),
         reason: Some(reason.into()),
+        budget_disclosure: None,
         solve_ms: 0.0,
         agents: Vec::new(),
         preview: None,
@@ -196,6 +201,7 @@ pub fn incompatible_level(
         index,
         outcome: "incompatible".into(),
         reason: Some(reason.into()),
+        budget_disclosure: None,
         solve_ms: 0.0,
         agents: Vec::new(),
         preview: None,
@@ -273,7 +279,7 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
             status: "found".into(),
             steps: Some(steps_from_route(route.len())),
             cost: Some(cost_to_f64(*cost)),
-            visits: Some(*visits),
+            visits: *visits,
             error: None,
         },
         AgentOutcome::Partial {
@@ -307,7 +313,7 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
             status: "no_path".into(),
             steps: None,
             cost: None,
-            visits: Some(*visits),
+            visits: *visits,
             error: None,
         },
         AgentOutcome::Error { stage, message } => AgentProfile {
@@ -374,7 +380,7 @@ mod tests {
                     RoutePoint::grid(2, 2, 0),
                 ],
                 cost: PathCostValue::Int(2),
-                visits: 4,
+                visits: Some(4),
             },
         );
         let report = RunReport {

@@ -8,6 +8,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 
 - **grid_pathfinding.rs** and **weighted_grid_pathfinding.rs** — basic grid search
 - **preprocessed_grid.rs** — build-once/query-many static grid workflow
+- [terrain_skeleton.rs](terrain_skeleton.rs): reuse one weighted map across trips, compare the exact walks with A* and rebuild after a toll change
 - [count_escapes.rs](count_escapes.rs): count cheapest escapes before and after a bridge toll increase
 - [courier_walks.rs](courier_walks.rs): preview two cheapest deliveries and check whether more walks tie
 - [exact_fares.rs](exact_fares.rs): see which vouchers a courier can spend exactly before and after one toll changes
@@ -50,6 +51,7 @@ These examples use exports from this checkout that are absent from the
 0.7.2 release. They need only `grid`:
 
 ```sh
+cargo run --locked --no-default-features --features grid --example terrain_skeleton
 cargo run --locked --no-default-features --features grid --example count_escapes
 cargo run --locked --no-default-features --features grid --example courier_walks
 cargo run --locked --no-default-features --features grid --example exact_fares

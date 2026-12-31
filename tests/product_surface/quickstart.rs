@@ -47,6 +47,22 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn terrain_view_preserves_grid_owner_types() -> Result<(), Box<dyn Error>> {
+    use condor::TerrainSkeleton;
+
+    let grid = condor::grid![".........", "999999999", "........."]?;
+    let terrain: condor_grid::TerrainSkeleton<'_> = TerrainSkeleton::new(&grid);
+    let start = Point::new(0, 0);
+    for goal in [Point::new(8, 2), Point::new(8, 0)] {
+        let walk: Result<Option<condor::Path>, condor::GridSearchError> =
+            terrain.query(start, goal);
+        let fresh = AStar.search(&grid, SearchRequest::new(start, goal))?;
+        assert_eq!(walk?.as_ref(), fresh.path());
+    }
+    Ok(())
+}
+
+#[test]
 fn cheapest_walk_queries_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
     use condor::{
         AllOptimalPaths, AllOptimalPathsResult, OptimalPathCount, OptimalPathCountResult,

@@ -101,7 +101,7 @@ impl CostModel {
 /// replanner kinds keep revision-bound owners in [`SolverSession`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lifecycle {
-    /// Stateless Pathfinder search per Agent→Goal query.
+    /// Independent queries with no solver state retained after the run.
     OneShot,
     /// Preprocess once per input revision, then query many times (HPA*, JPS+, TRA*, …).
     Prepared,
@@ -232,7 +232,8 @@ pub enum AgentOutcome {
     Found {
         route: Vec<RoutePoint>,
         cost: PathCostValue,
-        visits: usize,
+        /// Absent when the solver returns only a path, without search statistics.
+        visits: Option<usize>,
     },
     /// Incomplete or horizon-truncated path that is still playable (for example
     /// MAPF partial plan or Field D* partial path).
@@ -250,7 +251,7 @@ pub enum AgentOutcome {
         reason: String,
     },
     /// Search finished without a path; `visits` still reflects expansions when known.
-    NoPath { visits: usize },
+    NoPath { visits: Option<usize> },
     /// Adapter, assignment, projection, or search failure with a stage tag.
     Error { stage: String, message: String },
 }
@@ -803,7 +804,7 @@ fn new_lifecycle_state(lifecycle: Lifecycle, surface_key: SurfaceKey) -> Lifecyc
     }
 }
 
-/// Frozen 26-descriptor registry of every runnable public planar Path Lab solver.
+/// Frozen registry of every runnable public planar Path Lab solver.
 ///
 /// Excludes stubs and private candidates. Order is the TUI cycle order used by
 /// [`SolverSession::next`] / [`SolverSession::prev`].
@@ -872,6 +873,16 @@ pub fn all_descriptors() -> &'static [SolverDescriptor] {
             WeightedTraversal,
             TraversalCost,
             "grid_core",
+        ),
+        desc(
+            "grid-terrain-skeleton",
+            "Terrain Skeleton",
+            "condor_grid::TerrainSkeleton",
+            Grid,
+            OneShot,
+            WeightedTraversal,
+            TraversalCost,
+            "grid_preprocessing",
         ),
         desc(
             "grid-static-prepared",
@@ -1365,13 +1376,14 @@ fn apply_budget_disclosure(
     }
 }
 
-/// Public request APIs are not uniform: stateful replanners, flow/MAPF, and
-/// fixed-source maps do not accept a caller expansion budget for their query.
+/// Terrain Skeleton, stateful replanners, flow/MAPF, and fixed-source maps
+/// do not accept a caller expansion budget for their query.
 /// Keep the global UI control honest rather than silently claiming enforcement.
 fn descriptor_supports_expansion_budget(desc: &SolverDescriptor) -> bool {
     !matches!(
         desc.id.0,
-        "grid-flow-field"
+        "grid-terrain-skeleton"
+            | "grid-flow-field"
             | "grid-d-star-lite"
             | "grid-lpa-star"
             | "grid-field-d-star"
